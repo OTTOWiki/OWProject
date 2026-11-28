@@ -10,8 +10,10 @@ import { UI } from './ui.js';
 import { getAssetPaths, preloadArtAssets } from './assets.js';
 import { getSpritePaths, preloadSprites } from './sprites.js';
 import { getPlayfieldBgPaths, preloadPlayfieldBg } from './playfieldBg.js';
+import { getBulletArtPaths, preloadBulletArt } from './draw/bulletArt.js';
 import { VERSION_LABEL, applyVersionToDom } from './version.js';
 import { installDebug } from './debug.js';
+import { startBulletShowcase } from './debugBullets.js';
 import { loadReplay } from './replayStore.js';
 import { validateAnyReplay } from './replay.js';
 import { isReplayPlayRequestCurrent } from './replayScreen.js';
@@ -219,6 +221,7 @@ async function preloadAll() {
     ...getAssetPaths(),
     ...getSpritePaths(),
     ...getPlayfieldBgPaths(),
+    ...getBulletArtPaths(),
   ])];
   const total = imagePaths.length;
   let processed = 0;
@@ -370,7 +373,7 @@ async function boot() {
     setLoadStatus('正在准备游戏缓存');
     try {
       const warmResults = await withTimeout(
-        Promise.all([preloadArtAssets(), preloadSprites()]),
+        Promise.all([preloadArtAssets(), preloadSprites(), preloadBulletArt()]),
         10000,
         '资源缓存预热',
       );
@@ -661,6 +664,15 @@ async function boot() {
     if (choice !== 'continue') return;
     dismissLoadScreen();
     ui.showMenu();
+
+    // 调试入口：?bulletdebug=1 直接进入弹种调试台（本地调试/截图用，正常流程不触发）
+    if (/[?&]bulletdebug=1/.test(location.search)) {
+      try {
+        startBulletShowcase(game);
+      } catch (e) {
+        console.warn('[bulletdebug] showcase failed:', e);
+      }
+    }
 
     console.info(
       '%cOTTOWiki Project',

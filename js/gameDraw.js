@@ -9,6 +9,7 @@ import {
 import { loadImage } from './assets.js';
 
 import { drawChapterBanner } from './hud.js';
+import { drawShowcaseOverlay } from './debugBullets.js';
 
 /** 倾向条底衬（漆板质感，AVIF；未载入时用纯色圆角板兜底） */
 const TENDENCY_PLATE_SRC = 'assets/ui/tendency-plate.avif';
@@ -334,7 +335,7 @@ export function drawGameFrame(game) {
   if (game.endingCinematic) {
     ctx.fillStyle = '#000000';
     ctx.fillRect(0, 0, W, H);
-    drawFps(game, ctx);
+    if (game.showFps !== false) drawFps(game, ctx);
     return;
   }
 
@@ -414,6 +415,9 @@ export function drawGameFrame(game) {
     ctx.fillRect(0, 0, W, H);
   }
 
+  // 弹种调试台：每颗弹的真实判定几何 + 标签，压在弹幕之上、横幅/FPS 之下
+  if (game.showBulletHitboxes && game.running) drawShowcaseOverlay(ctx, game);
+
   // Combo/倾向是版面内战斗信息：只在进行中的对局绘制，不进入暂停/结算/转场。
   if (game.combo > 1 && !game.chapterDone && game.state === 'playing') {
     drawComboCounter(game, ctx);
@@ -455,5 +459,5 @@ export function drawGameFrame(game) {
   // 震屏恢复（先于 FPS 计数器，保持其稳定）
   if (shakeActive) ctx.restore();
 
-  drawFps(game, ctx);
+  if (game.showFps !== false) drawFps(game, ctx);
 }

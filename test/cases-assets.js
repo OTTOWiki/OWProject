@@ -10,6 +10,9 @@ import {
 } from '../js/sprites.js';
 import { getDialogues } from '../js/dialogue.js';
 import { SPEAKER_COLORS } from '../js/config.js';
+import {
+  BULLET_VISUAL, BULLET_ART_TYPES, getBulletArtPaths, bulletArtEnabled,
+} from '../js/draw/bulletArt.js';
 import { test, assert, assertEqual } from './assert.js';
 
 const DYNAMIC_SPEAKERS = new Set(['饮泉思源', '誓约沙玛']); // me / partner 随自机
@@ -100,4 +103,26 @@ test('PLACEHOLDER 路径复用有注释可查的 key', () => {
     assert(typeof key === 'string' && key.startsWith('boss_'), `placeholder ${kind}`);
     assertEqual(spriteKeyForEnemy({ type: 'boss', kind }), key);
   }
+});
+
+/* ========== 写实弹幕贴图契约 ========== */
+
+test('写实弹幕贴图路径与显示尺寸契约', () => {
+  const paths = getBulletArtPaths();
+  assertEqual(paths.length, 20, '9 种 body/hi + talisman-seal + halo');
+  assertEqual(new Set(paths).size, paths.length, '路径不得重复');
+  for (const p of paths) {
+    assert(p.startsWith('assets/bullets/'), `asset path ${p}`);
+    assert(p.endsWith('.avif'), `asset path ${p}`);
+  }
+  const types = ['dot', 'rice', 'talisman', 'medium', 'large', 'laser', 'shot', 'option', 'bomb'];
+  assertEqual(BULLET_ART_TYPES.length, types.length, '9 种弹都有贴图');
+  assertEqual(Object.keys(BULLET_VISUAL).length, types.length - 1, 'laser 用 strip，不进圆形 sprite 表');
+  for (const t of types) {
+    if (t === 'laser') continue;
+    const d = BULLET_VISUAL[t];
+    assert(d && d.w > 0 && d.h > 0, `${t} display size`);
+  }
+  // Node 无 DOM/Image：不得假装已载入（调用方必须走旧绘制回退）
+  assertEqual(bulletArtEnabled(), false, 'node 环境无贴图时应回退');
 });

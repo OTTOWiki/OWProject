@@ -7,6 +7,7 @@
  *   owDebug.help()         说明
  *   owDebug.set({ … })     改选项
  *   owDebug.jump(id)       跳章节 id
+ *   owDebug.showcase()     弹种调试台（9 种弹陈列 + 真实判定可视化）
  *   owDebug.kill()         清敌+清弹并章成功
  *   owDebug.clear()        仅清弹
  *
@@ -17,6 +18,7 @@
 
 import { BALANCE, LOGICAL_W, LOGICAL_H } from './config.js';
 import { fullScreenClear } from './patterns.js';
+import { startBulletShowcase } from './debugBullets.js';
 
 /** @type {import('./game.js').Game | null} */
 let gameRef = null;
@@ -357,6 +359,10 @@ function buildPane(p) {
   const btn = (title, fn) => {
     tools.addButton({ title }).on('click', fn);
   };
+  btn('弹种调试台', () => {
+    const gm = g();
+    if (gm) startBulletShowcase(gm);
+  });
   btn('清弹', () => debugClearBullets());
   btn('清敌', () => debugKillEnemies({ finish: false }));
   btn('通关本章', () => debugKillEnemies({ finish: true }));
@@ -520,6 +526,7 @@ OW Debug 用法
                 autoEdit:true, skipDialogue:true, showOverlay:true })
   owDebug.jump(id)          硬跳章节 id（重开局到该章）
   owDebug.softJump(id)      软跳（保留分数资源）
+  owDebug.showcase()        弹种调试台（9 种弹陈列 + 真实判定可视化）
   owDebug.next()            下一章
   owDebug.kill()            清敌+清弹+本章成功
   owDebug.clear()           清弹
@@ -550,6 +557,7 @@ EX 起点：stageSelectEntries 中 id=EX 的 startChapter
   api.state = () => ({ ...state });
   api.jump = (id) => debugJumpChapter(id);
   api.softJump = (id) => debugSoftJumpChapter(id);
+  api.showcase = () => startBulletShowcase(g());
   api.next = () => debugNextChapter();
   api.kill = () => debugKillEnemies({ finish: true });
   api.clear = () => debugClearBullets();

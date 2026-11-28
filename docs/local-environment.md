@@ -89,3 +89,10 @@ mkdir -p tex && cd tex && thanm -uux20 ../ascii.anm
 3. TH20 的静态计数不等于单次游玩（含全部难度与子程序求和）。
 4. thtk 给的是参数形状，不是语义；语义必须来自 `~/Touhou20` 的实现。
 5. `th20.dat` 与原作素材不得进入 `assets/`，也不得用于产品（见 [`../assets/NOTICE.md`](../assets/NOTICE.md)）。
+
+## 4. 弹幕写实贴图素材与处理（⚠️ 本机）
+
+- 权威清单与可重跑脚本在仓库内：[`tools/bullet-assets/`](../tools/bullet-assets/)（`fetch-sources.sh` 下载 + 许可证证据、`build-bullets.py` 处理、`sources.json` 机器可读清单、`README.md` 用法）。
+- 源图、许可证 API 证据、处理中间件只在本机 `.scratch/bullet-assets/`（`sources/`、`licenses/`、`work/`，已 gitignore，不入库）；产品图输出在 `assets/bullets/`。
+- 依赖网络与 NASA images API / Wikimedia Commons / Openverse（CC0/PDM）；缺失时脚本无法重跑，但已入库的 AVIF 资产可正常使用。
+- 授权摘要写进 `assets/NOTICE.md`；逐文件来源/作者/许可证原文以本机证据 JSON 为准，不再转移到 `docs/` 之外。
