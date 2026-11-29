@@ -43,3 +43,6 @@ test-results/
 # 本地证据 / 临时探针（不属于运行时产物）
 /.local-evidence/
 /.pi-preview/
+
+# 弹幕贴图素材源与处理中间件（本地，见 tools/bullet-assets/README.md）
+/.scratch/bullet-assets/

@@ -3,6 +3,9 @@ import {
   frameNow, withAlpha, softGlow, softGlowEntry, isEnemyInGrazeRange, grazeJitterOffset,
   GRAZE_PURPLE, GRAZE_PURPLE_HI,
 } from './drawUtils.js';
+import {
+  bulletSprite, buildLaserSprite, laserVisualWidth, bulletArtEnabled,
+} from './bulletArt.js';
 
 /* ========== P0/P1：rice/talisman sprite + 激光贴图缓存 ========== */
 /** 通用离屏缓存：key → build() 产物；插满清最早条目（防无限涨） */
@@ -100,7 +103,65 @@ function spriteFor(b, slot, key, build) {
   return entry;
 }
 
+/* ========== 写实贴图绘制（P0）：合成 sprite 缓存在弹对象 _dc，池复用由 Bullet.reset 清空 ========== */
+
+/** 取（并缓存到弹对象）写实合成 sprite；slot 区分擦弹色（紫）态 */
+function artSpriteFor(b, type, col, col2, grazeFx) {
+  const dc = drawCache(b);
+  const slot = grazeFx ? 'artG' : 'artN';
+  let entry = dc[slot];
+  if (entry === undefined) {
+    entry = bulletSprite(type, col, col2) || null;
+    dc[slot] = entry;
+  }
+  return entry;
+}
+
+/** 局部坐标绘制：canvas 像素按 SS 合成，这里缩回逻辑尺寸 */
+function drawArtLocal(ctx, entry) {
+  const pad = entry.pad;
+  // canvas 含 pad 边距、弹体在正中：局部左上角需同时退 pad 与半宽高
+  ctx.drawImage(
+    entry.canvas,
+    -pad - entry.w / 2, -pad - entry.h / 2,
+    entry.w + pad * 2, entry.h + pad * 2,
+  );
+}
+
+/** 绝对坐标绘制（dot/medium/large/bomb/option：不旋转、省变换栈） */
+function drawArtAt(ctx, entry, x, y) {
+  const pad = entry.pad;
+  ctx.drawImage(
+    entry.canvas,
+    x - pad - entry.w / 2, y - pad - entry.h / 2,
+    entry.w + pad * 2, entry.h + pad * 2,
+  );
+}
+
+function artLaserFor(b, col, col2, grazeFx) {
+  const dc = drawCache(b);
+  const slot = grazeFx ? 'laserArtG' : 'laserArtN';
+  let tex = dc[slot];
+  if (tex === undefined) {
+    tex = buildLaserSprite(col, col2) || null;
+    dc[slot] = tex;
+  }
+  return tex;
+}
+
+/** 米弹取消多色变种：常态固定黑白（银白金属）外观；擦弹态仍用紫光反馈 */
+const RICE_MONO_COLOR = '#ffffff';
+const RICE_MONO_HI = '#ffffff';
+
 function drawRice(ctx, b, col, col2, grazeFx) {
+  // 贴图路径：常态强制单色 tint（body×白 = 灰度金属），擦弹保留紫色反馈
+  const tint = grazeFx ? col : RICE_MONO_COLOR;
+  const tint2 = grazeFx ? col2 : RICE_MONO_HI;
+  const art = artSpriteFor(b, 'rice', tint, tint2, grazeFx);
+  if (art) {
+    drawArtLocal(ctx, art);
+    return;
+  }
   const key = `rice|${b.w}|${b.h}|${col}|${col2}|${grazeFx ? 1 : 0}`;
   const entry = spriteFor(b, grazeFx ? 'riceG' : 'riceN', key,
     () => buildRiceSprite(b.w, b.h, col, col2, grazeFx));
@@ -174,6 +235,11 @@ function buildTalismanSprite(w, h, col, col2, grazeFx) {
 }
 
 function drawTalisman(ctx, b, col, col2, grazeFx) {
+  const art = artSpriteFor(b, 'talisman', col, col2, grazeFx);
+  if (art) {
+    drawArtLocal(ctx, art);
+    return;
+  }
   const key = `talisman|${b.w}|${b.h}|${col}|${col2}|${grazeFx ? 1 : 0}`;
   const entry = spriteFor(b, grazeFx ? 'talismanG' : 'talismanN', key,
     () => buildTalismanSprite(b.w, b.h, col, col2, grazeFx));
@@ -198,6 +264,17 @@ const LASER_TEX_H = 256;
 function drawLaserBeam(ctx, b, col, col2, a, grazeFx) {
   const len = b.laserLen || 0;
   if (len < 1.5) return;
+  if (bulletArtEnabled()) {
+    const tex = artLaserFor(b, col, col2, grazeFx);
+    if (tex) {
+      const w = laserVisualWidth(b);
+      // 激光是发光体：加色叠到背景上，避免玻璃管式暗边
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.drawImage(tex, -w / 2, -len, w, len);
+      ctx.globalCompositeOperation = 'source-over';
+      return;
+    }
+  }
   const halfMid = Math.max(1.1, (b.w || 10) * 0.26);
   const key = `laser|${halfMid}|${col}|${col2}|${grazeFx ? 1 : 0}`;
   const tex = spriteFor(b, grazeFx ? 'laserG' : 'laserN', key,
@@ -422,6 +499,11 @@ function buildShotSprite(w, h, color, color2) {
 
 /** 自机弹绘制：局部锚点 (0,0)，变换由调用方负责（改前该型也随 angle 旋转） */
 function drawShot(ctx, b) {
+  const art = artSpriteFor(b, 'shot', b.color, b.color2 || '#fff', false);
+  if (art) {
+    drawArtLocal(ctx, art);
+    return;
+  }
   const dc = drawCache(b);
   let entry = dc.shot;
   if (entry === undefined) {
@@ -529,13 +611,17 @@ export function drawBullet(ctx, b, alphaMul = 1, player = null) {
   const prevAlpha = ctx.globalAlpha;
   ctx.globalAlpha = a;
   if (b.type === 'dot' || b.type === 'medium' || b.type === 'large') {
-    glowAt(ctx, b, drawX, drawY, b.w / 2, grazeFx, col, col2);
+    const art = artSpriteFor(b, b.type, col, col2, grazeFx);
+    if (art) drawArtAt(ctx, art, drawX, drawY);
+    else glowAt(ctx, b, drawX, drawY, b.w / 2, grazeFx, col, col2);
   } else if (b.type === 'bomb') {
     // Bomb 巨型追踪弹：大光球 + 外环（光环 sprite 化，圆环/十字用绝对坐标）
     const prevStroke = ctx.strokeStyle;
     const prevLineW = ctx.lineWidth;
     const rr = (b.w || 40) / 2;
-    glowAt(ctx, b, drawX, drawY, rr * 0.95, grazeFx, col, col2);
+    const art = artSpriteFor(b, 'bomb', col, col2, grazeFx);
+    if (art) drawArtAt(ctx, art, drawX, drawY);
+    else glowAt(ctx, b, drawX, drawY, rr * 0.95, grazeFx, col, col2);
     ctx.strokeStyle = withAlpha(col2, 0.75);
     ctx.lineWidth = 2;
     ctx.beginPath();
@@ -569,7 +655,9 @@ export function drawBullet(ctx, b, alphaMul = 1, player = null) {
     const prevStroke = ctx.strokeStyle;
     const prevLineW = ctx.lineWidth;
     const r = (b.w || 12) / 2;
-    glowAt(ctx, b, drawX, drawY, r * 0.95, false, b.color, b.color2 || '#fff');
+    const optArt = artSpriteFor(b, 'option', b.color, b.color2 || '#fff', false);
+    if (optArt) drawArtAt(ctx, optArt, drawX, drawY);
+    else glowAt(ctx, b, drawX, drawY, r * 0.95, false, b.color, b.color2 || '#fff');
     // 星形高光（绝对坐标）
     ctx.strokeStyle = 'rgba(255,255,255,0.65)';
     ctx.lineWidth = 1;

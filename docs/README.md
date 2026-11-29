@@ -33,6 +33,7 @@
 | 关卡内容系统 | 🟡 B1 完成、B2 53/62；B0 runner 已清理；B3–B5 未做 | [archive/stage-content-plan.md](./archive/stage-content-plan.md) |
 | 内容量 / 难度模型（分析） | 📊 2026-10 数据快照，仅参考 | [archive/content-volume-outlook.md](./archive/content-volume-outlook.md) · [archive/stage-difficulty-model.md](./archive/stage-difficulty-model.md) |
 | 全仓质量审计 | 🔴 待分诊（基线 `aa3228c`；其后 23 个提交已修部分项） | [ponytail-audit-2026-11-28.md](./ponytail-audit-2026-11-28.md) |
+| 弹幕写实贴图 + 弹种调试台 | ✅ 实现完成（2026-11-29；`?bulletdebug=1` / `owDebug.showcase()`） | [../tools/bullet-assets/README.md](../tools/bullet-assets/README.md) |
 
 图例：✅ 完成 · 🟡 部分完成或未排期 · 📊 参考数据 · 🔴 待处理。
 

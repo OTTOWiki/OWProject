@@ -19,6 +19,9 @@ import { startChapter } from '../js/chapterFlow.js';
 import { test, assert, assertEqual } from './assert.js';
 import { ARCHETYPES, spawnArch } from '../js/stages/archetypes.js';
 import { createMockGame } from './mockGame.js';
+import {
+  SHOWCASE_CHAPTER, buildShowcase, ensureShowcaseSamples, installBulletShowcase,
+} from '../js/debugBullets.js';
 
 const REQUIRED_STAGE_KEYS = ['1', '2', '3', 'patrol', 'A4', 'A5', 'A6', 'B4', 'B5', 'B6', 'EX'];
 
@@ -550,4 +553,33 @@ test('archetypes：未知原型立即抛错', () => {
   }
   assert(threw);
   assert(Object.keys(ARCHETYPES).length >= 2);
+});
+
+test('弹种调试台：章节登记 + 23 样本 + 被删后下一帧补建', () => {
+  const g = {
+    chapters: [],
+    chapterIndexById: new Map(),
+    chapterIndex: 0,
+    enemyBullets: [],
+    playerBullets: [],
+    spawnBullet(b) {
+      (b.from === 'player' ? this.playerBullets : this.enemyBullets).push(b);
+      return b;
+    },
+  };
+  assert(installBulletShowcase(g), '首次安装应返回 true');
+  assertEqual(g.chapters.length, 1);
+  assertEqual(g.chapterIndexById.get(SHOWCASE_CHAPTER.id), 0);
+  assertEqual(installBulletShowcase(g), false, '重复安装应幂等');
+
+  buildShowcase(g);
+  const count = () => [...g.enemyBullets, ...g.playerBullets]
+    .filter((b) => b._showcaseSample && !b.dead).length;
+  assertEqual(count(), 23, '9 类弹共 23 个样本');
+
+  // 模拟碰撞/清屏删掉一颗：下一帧 ensure 应清理并补建全部样本
+  g.enemyBullets[0].dead = true;
+  assert(ensureShowcaseSamples(g));
+  assertEqual(count(), 23, '被删样本应补建');
+  assertEqual(ensureShowcaseSamples(g), false, '样本齐全时不得重复补建');
 });

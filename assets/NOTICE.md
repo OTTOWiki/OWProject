@@ -54,6 +54,31 @@
   - **Hell Scroll, Fire-Shaped Hell (火象地獄)** / Takeda Nobuo / Kaneko Kazuzō / Nissha Printing (reproduction publication) / 12th century original; modern reproduction / Wikimedia Commons (PD/CC0 reproduction of a Japanese National Treasure scroll) / CC0 1.0 (Wikimedia Commons extmetadata LicenseShortName = "CC0", License = "cc0") / https://commons.wikimedia.org/wiki/File:Hell_Scroll_%E7%81%AB%E8%B1%A1%E5%9C%B0%E7%8D%84.jpg / 用于 patrol、b4
 - 逐文件映射与处理参数见各 stage 的 `usedIn` 字段；scene 与 backdrop 为同一 master 的竖/横取景，boss 观感差异由运行时调色而非另存素材。
 - 授权合规：以上均为博物馆明确标注的 CC0 / Public Domain（Met Open Access、CMA Open Access、Wikimedia Commons PD 复刻）；素材随仓库分发不等于 GPL 授权，复用时请自行核对原始来源与许可。
+
+### 弹幕贴图（写实贴图管线，2026-11-28）
+
+- `bullets/*.avif`（20 张）：`dot` 96²、`rice` 128×256、`talisman` 160×288（+`talisman-seal`）、`medium` 128²、`large` 224²、`laser` 160×640、`shot` 128×288、`option` 96²、`bomb` 320²、`halo` 256²；每种含灰度 `body` + 灰度高光 `hi` 两层，运行时由 `js/draw/bulletArt.js` 按弹色合成（halo×弹色 → body×弹色 multiply → talisman 朱印不 tint → hi screen）。`talisman-seal.avif` 是唯一保留彩色的叠加层（朱印）。
+- 全部由下列**公有领域 / CC0** 素材经 numpy+PIL 处理（球透镜折射映射、玻璃壳菲涅尔/焦散、纸纤维与毛笔笔画提取、长曝光光带与火花叠加、金箔/金块微距的金属拉丝与各向异性反射、AVIF 编码）；**不含**从东方原作提取的游戏素材，也不含 AI 生成图。
+- `bullets/rice.avif` / `rice-hi.avif`（2026-11-29 v3）：按用户反馈从「玻璃/琥珀米粒」重做为**抛光黄金/金属米粒**——真实金箔（Met《Rough Waves》）纵向箔纹拉丝 + USGS 金块微距碎晶亮面 + 散景灯光环境反射；锐利细长镜面高光由 hi 层承担，无中缝暗线。
+- 处理可复现：`tools/bullet-assets/fetch-sources.sh`（下载 + 许可证核验）与 `tools/bullet-assets/build-bullets.py`（numpy+PIL → avifenc）、素材清单 `tools/bullet-assets/sources.json`；源图与许可证证据不随仓库分发（`.scratch/` 已 gitignore）。
+- 来源清单（`tools/bullet-assets/sources.json` 为机器可读权威）：
+  - **James Webb Space Telescope NIRCam Image of the "Cosmic Cliffs" in Carina Nebula** / NASA, ESA, CSA, STScI / Public Domain（NASA Media Usage Guidelines; NASA 内容一般不受版权保护）/ https://images.nasa.gov/details/carina_nebula / 球体内部折射星云
+  - **Orion Nebula in Infrared** / NASA/JPL-Caltech / Public Domain（NASA Media Usage Guidelines）/ https://images.nasa.gov/details/PIA25434 / 球体内部第二环境
+  - **Omega Centauri** / NASA/JPL-Caltech/UCLA / Public Domain（NASA Media Usage Guidelines）/ https://images.nasa.gov/details/PIA13125 / 内部星点
+  - **Splashed-Ink Landscape** / Bokushō Shūshō / 16 世纪初 / The Metropolitan Museum of Art 2015.300.55 / Public Domain（Met Open Access; API isPublicDomain = true）/ https://www.metmuseum.org/art/collection/search/53228 / 符纸纤维、霉斑与皱褶
+  - **Tsunodaishi Myohoji（角大師護符）** / Wolfgang Michel / 2012 / Wikimedia Commons / Public Domain（extmetadata LicenseShortName = "Public domain"）/ https://commons.wikimedia.org/wiki/File:Tsunodaishi_Myohoji.png / 和纸实拍质感参考
+  - **Chintaku Reifu（鎮宅霊符）** / 国書刊行会 編 / 1915 / Wikimedia Commons / Public Domain（extmetadata LicenseShortName = "Public domain"）/ https://commons.wikimedia.org/wiki/File:Chintaku_Reifu_(%E9%8E%AE%E5%AE%85%E9%9C%8A%E7%AC%A6).png / 符箓篆书结构参考
+  - **Calligraphy in Semi-Cursive Style (xing-caoshu)** / Yueshan Daozong（月山道宗）/ Cleveland Museum of Art 2003.353 / CC0 1.0（Cleveland Museum of Art Open Access; API share_license_status = "CC0"）/ https://clevelandart.org/art/2003.353 / 符纸上的真实毛笔墨书
+  - **Texture paper** / Paolo Neo（Public Domain Images）/ Wikimedia Commons / Public Domain（extmetadata LicenseShortName = "Public domain"）/ https://commons.wikimedia.org/wiki/File:Texture_paper.jpg / 纸纤维高频
+  - **Christmas Lights Bokeh Effect (Unsplash)** / thr3eyes / Wikimedia Commons / CC0 1.0（extmetadata LicenseShortName = "CC0"）/ https://commons.wikimedia.org/wiki/File:Christmas_Lights_Bokeh_Effect_(Unsplash).jpg / halo 散景光斑、气泡高光
+  - **Lights-dark-abstract-bokeh** / Pixel.la Free Stock Photos / Wikimedia Commons / CC0 1.0 / https://commons.wikimedia.org/wiki/File:Lights-dark-abstract-bokeh_(24326849395).jpg / halo 大气光斑
+  - **Mumbai sparkler (Unsplash)** / Bhushan Sadani / Wikimedia Commons / CC0 1.0 / https://commons.wikimedia.org/wiki/File:Mumbai_sparkler_(Unsplash).jpg / laser/shot 火花颗粒
+  - **Light Painting with Sparkler and Kids Schwinn (Unsplash)** / Cassie Boca / Wikimedia Commons / CC0 1.0 / https://commons.wikimedia.org/wiki/File:Light_Painting_with_Sparkler_and_Kids_Schwinn_(Unsplash).jpg / laser/shot 长曝光光带
+  - **GoldNuggetUSGOV** / U.S. Geological Survey (USGS) / Wikimedia Commons / Public Domain（extmetadata LicenseShortName = "Public domain"）/ https://commons.wikimedia.org/wiki/File:GoldNuggetUSGOV.jpg / 「金米弹」黄金表面微距（结晶亮面/划痕）
+  - **Rough Waves（金箔屏风）** / Ogata Kōrin（尾形光琳）/ ca. 1704–9 / The Metropolitan Museum of Art 26.117 / Public Domain（The Metropolitan Museum of Art Open Access; API isPublicDomain = true）/ https://www.metmuseum.org/art/collection/search/44918 / 「金米弹」金箔表面的纵向箔纹/拉丝微纹理
+  - **Konofumiwokaritemimuhito（伴信友藏书印）** / 伴信友（1773–1846）/ Wikimedia Commons / Public Domain（extmetadata LicenseShortName = "Public domain"）/ https://commons.wikimedia.org/wiki/File:Konofumiwokaritemimuhito.png / 朱印印泥纹理
+- 授权合规：以上均为公有领域或 CC0（Wikimedia Commons、Met Open Access、Cleveland 开放获取、NASA Media Usage Guidelines）；未使用 CC-BY / CC-BY-SA、stock 聚合站或来源不明素材。素材随仓库分发不等于 GPL 授权，复用时请自行核对原始来源与许可。
+
 ## 通用二次创作条件（本项目遵守）
 
 - 明确标注本作是 **基于东方 Project 的二次创作 / fan work**。

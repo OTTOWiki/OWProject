@@ -70,12 +70,14 @@ owDebug(false)            // 关
 owDebug.help()
 owDebug.set({ invincible: true, lockLives: true, lockBombs: true, timeScale: 3, skipDialogue: true })
 owDebug.softJump(129)     // 软跳章节 id（EX 起 id）
+owDebug.showcase()        // 弹种调试台：9 种弹陈列 + 真实判定可视化（调试章节 9001）
 owDebug.hitstop(0.5)      // 强制停帧（回归自测，≤1s）
 owDebug.kill()            // 清敌+清弹+本章成功
 ```
 
 - 热键：`F8` 面板、`F9` 循环加速
-- 实现：`js/debug.js` + Tweakpane（首次开启才加载 CDN；不写 localStorage）
+- 实现：`js/debug.js` + Tweakpane（首次开启才加载 CDN；不写 localStorage）；弹种调试台实现见 `js/debugBullets.js`
+- 调试入口（URL）：`?bulletdebug=1` 直接进入弹种调试台；`?bulletart=0` 强制旧程序化弹幕外观（与原版对照截图用）；`?bulletartdir=<dir>` 覆盖弹幕贴图目录（只用于本地预览素材）
 
 ### 测试
 
@@ -121,12 +123,13 @@ js/
   gameDraw.js / gameOverlay.js / gameCombat.js / combatEdges.js / chapterFlow.js / chapterEnd.js / hud.js
   runStats.js          # 对局统计纯格式化（formatRunTime / formatRunStats）
   collision.js / patterns.js / entities.js / spawnScale.js
-  draw/                # drawUtils + bulletDraw / enemyDraw / playerDraw / itemDraw（index 聚合）
+  draw/                # drawUtils + bulletArt（写实弹幕贴图合成）+ bulletDraw / enemyDraw / playerDraw / itemDraw（index 聚合）
   stages/              # index 聚合；s1–s3、patrol、a4–a6/、b4–b6/、ex_van/ex_mid/ex_mid_0_31/ex_mid_32_61/ex_shared；_shared + stageContext + archetypes
   ui.js / menuNav.js / menuRepeat.js / settingsForm.js / startMode.js / chapterLabel.js
   historyScreen.js / historyVersions.js
   ranking.js / rankingScreen.js / scoreRanking.js / replay.js / replayCodec.js / replayStore.js / replayScreen.js / rng.js
   input.js / audio.js / storage.js / debug.js
+  debugBullets.js      # 弹种调试台（仅调试章节 9001，不进正常关卡列表）
   backgrounds.js       # re-export → backgrounds/*
   backgrounds/         # 左侧 Three 印象场景（StageBackground、builders、scenes、textTexture、threeLoader、easing）
   bg3d/                # 版面 3D 深入舞台：kit（Billboard/3D 部件）、stage3d（WebGL 渲染/后处理）、cameraDirectors（每关独立镜头导演）、scenes/<stage>
@@ -137,8 +140,8 @@ js/
   bulletPool.js / itemPool.js / particlePool.js
   dialogue.js
 test/                  # CLI 测试零第三方（npm test）；test/e2e/ = Playwright e2e；e2e-results.js = /test 页展示 e2e 结果
-assets/                # bg portraits sprites ui + bgm/*.ogg；NOTICE.md = 素材授权说明
-tools/                 # inject-deploy-hash、install-git-hooks、bump-build-version、gen-chapter-hashes、to-avif、bg-assets
+assets/                # bg portraits sprites ui bullets + bgm/*.ogg；NOTICE.md = 素材授权说明
+tools/                 # inject-deploy-hash、install-git-hooks、bump-build-version、gen-chapter-hashes、to-avif、bg-assets、bullet-assets（弹幕贴图源素材/许可证证据/处理脚本）
 functions/api/         # CF Pages Functions（History 等）
 docs/                  # 文档索引 README.md、任务队列、archive/（非运行时）
 ```
@@ -184,7 +187,9 @@ docs/                  # 文档索引 README.md、任务队列、archive/（非�
 | `stages/*` | 章节定义 + 刷怪 | 全局状态机 |
 | `stages/archetypes.js` | 道中敌机原型表 + `spawnArch` 开火脚本 | 章流程 / 通用弹幕公式 |
 | `patterns.js` | 弹幕工具 | UI / 存档 |
-| `entities.js` | 实体 update | 绘制（在 `draw/`） |
+| `entities.js` | 实体 update（含判定半径 `hitR`） | 绘制（在 `draw/`） |
+| `draw/bulletArt.js` | 写实弹幕贴图：preload、`assets/bullets/*.avif` 按弹色合成运行时 sprite（halo×色 → body×色 → seal → hi screen）、laser strip；缓存；`?bulletart=0` 回退旧程序化 | 弹幕运动 / 判定 / 关卡数据 |
+| `debugBullets.js` | 弹种调试台：运行时章节 9001、9 种弹静态陈列、按 `collision.js` 同源几何画真实判定 | 正常关卡列表 / 玩家可见流程 |
 | `pool.js` | 泛型对象池（bullet/item/particle 共用 `acquire`/`release`/`releaseList`/`purgeDead`） | 实体语义 |
 | `spawnScale.js` | 敌机/敌弹难度缩放 | 关卡编排 |
 | `ui.js` + `settingsForm.js` | 菜单 / 设置表单 | 碰撞得分 |
@@ -330,6 +335,10 @@ docs/                  # 文档索引 README.md、任务队列、archive/（非�
 
 `dot` / `rice` / `talisman` / `medium` / `large` / `laser` 等；绘制半径与判定半径分离。
 
+弹幕视觉走写实贴图：`js/draw/bulletArt.js` 把 `assets/bullets/` 下的灰度 body/hi 贴图按弹色合成（body×弹色 multiply、talisman 朱印不 tint、hi screen 高光、halo 写实散景），每帧每弹 1 次 `drawImage`；素材、许可证证据与可重跑处理脚本在 `tools/bullet-assets/`（来源/授权同步记录在 `assets/NOTICE.md`）。贴图未载入或 `?bulletart=0` 时回退旧程序化绘制；**视觉尺寸可大于判定半径**（判定以 `entities.js`/`collision.js` 为准）。
+
+`rice`（米弹）**取消多色变种**：常态固定黑白/银白金属外观，强制不使用弹色 tint（擦弹紫光提示仍保留）；其余弹种继续按弹色 tint。
+
 子弹运动修饰符（`spin` / `accel` / `gravity` / `homing`）可传 `tSpin` / `tAccel` / `tGravity` / `tHoming`（秒）；不传 = 永久，到期自动清除。
 
 ### 操作（默认）
@@ -344,6 +353,8 @@ docs/                  # 文档索引 README.md、任务队列、archive/（非�
 |------|----------|
 | 调难度/手感 | `config.js` |
 | 改某一章弹幕 | `js/stages/*` + `patterns.js` |
+| 改弹幕贴图/材质 | `assets/bullets/*` + `tools/bullet-assets/`（fetch/build 脚本）+ `js/draw/bulletArt.js` + `assets/NOTICE.md` |
+| 调试弹种与判定 | `js/debugBullets.js` + `?bulletdebug=1` / `owDebug.showcase()` |
 | 改碰撞/Bomb/擦弹 | `collision.js` / `gameCombat.js` |
 | 改菜单 | `ui.js` + `index.html` + `menuRepeat.js` + `css/style.css` |
 | 改主菜单/设置/倾向条底材 | `css/style.css` + `assets/bg/*` / `assets/ui/tendency-plate.avif` + `js/gameDraw.js` + `assets/NOTICE.md` |

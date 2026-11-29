@@ -2640,6 +2640,9 @@ input, select, textarea {
   text-overflow: ellipsis;
 }
 .debug-hud.hidden { display: none; }
+/* 弹种调试台（owDebug.showcase / ?bulletdebug=1）：截图时隐藏调试角标等版面浮层 */
+body.bullet-showcase .debug-hud { display: none; }
+body.bullet-showcase .boss-enemy-marker { display: none; }
 
 /* Ranking */
 .ranking-panel { max-height: 90vh; overflow: hidden; }
