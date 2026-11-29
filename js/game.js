@@ -422,8 +422,13 @@ export class Game {
    */
   spawnBullet(b) {
     applyEnemyBulletDifficulty(b, this.bulletSpeedMul);
-    if (b.from === 'player') this.playerBullets.push(b);
-    else this.enemyBullets.push(b);
+    if (b.from === 'player') {
+      this.playerBullets.push(b);
+    } else {
+      this.enemyBullets.push(b);
+      // 敌机开火提示（A/B/C 分档 + 内部 110 ms 节流；纯装饰音，不影响逻辑）
+      this.audio?.enemyShot?.(b.type);
+    }
     return b;
   }
 

@@ -52,10 +52,21 @@ TARGET_LUFS = {
     'cancel': -22.5,
     'select': -28.5,
     'pause': -23.0,
+    # 高频触发类：擦弹/自机弹/敌弹——单次更轻，靠节流与变化避免疲劳
+    'graze': -31.0,
+    'shot-a': -27.0,
+    'shot-b': -27.5,
+    'enemy-a': -28.0,
+    'enemy-b': -27.0,
+    'enemy-c': -26.0,
 }
 
 # 立体声宽度：中置核心保持单声道兼容（L+R 还原原信号），只把中高频侧向扩散
-STEREO_WIDTH = {'confirm': 0.16, 'cancel': 0.10, 'select': 0.10, 'pause': 0.22}
+STEREO_WIDTH = {
+    'confirm': 0.16, 'cancel': 0.10, 'select': 0.10, 'pause': 0.22,
+    'graze': 0.45, 'shot-a': 0.14, 'shot-b': 0.22,
+    'enemy-a': 0.16, 'enemy-b': 0.28, 'enemy-c': 0.26,
+}
 TRUE_PEAK_CEILING_DBTP = -1.2
 
 # 模态表：(f/f0, 幅度, 相对 T60 系数, 非谐性 stretch)
@@ -186,6 +197,50 @@ def _fdn_reverb(samples, rt60=0.3, mix=0.1, damping_hz=5200.0, seed=0):
     wet_scale = math.sqrt(dry_energy / wet_energy)
     dry_gain = 1.0 - mix
     return [samples[i] * dry_gain + wet[i] * wet_scale * mix for i in range(n)]
+
+
+def _mix_np(dst, src, offset=0.0, gain=1.0):
+    src = np.asarray(src, dtype=np.float64)
+    start = max(0, int(round(offset * SR)))
+    count = min(len(src), len(dst) - start)
+    if count > 0:
+        dst[start:start + count] += src[:count] * gain
+
+
+def _fm_note(freq, duration, ratio=2.0, index=2.0, attack=0.002,
+             decay=0.03, glide=-0.4, rng=None):
+    """FM（相位调制）短音：载波频率随包络下坠 + 调制指数衰减。
+
+    适合激光/能量类 UI 音；配合 §1 的感知目标反解决定亮度与时长。
+    """
+    n = _n(duration)
+    t = np.arange(n) / SR
+    attack_n = max(1, _n(attack))
+    ramp = _attack_ramp(attack_n)
+    env = np.exp(-t / decay)
+    env[:attack_n] *= ramp[:min(attack_n, n)]
+    instant = freq * (1.0 + glide * t / max(duration, 1e-6))
+    phase0 = rng.uniform(0.0, 2.0 * np.pi) if rng else 0.0
+    carrier = 2.0 * np.pi * np.cumsum(instant) / SR
+    modulator = 2.0 * np.pi * np.cumsum(instant * ratio) / SR
+    return env * np.sin(carrier + index * env * np.sin(modulator + phase0))
+
+
+def _grain_cloud(duration, count, f_low, f_high, decay_range, seed):
+    """随机模态粒云：短促高频颗粒随机分布/随机相位，做“火花/星尘”质感。"""
+    rng = random.Random(seed)
+    n = _n(duration)
+    out = np.zeros(n)
+    for _ in range(count):
+        freq = math.exp(rng.uniform(math.log(f_low), math.log(f_high)))
+        onset = rng.uniform(0.0, duration * 0.6)
+        tau = rng.uniform(*decay_range)
+        length = max(1e-3, min(duration - onset, tau * 5.0))
+        grain = _modal_note(freq, length, [(1.0, 1.0, 1.0, 0.0)],
+                            t60=tau * 6.907755, attack=0.001,
+                            velocity=rng.uniform(0.8, 1.2), pitch_relax=0.0, rng=rng)
+        _mix_np(out, grain, onset, rng.uniform(0.35, 1.0))
+    return out
 
 
 def _erb(freq):
@@ -460,6 +515,41 @@ TARGETS = {
         'flatness': (0.0, 0.0002),
         'roughness': (0.0, 0.0010),
     },
+    # 高频触发类：目标区间即“可接受听感包络”，防止未来改动漂移
+    'graze': {
+        'centroid_attack': (3600.0, 6800.0),
+        'flatness': (0.0, 0.01),
+        'roughness': (0.0, 0.01),
+    },
+    'shot-a': {
+        'centroid_attack': (900.0, 1700.0),
+        'centroid_late': (600.0, 1200.0),
+        'flatness': (0.0, 0.002),
+        'roughness': (0.0, 0.001),
+    },
+    'shot-b': {
+        'centroid_attack': (800.0, 1500.0),
+        'centroid_late': (450.0, 950.0),
+        'flatness': (0.0, 0.002),
+        'roughness': (0.0, 0.001),
+    },
+    'enemy-a': {
+        'centroid_attack': (1700.0, 3400.0),
+        'flatness': (0.0, 0.002),
+        'roughness': (0.0, 0.001),
+    },
+    'enemy-b': {
+        'centroid_attack': (1900.0, 4200.0),
+        'centroid_late': (1100.0, 2800.0),
+        'flatness': (0.0, 0.25),
+        'roughness': (0.0, 0.005),
+    },
+    'enemy-c': {
+        'centroid_attack': (320.0, 760.0),
+        'centroid_late': (140.0, 380.0),
+        'flatness': (0.0, 0.005),
+        'roughness': (0.0, 0.001),
+    },
 }
 
 SHAPE_BOUNDS = np.array([[0.6, 1.6], [-8.0, 10.0], [0.0, 0.8]])
@@ -615,11 +705,96 @@ def synth_pause():
     return _normalize(_dc_block(_fade_edges(out, 0.002, 0.040)), TARGET_LUFS['pause'])
 
 
+
+def synth_graze():
+    """擦弹：随机模态粒云 + 极短高频噪点（火花/星尘），亮、碎、50 ms。"""
+    total = _n(0.05)
+    out = np.zeros(total)
+    _mix_np(out, _grain_cloud(0.05, 9, 2600.0, 8200.0, (0.006, 0.016), seed=0xA1), 0.0, 1.0)
+    _mix_np(out, _breath(0.006, 5200.0, 12000.0, 10000.0, 0.002, seed=31), 0.0, 0.25)
+    return _normalize(_dc_block(out), TARGET_LUFS['graze'])
+
+
+def synth_shot_a():
+    """自机发弹 A：高速等离子 FM 下坠 + 短噪点 + 轻体感，亮而短（75 ms）。"""
+    total = _n(0.075)
+    out = np.zeros(total)
+    rng = random.Random(0x5A1A)
+    _mix_np(out, _fm_note(1180.0, 0.075, ratio=2.0, index=2.6, attack=0.0015,
+                          decay=0.024, glide=-0.42, rng=rng), 0.0, 1.0)
+    _mix_np(out, _breath(0.004, 4200.0, 11000.0, 9000.0, 0.0015, seed=41), 0.0, 0.22)
+    _mix_np(out, _modal_note(196.0, 0.05, [(1.0, 1.0, 1.0, 0.0)],
+                             t60=0.04 * 6.907755, attack=0.0015, velocity=1.0,
+                             pitch_relax=0.0, rng=rng), 0.0, 0.10)
+    return _normalize(_dc_block(out), TARGET_LUFS['shot-a'])
+
+
+def synth_shot_b():
+    """自机发弹 B：较低载波 + 更高 FM ratio，和 A 形成音色/音高交替。"""
+    total = _n(0.075)
+    out = np.zeros(total)
+    rng = random.Random(0x5B1B)
+    _mix_np(out, _fm_note(860.0, 0.075, ratio=3.0, index=1.6, attack=0.0018,
+                          decay=0.028, glide=-0.50, rng=rng), 0.0, 1.0)
+    _mix_np(out, _breath(0.004, 3000.0, 9000.0, 7000.0, 0.0018, seed=43), 0.0, 0.18)
+    _mix_np(out, _modal_note(164.81, 0.05, [(1.0, 1.0, 1.0, 0.0)],
+                             t60=0.045 * 6.907755, attack=0.0015, velocity=1.0,
+                             pitch_relax=0.0, rng=rng), 0.0, 0.12)
+    return _normalize(_dc_block(out), TARGET_LUFS['shot-b'])
+
+
+def synth_enemy_a():
+    """敌弹 A（点弹/高速追踪）：极短高频“tk”，低疲劳。"""
+    total = _n(0.055)
+    out = np.zeros(total)
+    rng = random.Random(0xEA01)
+    _mix_np(out, _modal_note(2350.0, 0.055,
+                             [(1.0, 1.0, 1.0, 0.0), (2.0, 0.22, 0.6, 0.0)],
+                             t60=0.020 * 6.907755, attack=0.0012, velocity=1.0,
+                             pitch_relax=0.0006, rng=rng), 0.0, 1.0)
+    _mix_np(out, _breath(0.0035, 3800.0, 9000.0, 7000.0, 0.0015, seed=51), 0.0, 0.22)
+    return _normalize(_dc_block(out), TARGET_LUFS['enemy-a'])
+
+
+def synth_enemy_b():
+    """敌弹 B（散布/中弹幕）：“shhk”气流 + 中频模态，较宽。"""
+    total = _n(0.09)
+    out = np.zeros(total)
+    rng = random.Random(0xEB02)
+    _mix_np(out, _breath(0.08, 850.0, 4600.0, 2800.0, 0.028, seed=61), 0.0, 0.9)
+    _mix_np(out, _modal_note(620.0, 0.08,
+                             [(1.0, 1.0, 1.0, 0.0), (2.0, 0.30, 0.5, 0.0)],
+                             t60=0.035 * 6.907755, attack=0.002, velocity=1.0,
+                             pitch_relax=0.0006, rng=rng), 0.0, 0.35)
+    return _normalize(_dc_block(out), TARGET_LUFS['enemy-b'])
+
+
+def synth_enemy_c():
+    """敌弹 C（大弹/激光）：低频 FM 下坠 + 低体感 + 极轻空间， heavier cue。"""
+    total = _n(0.13)
+    out = np.zeros(total)
+    rng = random.Random(0xEC03)
+    _mix_np(out, _fm_note(330.0, 0.13, ratio=1.0, index=3.2, attack=0.002,
+                          decay=0.055, glide=-0.55, rng=rng), 0.0, 1.0)
+    _mix_np(out, _modal_note(165.0, 0.11, [(1.0, 1.0, 1.0, 0.0)],
+                             t60=0.07 * 6.907755, attack=0.002, velocity=1.1,
+                             pitch_relax=0.0010, rng=rng), 0.0, 0.40)
+    _mix_np(out, _breath(0.07, 600.0, 3200.0, 1400.0, 0.03, seed=71), 0.0, 0.35)
+    out = _fdn_reverb(out.tolist(), rt60=0.22, mix=0.08, seed=9)
+    return _normalize(_dc_block(out), TARGET_LUFS['enemy-c'])
+
+
 BUILDERS = {
     'confirm': synth_confirm,
     'cancel': synth_cancel,
     'select': synth_select,
     'pause': synth_pause,
+    'graze': synth_graze,
+    'shot-a': synth_shot_a,
+    'shot-b': synth_shot_b,
+    'enemy-a': synth_enemy_a,
+    'enemy-b': synth_enemy_b,
+    'enemy-c': synth_enemy_c,
 }
 
 # ---------------------------------------------------------------------------

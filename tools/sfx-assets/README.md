@@ -1,10 +1,11 @@
-# 界面音效一期（assets/sfx）
+# 界面 / 战斗音效（assets/sfx）
 
-工程第一期把菜单的**确认 / 取消 / 选择 / 暂停**四个音效从 WebAudio 振荡器实时合成
-替换为**预渲染立体声 FLAC 样本**（48 kHz / 2ch / 16-bit）：Python + numpy/scipy
-合成/分析 → 内存 WAV → 内置纯 Python FLAC 编码器逐样本转码 → 字节级写出
-`assets/sfx/*.flac`。依赖仅用于生成期（音频/科学计算类），浏览器运行时仍只
-加载 FLAC、不引入任何 JS 依赖（立体声由 WebAudio 直接解码播放）。
+把菜单**确认 / 取消 / 选择 / 暂停**与高频战斗反馈**擦弹 / 自机发弹 A·B /
+敌机发弹 A·B·C** 从 WebAudio 振荡器实时合成替换为**预渲染立体声 FLAC 样本**
+（48 kHz / 2ch / 16-bit）：Python + numpy/scipy 合成/分析 → 内存 WAV →
+内置纯 Python FLAC 编码器逐样本转码 → 字节级写出 `assets/sfx/*.flac`。
+依赖仅用于生成期（音频/科学计算类），浏览器运行时仍只加载 FLAC、不引入任何
+JS 依赖（立体声由 WebAudio 直接解码播放）。
 
 ```bash
 python3 -m pip install -r tools/sfx-assets/requirements.txt
@@ -18,11 +19,18 @@ python3 -m pip install -r tools/sfx-assets/requirements.txt
 | `cancel.flac` | 取消 | 返回 / Esc / X |
 | `select.flac` | 选择 | 菜单焦点移动（键盘/触屏焦点），可连续触发 |
 | `pause.flac` | 暂停 | 对局中打开暂停层（Esc / 触屏暂停键） |
+| `graze.flac` | 擦弹 | 擦弹判定；调用方 45 ms 节流（弹幕墙不叠成噪声） |
+| `shot-a.flac` / `shot-b.flac` | 自机发弹 A/B | 自机射击（15% 触发率）；A/B 每次轮换避免疲劳 |
+| `enemy-a.flac` | 敌弹 A（点弹/米弹） | 敌弹生成时按弹种分档，110 ms 节流 |
+| `enemy-b.flac` | 敌弹 B（中弹/符弹） | 同上 |
+| `enemy-c.flac` | 敌弹 C（大弹/激光） | 同上 |
 
 运行时契约见 [`js/audio.js`](../../js/audio.js)：`SFX_FILE_MAP` 把语义键映射到
-文件，`AudioEngine.ensure()` 在启动时预解码 4 个样本；样本就绪后 `sfx()` 直接
-`AudioBufferSourceNode` 播放，其余战斗音效（shot/graze/bomb/…）仍走原有振荡器
-合成。样本播放失败只告警一次并保持静音，不阻塞菜单输入。
+10 个文件，`AudioEngine.ensure()` 启动时预解码；样本就绪后 `sfx()` 直接
+`AudioBufferSourceNode` 播放。`sfx('shot')` 内部轮换 `shot-a/shot-b`；
+`AudioEngine.enemyShot(type)` 按弹种映射 A/B/C 并在 110 ms 内只响一次；
+其余战斗音效（bomb/hit/dead/…）仍走原有振荡器合成。样本播放失败只告警一次
+并保持静音，不阻塞输入。
 
 ## 1. 声学依据（设计规则从哪来）
 
@@ -119,6 +127,12 @@ pause 0.22（侧信号 = 级联全通去相关 + 250 Hz 低切，只扩散中高
 | cancel | 0.340 s | G4→D4 下行物理模态软木槌 + 2.5 ms 轻击触感（无气流噪声层），-1.2%~-1.8% 轻微下滑 + FDN 小房间；立体声宽 0.10 | -9.0 | -22.5 | 14,130 B |
 | select | 0.060 s | 3 kHz + 12% 6 kHz，高斯包络（σ=11 ms），2 ms 起音；不加混响（避免连续触发糊化）；立体声宽 0.10 | -20.0 | -28.5 | 6,077 B |
 | pause | 0.500 s | 网络梗「114514」主题动机 1 1 4 5 1 4（do do fa sol do' fa），中音区钢片琴/音乐盒（整数谐波列 1–7 次，无金属非谐分音 + 高八度闪光 + 极软带通音头）；物理模态 + velocity 映射 + 渐慢 rubato + 轻微失谐拍频 + 0.45 s FDN 小空间；40 ms 尾部收束；末音 fa 未解决；立体声宽 0.22 | -5.3 | -23.0 | 40,742 B |
+| graze | 0.050 s | 随机模态粒云（2.6–8.2 kHz，9 粒随机相位/起始）+ 极短高频噪点；立体声宽 0.45（火花在左右散开） | -6.9 | -31.0 | 7,142 B |
+| shot-a | 0.075 s | FM 等离子下坠（1180 Hz 载波、ratio 2.0、index 2.6）+ 短噪点 + 196 Hz 轻体感；立体声宽 0.14 | -15.8 | -27.1 | 9,346 B |
+| shot-b | 0.075 s | FM 较低载波/更高 ratio（860 Hz、ratio 3.0）+ 164.8 Hz 轻体感；与 A 形成音高/音色交替；宽 0.22 | -12.7 | -27.5 | 8,772 B |
+| enemy-a | 0.055 s | 高频短“tk”（2.35 kHz 模态 + 2× 分音 + 3.5 ms 噪点）；宽 0.16 | -15.8 | -28.1 | 6,212 B |
+| enemy-b | 0.090 s | 气流“shhk”（0.85–4.6 kHz 扫频噪声）+ 620 Hz 中频模态；宽 0.28 | -10.1 | -27.1 | 14,129 B |
+| enemy-c | 0.130 s | 低频 FM 下坠（330 Hz、ratio 1.0、index 3.2）+ 165 Hz 体感 + 轻空间；宽 0.26 | -9.9 | -26.0 | 15,368 B |
 
 ### 2.1 感知目标与反解结果
 
@@ -132,6 +146,15 @@ ERB 粗糙度 rough）。任何一项越界即 generation 失败。
 | cancel | 380–540 | 260–380 | 0.0005 | — | 1e-3 | cAtk 423、cLate 298、loss 0 |
 | select | 2800–3300 | — | 0.0005 | — | — | cAtk 3043、loss 0 |
 | pause | 680–900 | 600–800 | 0.0002 | — | 1e-3 | cAtk 724、cLate 664、loss 0 |
+| graze | 3600–6800 | — | 0.01 | — | 0.01 | cAtk 4868、loss 0 |
+| shot-a | 900–1700 | 600–1200 | 0.002 | — | 1e-3 | cAtk 1236、cLate 896、loss 0 |
+| shot-b | 800–1500 | 450–950 | 0.002 | — | 1e-3 | cAtk 1066、cLate 630、loss 0 |
+| enemy-a | 1700–3400 | — | 0.002 | — | 1e-3 | cAtk 2382、loss 0 |
+| enemy-b | 1900–4200 | 1100–2800 | 0.25 | — | 5e-3 | cAtk 2985、cLate 1943、loss 0 |
+| enemy-c | 320–760 | 140–380 | 0.005 | — | 1e-3 | cAtk 491、cLate 215、loss 0 |
+
+高频触发类的 flatness 上限放宽（擦弹粒云、敌弹 B 的气流是设计的一部分）；
+目标区间用于**回归门禁**，不追求把声音“优化”到某个单一值。
 
 后处理塑形只改亮度/瞬态，不改基频与模态比例：2 kHz 分频 tilt、2.5–5.2 kHz
 presence、onset 瞬态强调；参数界限制在保守范围，偏离中性值另有正则惩罚。
@@ -170,11 +193,14 @@ Rice 分区 0，不是通用编码器（不写 LPC、多声道、变块）。如
 
 ## 4. 验证记录与已知边界
 
-- 生成脚本自检 + `ffprobe`（codec=flac / 48000 Hz / **2ch** / 16-bit）+ `ffmpeg
-  -ac 2` 解码交错样本与生成 PCM 一致（MD5 相同）；感知描述子/真峰值/响度由
-  脚本自检打印，感知目标 loss > 0.5 即生成失败（**感知回归门禁**）。
+- 生成脚本自检（10 个文件）+ 抽检 `ffprobe`（codec=flac / 48000 Hz / **2ch** /
+  16-bit）+ `ffmpeg -ac 2` 解码交错样本与生成 PCM 一致（MD5 相同）；感知描述子/
+  真峰值/响度由脚本自检打印，感知目标 loss > 0.5 即生成失败（**感知回归门禁**）。
 - 单声道兼容：L+R = 2×mid，折叠后与上一版单声道逐样本一致（立体声化是后处理，
   不改合成/塑形/归一化链路）。
+- 高频触发类运行时接线：擦弹沿用 `gameCombat` 的 45 ms 节流；自机弹由
+  `audio.sfx('shot')` 内部轮换 A/B；敌机弹 `game.spawnBullet` → `audio.enemyShot(type)`
+  按弹种分 A/B/C 并 110 ms 节流。音频纯装饰，不影响逻辑、随机流或录像。
 - **未做**：浏览器实机 `decodeAudioData` 播放与主观听感验收（本期禁止调用浏览器）。
   Chrome / Firefox / Safari 均支持原生 FLAC 的 `decodeAudioData`；若实机发现
   旧版 Safari 不支持，可把脚本输出改为 WAV 并同步 `SFX_FILE_MAP` 后缀。
