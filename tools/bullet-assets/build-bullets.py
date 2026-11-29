@@ -56,6 +56,7 @@ CANVAS = {
     'halo': (256, 256),
 }
 LASER_LEN = 160          # 审查图里激光代表长度（逻辑 px）
+LASER_DISPLAY_W = 20     # 与 bulletArt.js laserVisualWidth() 一致（逻辑 px）
 MAX_FILE_KB = 120
 MAX_TOTAL_KB = 1600
 BODY_MEAN_LO, BODY_MEAN_HI = 0.55, 0.80   # lead 实测修正：body 明度决定 tint 亮度
@@ -285,9 +286,11 @@ def save_rgba_img(rgba, path):
 
 # ----- premultiplied resize（模拟 canvas drawImage 的 alpha 处理） -----
 def resize_rgba(rgba, w, h, resample=None):
-    """premultiplied RGBA resize（8bit 量化，模拟 canvas drawImage 的 alpha 处理）。
+    """straight RGBA → premultiplied resize → straight（预乘只发生一次）。
 
-    下采样用 area（BOX）近似 Chromium drawImage 的盒式/多项式过滤；上采样用双线性。
+    输入必须是 straight；Pillow 在 premultiplied 域缩放后只做一次 unpremultiply，
+    避免先直通缩放再除 alpha 造成边缘暗边。下采样用 area（BOX）近似 Chromium
+    drawImage 的盒式/多项式过滤；上采样用双线性。
     """
     w, h = max(1, int(round(w))), max(1, int(round(h)))
     if resample is None:
@@ -1016,13 +1019,16 @@ def over(dst, src):
 
 
 def screen(dst, src, dst_alpha):
-    """screen 混合（canvas BlendMode=screen + source-over 合成），src 为 straight。"""
+    """screen 混合（canvas BlendMode=screen + source-over），src 为 straight，dst 为 premul。
+
+    premul 结果：Co = αs·Cs + αb·Cb − αs·αb·Cs·Cb（含 dst 未被覆盖时 αs·Cs 的贡献）。
+    """
     cs = np.clip(src[..., :3], 0, 1)
     as_ = src[..., 3:4]
     ab = dst_alpha[..., None]
     cb = np.where(ab > 1e-6, dst[..., :3] / np.maximum(ab, 1e-6), 0)
     B = cb + cs - cb * cs
-    Cr = (1 - as_) * dst[..., :3] + ab * as_ * B
+    Cr = (1 - ab) * as_ * cs + (1 - as_) * dst[..., :3] + ab * as_ * B
     Ar = as_ + ab * (1 - as_)
     dst[..., :3] = Cr
     dst[..., 3:4] = Ar
@@ -1143,12 +1149,11 @@ def render_sprite(type_name, color, color2, layers, halo_layer):
     patch[..., 3] *= ga
     over(out, patch)
 
-    # 4) body × 弹色 screen
+    # 4) body × 弹色 screen（globalAlpha 只缩 alpha；RGB 保持直通，由 screen 公式按 α 计入）
     ga = alpha[2]
     patch = np.zeros((H, W, 4), np.float32)
     draw_layer(patch, body, bx, by)
     patch[..., 3] *= ga
-    patch[..., :3] *= ga
     screen(out, patch, out[..., 3].copy())
 
     # 5) talisman-seal（不 tint）
@@ -1170,7 +1175,7 @@ def render_sprite(type_name, color, color2, layers, halo_layer):
 def render_laser(color, color2, layers):
     """复刻 bulletArt.js buildLaserSprite()（emissive base + body screen + hi screen）。"""
     art = layers['laser']
-    w = 16 * SS
+    w = LASER_DISPLAY_W * SS
     h = CANVAS['laser'][1]
     body = tinted_layer(art['body_rgba'], w, h, color)
     out = np.zeros((h, w, 4), np.float32)
@@ -1187,7 +1192,7 @@ def render_laser(color, color2, layers):
 
 
 def sprite_straight(sprite_premul, dw, dh, scale):
-    """premultiplied sprite → 直通 RGBA（按 scale 显示尺寸，premul 双线性缩放）。"""
+    """premultiplied sprite → straight RGBA（输入已是 premul，不再预乘；缩放后除一次 alpha）。"""
     tw = max(1, int(round(dw * scale)))
     th = max(1, int(round(dh * scale)))
     u8 = (np.clip(sprite_premul, 0, 1) * 255.0 + 0.5).astype(np.uint8)
@@ -1230,10 +1235,10 @@ def draw_contact_sheet(layers, halo_layer, path, scale4=4):
         for cname, color, color2 in groups:
             if t == 'laser':
                 sprite = render_laser(color, color2, layers)
-                one = sprite_straight(sprite, 16, LASER_SHEET_LEN, 1)
-                four = sprite_straight(sprite, 16, LASER_SHEET_LEN, scale4)
+                one = sprite_straight(sprite, LASER_DISPLAY_W, LASER_SHEET_LEN, 1)
+                four = sprite_straight(sprite, LASER_DISPLAY_W, LASER_SHEET_LEN, scale4)
                 cells.append(dict(name=cname, one=one, four=four,
-                                  disp=(16, LASER_SHEET_LEN)))
+                                  disp=(LASER_DISPLAY_W, LASER_SHEET_LEN)))
             else:
                 sprite, (W, H, p) = render_sprite(t, color, color2, layers,
                                                   halo_layer)
@@ -1329,6 +1334,11 @@ def validate(only=None):
             rgba = np.asarray(im.convert('RGBA')).astype(np.float32) / 255
             w, h = im.size
             exp = CANVAS[t]
+            if (w, h) != exp:
+                flag_dims = f' BAD-SIZE({w}x{h} != {exp[0]}x{exp[1]})'
+                ok = False
+            else:
+                flag_dims = ''
             gray_err = float(np.max(np.abs(rgba[..., 0] - rgba[..., 1])) +
                              np.max(np.abs(rgba[..., 1] - rgba[..., 2])))
             kb = os.path.getsize(p) / 1024
@@ -1355,7 +1365,8 @@ def validate(only=None):
                 flag += f' TOO-BIG({kb:.0f}KB)'
                 ok = False
             print(f'  {t}{suffix}.avif {w}x{h} exp{exp[0]}x{exp[1]} '
-                  f'{kb:6.1f}KB mean={mean_b:.3f} gray_err={gray_err * 255:.1f} {margin}{flag}')
+                  f'{kb:6.1f}KB mean={mean_b:.3f} gray_err={gray_err * 255:.1f} '
+                  f'{margin}{flag}{flag_dims}')
     if not only:
         for extra in ('talisman-seal', 'halo'):
             p = os.path.join(OUT, f'{extra}.avif')
@@ -1366,9 +1377,12 @@ def validate(only=None):
             total += os.path.getsize(p)
             im = Image.open(p)
             w, h = im.size
+            exp = CANVAS['halo'] if extra == 'halo' else CANVAS['talisman']
             kb = os.path.getsize(p) / 1024
-            print(f'  {extra}.avif {w}x{h} {kb:.1f}KB')
-            if kb > MAX_FILE_KB:
+            dims_ok = (w, h) == exp
+            print(f'  {extra}.avif {w}x{h} exp{exp[0]}x{exp[1]} {kb:.1f}KB'
+                  f'{"" if dims_ok else " BAD-SIZE"}')
+            if kb > MAX_FILE_KB or not dims_ok:
                 ok = False
     print(f'  total {total / 1024:.1f}KB / {MAX_TOTAL_KB}KB')
     if total / 1024 > MAX_TOTAL_KB:

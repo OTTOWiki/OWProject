@@ -215,9 +215,10 @@ export function openPause(game) {
     title: 'PAUSED',
     body: '',
     // 常规模式暂停菜单不提供「重开本章」（retry 仅 Nomiss 保留，配合自动重开机制）
-    actions: isNomiss
+    actions: (isNomiss
       ? ['resume', 'settle', 'settings', 'retry']
-      : ['resume', 'save-replay', 'settings', 'menu'],
+      : ['resume', 'save-replay', 'settings', 'menu'])
+      .filter((a) => a !== 'save-replay' || game.recording),
     hint: '',
   });
 }
@@ -242,7 +243,8 @@ export function openResult(game, { title, body, retryChapter, actions, achieveme
       context: [game.diff?.rank, game.diff?.name, game.chapters[game.chapterIndex]?.name].filter(Boolean).join(' · '),
       achievement,
     },
-    actions: actions || ['save-replay', 'retry', 'menu'],
+    actions: (actions || ['save-replay', 'retry', 'menu'])
+      .filter((a) => a !== 'save-replay' || game.recording),
     hint: '',
   });
   game.ui?.showGame?.();

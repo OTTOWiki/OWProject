@@ -129,16 +129,54 @@ function bulletOpts(group, spec) {
   return opts;
 }
 
+/** 陈列样本总数（碰撞/清屏后用于补建） */
+const SHOWCASE_SAMPLE_TOTAL = SHOWCASE_LAYOUT.reduce((n, g) => n + g.items.length, 0);
+
+/** 生成陈列样本；标记样本，便于只清理/补建调试台自己的弹 */
+function spawnShowcaseSamples(g) {
+  for (const group of SHOWCASE_LAYOUT) {
+    for (const spec of group.items) {
+      const b = g.spawnBullet(acquireBullet(bulletOpts(group, spec)));
+      if (b) b._showcaseSample = true;
+    }
+  }
+}
+
+/** 存活的陈列样本数 */
+function liveShowcaseSamples(game) {
+  let n = 0;
+  for (const list of [game?.enemyBullets, game?.playerBullets]) {
+    if (!list) continue;
+    for (const b of list) {
+      if (b._showcaseSample && !b.dead) n += 1;
+    }
+  }
+  return n;
+}
+
+/**
+ * 补建被碰撞/清屏删掉的陈列样本（仅调试台）。
+ * 普通对局不会调用；样本被炸弹/Item 清屏或被自机撞击删除后，下一帧恢复。
+ */
+export function ensureShowcaseSamples(game) {
+  if (!isShowcaseChapter(game)) return false;
+  if (liveShowcaseSamples(game) >= SHOWCASE_SAMPLE_TOTAL) return false;
+  for (const list of [game.enemyBullets, game.playerBullets]) {
+    if (!list) continue;
+    for (const b of list) {
+      if (b._showcaseSample) b.dead = true;
+    }
+  }
+  spawnShowcaseSamples(game);
+  return true;
+}
+
 /** 章节 build：静态陈列 9 种弹；不刷敌机、不设 waveFn（章结束条件全部不命中） */
 export function buildShowcase(g) {
   // 章首横幅会盖在陈列区上；调试台不需要它
   g.chapterBanner = null;
   g._queuedStartTitle = null;
-  for (const group of SHOWCASE_LAYOUT) {
-    for (const spec of group.items) {
-      g.spawnBullet(acquireBullet(bulletOpts(group, spec)));
-    }
-  }
+  spawnShowcaseSamples(g);
 }
 
 export const SHOWCASE_CHAPTER = {
@@ -199,6 +237,12 @@ export function startBulletShowcase(game) {
   // 自机弹/子机弹正常对局按玩家设置调透明度（默认 0.3），陈列要看清：
   // 必须在 start() 之后设置——start 内部的 applySettings() 会用存档值覆写。
   game.playerBulletOpacity = 1;
+  // 调试章节 id 9001 不在正常章节表里，若允许录像会生成刷新后无法恢复的回放：
+  // 调试台禁用本局录制，并隐藏暂停/结算里的「保存录像」入口（见 gameOverlay）。
+  game.recording = false;
+  game._recordFrames.length = 0;
+  // 调试台不需要 Bomb 清屏；避免一键清空陈列（被清也会由 ensureShowcaseSamples 补建）
+  game.noBomb = true;
   return true;
 }
 
@@ -393,6 +437,8 @@ export function drawShowcaseOverlay(ctx, game) {
     clearBulletShowcase(game);
     return;
   }
+  // 样本被炸弹/Item 清屏或撞自机删除后补建（确保截图里始终是完整 9 类陈列）
+  ensureShowcaseSamples(game);
   for (const b of game.enemyBullets) if (!b.dead) drawBulletJudgment(ctx, b);
   for (const b of game.playerBullets) if (!b.dead) drawBulletJudgment(ctx, b);
   drawHeader(ctx);
