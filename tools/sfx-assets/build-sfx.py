@@ -21,6 +21,7 @@
 from __future__ import annotations
 
 import argparse
+import cmath
 import hashlib
 import io
 import math
@@ -46,25 +47,40 @@ TARGET_LUFS = {
     'select': -28.5,
     'pause': -23.0,
 }
-PEAK_CEILING_DBFS = -1.5
+TRUE_PEAK_CEILING_DBTP = -1.2
 
-# 谐波模板：ratio（相对基频）, amp, 非谐性（bell 越高中分音越"金属"）
-BELL = [
-    (1.0, 1.00, 0.0), (2.0, 0.44, 0.0005), (3.0, 0.25, 0.0010),
-    (4.0, 0.13, 0.0018), (5.0, 0.08, 0.0026), (6.0, 0.05, 0.0035),
-    (8.0, 0.03, 0.0055),
+# 模态表：(f/f0, 幅度, 相对 T60 系数, 非谐性 stretch)
+# T60 系数把旧版"分音衰减更快（bright_decay）"显式化为每个模态的衰减时间；
+# 这是物理模态合成（struck body）的离散前向模型，参见
+# "Rigid-Body Sound Synthesis with Differentiable Modal Resonators"
+# (ICASSP 2023, https://arxiv.org/abs/2210.15306)。
+BELL_MODES = [
+    (1.0, 1.00, 1.0000, 0.0), (2.0, 0.44, 0.6452, 0.0005),
+    (3.0, 0.25, 0.4762, 0.0010), (4.0, 0.13, 0.3774, 0.0018),
+    (5.0, 0.08, 0.3125, 0.0026), (6.0, 0.05, 0.2667, 0.0035),
+    (8.0, 0.03, 0.2062, 0.0055),
 ]
-DARK = [
-    (1.0, 1.00, 0.0), (2.0, 0.30, 0.0008), (3.0, 0.11, 0.0018),
-    (4.0, 0.045, 0.0030), (5.0, 0.02, 0.0042),
+DARK_MODES = [
+    (1.0, 1.00, 1.0000, 0.0), (2.0, 0.30, 0.7407, 0.0008),
+    (3.0, 0.11, 0.5882, 0.0018), (4.0, 0.045, 0.4878, 0.0030),
+    (5.0, 0.02, 0.4167, 0.0042),
 ]
-# 暂停音钢片琴/音乐盒：只用整数谐波列（1–7 次），去掉 2.76×/5.4× 等金属非谐分音；
+# 暂停音钢片琴/音乐盒：只用整数谐波列（1–7 次），无金属非谐分音；
 # 高次谐波给清晰度，基频保厚度，整体不"金属"
-PAUSE_CELESTA = [
-    (1.0, 0.55, 0.0), (2.0, 0.55, 0.0), (3.0, 0.40, 0.0),
-    (4.0, 0.25, 0.0), (5.0, 0.14, 0.0), (6.0, 0.08, 0.0),
-    (7.0, 0.04, 0.0),
+CELESTA_MODES = [
+    (1.0, 0.55, 1.0000, 0.0), (2.0, 0.55, 0.7407, 0.0),
+    (3.0, 0.40, 0.5882, 0.0), (4.0, 0.25, 0.4878, 0.0),
+    (5.0, 0.14, 0.4167, 0.0), (6.0, 0.08, 0.3636, 0.0),
+    (7.0, 0.04, 0.3226, 0.0),
 ]
+# 用于设计校验的基频 / 模态表（Sethares 粗糙度、频谱重心）
+BASE_FREQ = {'confirm': 523.251, 'cancel': 391.995, 'select': 3000.0, 'pause': 261.63}
+MODE_SETS = {
+    'confirm': BELL_MODES,
+    'cancel': DARK_MODES,
+    'select': [(1.0, 1.00, 1.0, 0.0), (2.0, 0.12, 1.0, 0.0)],
+    'pause': CELESTA_MODES,
+}
 
 
 # ---------------------------------------------------------------------------
@@ -99,24 +115,148 @@ def _exp_env(duration, attack, tau):
     return out
 
 
-def _tone(freq, duration, partials, tau, attack=0.004, bright_decay=0.35, glide=0.0, rng=None):
-    """加法合成一个音符。bright_decay>0 表示高分音衰减更快（亮度随时间下降）。
-    rng 传入时各分音随机初相（避免所有分音同相起振的"电子感"）。"""
+def _modal_note(freq, duration, modes, t60, attack=0.004, velocity=1.0,
+                glide=0.0, pitch_relax=0.0012, rng=None):
+    """物理模态合成的一个音符：每个模态独立 T60 / 非谐性 / 初相。
+
+    在标准模态叠加（struck-body modal synthesis）上加入两项：
+    - velocity：力度同时改变起音时间与高次模态比例（敲得重更亮、更利落）；
+    - pitch_relax：振幅大时有效刚度略降（音高偏低），随振幅衰减回正，
+      对应真实板/棒的非线性振动。
+    前向模型参考 ICASSP 2023 differentiable modal resonators（arXiv:2210.15306）。
+    """
     n = _n(duration)
     out = [0.0] * n
-    ramp = _attack_ramp(_n(attack))
+    vel = max(0.4, min(1.6, velocity))
+    attack_n = max(1, _n(attack / (0.7 + 0.3 * vel)))
+    ramp = _attack_ramp(attack_n)
     two_pi = 2.0 * math.pi
-    for ratio, amp, stretch in partials:
+    for ratio, amp, damp, stretch in modes:
         f0 = freq * ratio * (1.0 + stretch)
-        tau_p = tau / (1.0 + bright_decay * max(0.0, ratio - 1.0))
+        tau = max(1e-4, t60 * damp / 6.907755)
+        # 力度越大，高次模态越多（更亮），基频不变
+        a = amp * vel * (1.0 + 0.22 * (vel - 1.0) * max(0.0, ratio - 1.0))
+        low_mode = 1.0 if ratio < 2.5 else 0.0
         phase = rng.uniform(0.0, two_pi) if rng else 0.0
         for i in range(n):
-            e = math.exp(-i / (tau_p * SR)) * (ramp[i] if i < len(ramp) else 1.0)
-            out[i] += amp * e * math.sin(phase)
-            phase += two_pi * f0 * (1.0 + glide * i / n) / SR
+            env = math.exp(-(i / SR) / tau)
+            if i < attack_n:
+                env *= ramp[i]
+            f = f0 * (1.0 + glide * i / n - pitch_relax * low_mode * env)
+            out[i] += a * env * math.sin(phase)
+            phase += two_pi * f / SR
             if phase > two_pi:
                 phase -= two_pi
     return out
+
+
+def _fdn_reverb(samples, rt60=0.3, mix=0.1, damping_hz=5200.0, seed=0):
+    """4 线反馈延迟网络（FDN）小型空间混响：Hadamard 无损反馈矩阵 +
+    每线一阶低通（频率相关衰减），替代手工早期反射。
+
+    结构依据 AES Europe 2023 "Feedback Delay Networks for Artificial
+    Reverberation"（Schlecht）对无损 FDN 的综述；湿声按 RMS 归一到干声量级，
+    mix 控制空间感。mix=0 时原样返回。
+    """
+    if mix <= 0.0 or not samples:
+        return samples
+    n = len(samples)
+    rng = random.Random(seed)
+    base_delays = [0.0231, 0.0297, 0.0373, 0.0419]
+    delays = [max(2, int(round(d * SR * rng.uniform(0.97, 1.03)))) for d in base_delays]
+    buffers = [[0.0] * d for d in delays]
+    write_idx = [0] * 4
+    low_state = [0.0] * 4
+    lp_a = 1.0 - math.exp(-2.0 * math.pi * damping_hz / SR)
+    gains = [10.0 ** (-3.0 * (d / SR) / max(0.05, rt60)) for d in delays]
+    wet = [0.0] * n
+    for i, x in enumerate(samples):
+        outs = [0.0] * 4
+        for k in range(4):
+            y = buffers[k][write_idx[k]]
+            low_state[k] += lp_a * (y - low_state[k])
+            outs[k] = low_state[k] * gains[k]
+        wet[i] = 0.25 * (outs[0] + outs[1] + outs[2] + outs[3])
+        # 归一化 Hadamard 反馈（正交 → 无损）
+        h0 = 0.5 * (outs[0] + outs[1] + outs[2] + outs[3])
+        h1 = 0.5 * (outs[0] - outs[1] + outs[2] - outs[3])
+        h2 = 0.5 * (outs[0] + outs[1] - outs[2] - outs[3])
+        h3 = 0.5 * (outs[0] - outs[1] - outs[2] + outs[3])
+        feedback = (h0, h1, h2, h3)
+        for k in range(4):
+            buffers[k][write_idx[k]] = x * 0.3 + feedback[k]
+            write_idx[k] = (write_idx[k] + 1) % delays[k]
+    dry_energy = sum(v * v for v in samples) or 1e-12
+    wet_energy = sum(v * v for v in wet) or 1e-12
+    wet_scale = math.sqrt(dry_energy / wet_energy)
+    dry_gain = 1.0 - mix
+    return [samples[i] * dry_gain + wet[i] * wet_scale * mix for i in range(n)]
+
+
+def _erb(freq):
+    """Glasberg & Moore (1990) ERB 带宽近似。"""
+    return 24.7 * (4.37 * freq / 1000.0 + 1.0)
+
+
+def _sethares_roughness(f0, modes):
+    """Sethares/Plomp–Levelt 粗糙度模型（ERB 归一化频率间距）。
+
+    作为音色设计校验指标：同一组模态内两两分音的粗糙度贡献之和。
+    实现遵循 Sethares (1993) 的经典曲线 r(x)=e^(-3.5x)-e^(-5.75x)，
+    x=(f2-f1)/(0.24·ERB)。
+    """
+    partials = [(f0 * ratio * (1.0 + stretch), amp) for ratio, amp, _d, stretch in modes]
+    total = 0.0
+    for i in range(len(partials)):
+        for j in range(i + 1, len(partials)):
+            f1, a1 = partials[i]
+            f2, a2 = partials[j]
+            if f1 > f2:
+                f1, f2 = f2, f1
+            x = (f2 - f1) / (0.24 * _erb(0.5 * (f1 + f2)))
+            r = math.exp(-3.5 * x) - math.exp(-5.75 * x)
+            total += a1 * a2 * max(0.0, r)
+    return total
+
+
+def _goertzel(samples, freq):
+    w = 2.0 * math.pi * freq / SR
+    c = 2.0 * math.cos(w)
+    s1 = s2 = 0.0
+    for v in samples:
+        s0 = v + c * s1 - s2
+        s2, s1 = s1, s0
+    return s1 * s1 + s2 * s2 - c * s1 * s2
+
+
+def _fft(values):
+    n = len(values)
+    if n == 1:
+        return [complex(values[0])]
+    even = _fft(values[0::2])
+    odd = _fft(values[1::2])
+    roots = [cmath.exp(-2j * math.pi * k / n) for k in range(n // 2)]
+    return ([even[k] + roots[k] * odd[k] for k in range(n // 2)]
+            + [even[k] - roots[k] * odd[k] for k in range(n // 2)])
+
+
+def _spectral_centroid(segment):
+    """短时频谱重心（Hann 窗 + 4096 点 FFT），用于亮度设计校验。"""
+    size = 4096
+    count = min(len(segment), size)
+    if count < 2:
+        return 0.0
+    window = [0.5 - 0.5 * math.cos(2.0 * math.pi * i / (count - 1)) for i in range(count)]
+    spectrum = _fft([segment[i] * window[i] for i in range(count)] + [0.0] * (size - count))
+    bin_hz = SR / size
+    total = 0.0
+    weighted = 0.0
+    for k in range(1, size // 2):
+        power = abs(spectrum[k]) ** 2
+        total += power
+        weighted += power * k * bin_hz
+    return weighted / total if total > 0.0 else 0.0
+
 
 
 def _noise(duration, seed):
@@ -193,45 +333,92 @@ def _lufs(samples):
     return -0.691 + 10.0 * math.log10(max(ms, 1e-20))
 
 
+def _true_peak_dbtp(samples):
+    """真峰值估计：4× 过采样 + 峰值保持（ITU-R BS.1770-5 Annex 2 思路）。
+
+    用 8-tap Hann 窗 sinc 插值近似带限重建，只对超过样点峰值一半的样本插值，
+    控制纯 Python 的计算量；结果用于把资产压到 -1.2 dBTP 以下。
+    """
+    n = len(samples)
+    if not n:
+        return -120.0
+    peak = max(abs(v) for v in samples)
+    if peak <= 1e-9:
+        return -120.0
+    threshold = peak * 0.5
+    best = peak
+    half = 4
+    for i in range(n):
+        if abs(samples[i]) < threshold:
+            continue
+        for phase in (1, 2, 3):
+            frac = phase / 4.0
+            acc = 0.0
+            for k in range(1 - half, half + 1):
+                j = i + k
+                if not (0 <= j < n):
+                    continue
+                x = k - frac
+                if abs(x) >= half:
+                    continue
+                if abs(x) < 1e-9:
+                    sinc = 1.0
+                else:
+                    sinc = math.sin(math.pi * x) / (math.pi * x)
+                w = 0.5 + 0.5 * math.cos(math.pi * x / half)
+                acc += samples[j] * sinc * w
+            if abs(acc) > best:
+                best = abs(acc)
+    return 20.0 * math.log10(best)
+
+
 def _normalize(samples, target_lufs):
+    """响度（K 加权短时 RMS）归一到目标，并用真峰值上限约束。"""
     gain = 10.0 ** ((target_lufs - _lufs(samples)) / 20.0)
-    peak = max(abs(v) for v in samples) or 1.0
-    gain = min(gain, (10.0 ** (PEAK_CEILING_DBFS / 20.0)) / peak)
-    out = [v * gain for v in samples]
-    return _fade_edges(out)
+    true_peak = _true_peak_dbtp(samples)
+    gain = min(gain, 10.0 ** ((TRUE_PEAK_CEILING_DBTP - true_peak) / 20.0))
+    return _fade_edges([v * gain for v in samples])
 
 
 # ---------------------------------------------------------------------------
 # 四个音效
 # ---------------------------------------------------------------------------
 def synth_confirm():
-    """上行大三度+五度琶音（C5→G5→C6），高音分音衰减更快 → 亮度回落 = 完成感。"""
+    """上行大三度+五度琶音（C5→G5→C6），物理模态钟（每模态独立 T60）+
+    力度映射；高次模态衰减更快 → 亮度回落 = 完成感；FDN 小房间给空间。"""
     total = _n(0.36)
     out = [0.0] * total
-    for freq, offset, gain, tau in (
-        (523.251, 0.000, 1.00, 0.115),
-        (783.991, 0.055, 0.72, 0.100),
-        (1046.502, 0.110, 0.46, 0.085),
+    rng = random.Random(0xC0FFEE)
+    for freq, offset, gain, velocity, tau in (
+        (523.251, 0.000, 1.00, 1.00, 0.115),
+        (783.991, 0.055, 0.72, 0.95, 0.100),
+        (1046.502, 0.110, 0.46, 0.90, 0.085),
     ):
-        _mix(out, _tone(freq, 0.30, BELL, tau=tau, attack=0.004,
-                        bright_decay=0.55, glide=0.012), offset, gain)
+        _mix(out, _modal_note(freq, 0.30, BELL_MODES, t60=tau * 6.907755,
+                              attack=0.004, velocity=velocity, glide=0.012,
+                              pitch_relax=0.0012, rng=rng), offset, gain)
     # 触感瞬态：极短高通噪声，给指尖/手柄一个清晰起音
     click = _breath(0.014, 4800.0, 7000.0, 6000.0, 0.004, seed=11)
     _mix(out, click, 0.0, 0.10)
+    out = _fdn_reverb(out, rt60=0.30, mix=0.10, seed=7)
     return _normalize(_dc_block(out), TARGET_LUFS['confirm'])
 
 
 def synth_cancel():
-    """下行纯四度 G4→D4，软木槌暗谐波列：只有音高下落与暗音色表达否定/收敛，
+    """下行纯四度 G4→D4，物理模态软木槌：只有音高下落与暗音色表达否定/收敛，
     不含气流噪声层（滤噪下扫容易被听成"排气"），仅在音头加 2.5 ms 轻击触感。"""
     total = _n(0.34)
     out = [0.0] * total
-    _mix(out, _tone(391.995, 0.20, DARK, tau=0.075, attack=0.004,
-                    bright_decay=0.35, glide=-0.012), 0.000, 0.80)
-    _mix(out, _tone(293.665, 0.27, DARK, tau=0.095, attack=0.005,
-                    bright_decay=0.35, glide=-0.018), 0.070, 0.95)
+    rng = random.Random(0xCA11CE)
+    _mix(out, _modal_note(391.995, 0.20, DARK_MODES, t60=0.075 * 6.907755,
+                          attack=0.004, velocity=1.00, glide=-0.012,
+                          pitch_relax=0.0008, rng=rng), 0.000, 0.80)
+    _mix(out, _modal_note(293.665, 0.27, DARK_MODES, t60=0.095 * 6.907755,
+                          attack=0.005, velocity=0.95, glide=-0.018,
+                          pitch_relax=0.0008, rng=rng), 0.070, 0.95)
     # 极短高频轻击（2.5 ms，1.8–3.2 kHz）：给触感，不带气流/扫频
     _mix(out, _breath(0.0025, 1800.0, 3200.0, 3000.0, 0.0012, seed=23), 0.0, 0.12)
+    out = _fdn_reverb(out, rt60=0.28, mix=0.06, seed=11)
     return _normalize(_dc_block(out), TARGET_LUFS['cancel'])
 
 
@@ -281,27 +468,27 @@ def synth_pause():
         tau = tau * rng.uniform(0.92, 1.08)
         # 分音轻微失谐成对合成：慢拍频让音色有活气，但幅度克制（不做金属颤动）
         detune = rng.uniform(0.0010, 0.0018)
+        velocity = max(0.8, min(1.2, 0.72 + 0.5 * gain))
         partials = []
-        for ratio, amp, stretch in PAUSE_CELESTA:
+        for ratio, amp, damp, stretch in CELESTA_MODES:
             amp = amp * rng.uniform(0.92, 1.08)
-            partials.append((ratio * (1.0 + detune), amp * 0.56, stretch))
-            partials.append((ratio * (1.0 - detune), amp * 0.44, stretch))
-        tone = _tone(freq, length, partials, tau=tau, attack=rng.uniform(0.002, 0.0035),
-                     bright_decay=0.35, glide=0.006, rng=rng)
+            partials.append((ratio * (1.0 + detune), amp * 0.56, damp, stretch))
+            partials.append((ratio * (1.0 - detune), amp * 0.44, damp, stretch))
+        tone = _modal_note(freq, length, partials, t60=tau * 6.907755,
+                           attack=rng.uniform(0.002, 0.0035), velocity=velocity,
+                           glide=0.006, pitch_relax=0.0008, rng=rng)
         _mix(out, tone, offset, gain)
         # 高八度闪光：少量清亮泛音，辅助清晰度
-        sparkle = _tone(freq * 2.0, length, partials, tau=tau * 0.8,
-                        attack=0.002, bright_decay=0.45, glide=0.006, rng=rng)
+        sparkle = _modal_note(freq * 2.0, length, partials,
+                              t60=tau * 0.8 * 6.907755, attack=0.002,
+                              velocity=velocity * 1.05, glide=0.006,
+                              pitch_relax=0.0, rng=rng)
         _mix(out, sparkle, offset, gain * 0.40)
         # 音头"嗒"：更软更低的 3 ms 带通，只留触感（去掉金属"叮"）
         _mix(out, _breath(0.003, 2200.0, 4500.0, 4000.0, 0.0018,
                           seed=61 + index), offset, 0.06 * gain * rng.uniform(0.7, 1.2))
-    # 两次早期反射（11/23 ms，低电平）：给一点空间感，弱化干涩的合成味
-    dry = list(out)
-    for delay_s, reflection_gain in ((0.011, 0.10), (0.023, 0.05)):
-        delay = _n(delay_s)
-        for i in range(total - delay):
-            out[i + delay] += dry[i] * reflection_gain
+    # FDN 小空间混响替代手工早期反射：更接近真实房间的指数衰减与扩散
+    out = _fdn_reverb(out, rt60=0.45, mix=0.16, seed=53)
     # 40 ms 尾部收束：末音在 0.50 s 内平滑归零
     return _normalize(_dc_block(_fade_edges(out, 0.002, 0.040)), TARGET_LUFS['pause'])
 
@@ -714,9 +901,9 @@ def verify_one(name, wav_bytes, pcm, flac_bytes, path):
         raise AssertionError(name + ': frame size metadata mismatch')
     floats = [v / 32768.0 for v in pcm]
     lufs = _lufs(floats)
-    peak_db = 20.0 * math.log10(max(abs(v) for v in floats) or 1e-9)
-    if peak_db > PEAK_CEILING_DBFS + 0.05:
-        raise AssertionError(name + ': peak above ceiling %.2f dBFS' % peak_db)
+    true_peak = _true_peak_dbtp(floats)
+    if true_peak > TRUE_PEAK_CEILING_DBTP + 0.05:
+        raise AssertionError(name + ': true peak above ceiling %.2f dBTP' % true_peak)
     if abs(pcm[0]) > 2 or abs(pcm[-1]) > 2:
         raise AssertionError(name + ': edges not at silence')
     duration = len(pcm) / SR
@@ -724,10 +911,13 @@ def verify_one(name, wav_bytes, pcm, flac_bytes, path):
         raise AssertionError(name + ': duration out of range')
     if len(flac_bytes) > 120 * 1024:
         raise AssertionError(name + ': FLAC exceeds 120 KiB')
+    centroid = _spectral_centroid(floats[:max(1, _n(0.04))])
+    roughness = _sethares_roughness(BASE_FREQ[name], MODE_SETS[name])
     with open(path, 'wb') as fh:
         fh.write(flac_bytes)
     return {
-        'name': name, 'duration': duration, 'lufs': lufs, 'peak_db': peak_db,
+        'name': name, 'duration': duration, 'lufs': lufs, 'true_peak': true_peak,
+        'centroid': centroid, 'roughness': roughness,
         'samples': len(pcm), 'wav_bytes': len(wav_bytes), 'flac_bytes': len(flac_bytes),
         'frames': len(frame_sizes), 'path': path,
     }
@@ -743,16 +933,17 @@ def main(argv=None):
     if unknown:
         parser.error('unknown sfx: ' + ', '.join(unknown))
     os.makedirs(args.out, exist_ok=True)
-    print('%-8s %8s %9s %9s %8s %9s %9s' % ('name', 'dur/s', 'peak/dBF', 'LUFS', 'WAV/B', 'FLAC/B', 'frames'))
+    print('%-8s %8s %10s %9s %11s %8s %9s' % (
+        'name', 'dur/s', 'TP/dBTP', 'LUFS', 'centroid/Hz', 'rough', 'FLAC/B'))
     rows = []
     for name in names:
         wav_bytes, pcm, flac_bytes = build_one(name)
         path = os.path.join(args.out, name + '.flac')
         row = verify_one(name, wav_bytes, pcm, flac_bytes, path)
         rows.append(row)
-        print('%-8s %8.3f %9.2f %9.2f %8d %9d %9d' % (
-            row['name'], row['duration'], row['peak_db'], row['lufs'],
-            row['wav_bytes'], row['flac_bytes'], row['frames']))
+        print('%-8s %8.3f %10.2f %9.2f %11.1f %9.2e %9d' % (
+            row['name'], row['duration'], row['true_peak'], row['lufs'],
+            row['centroid'], row['roughness'], row['flac_bytes']))
     print('ok: %d file(s) → %s' % (len(rows), args.out))
     return 0
 
