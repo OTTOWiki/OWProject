@@ -123,11 +123,6 @@ export function preloadBulletArt() {
   return loadPromise;
 }
 
-/** 测试/调试：当前已载入的弹种贴图 key */
-export function getLoadedBulletArtTypes() {
-  return Object.keys(layers).filter((t) => !!layers[t].body);
-}
-
 function canUse(type) {
   return typeof document !== 'undefined' && !!layers[type]?.body;
 }
@@ -209,7 +204,7 @@ function highlightColor(color2) {
  * @param {string} color2 高光色
  * @returns {{canvas: HTMLCanvasElement, pad: number, w: number, h: number}|null} pad/w/h 为逻辑 px
  */
-export function buildBulletSprite(type, color, color2) {
+function buildBulletSprite(type, color, color2) {
   if (!canUse(type)) return null;
   const art = layers[type];
   const dims = BULLET_VISUAL[type];
@@ -351,15 +346,4 @@ export function bulletSprite(type, color, color2) {
     }
   }
   return entry;
-}
-
-/** 清空合成缓存（热更新/测试用；正常游戏无需调用） */
-export function clearBulletArtCache() {
-  spriteCache.clear();
-  laserCache.clear();
-}
-
-/** 调试：sprite 缓存条目数 */
-export function bulletArtCacheSize() {
-  return spriteCache.size + laserCache.size;
 }
