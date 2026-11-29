@@ -58,11 +58,12 @@ DARK = [
     (1.0, 1.00, 0.0), (2.0, 0.30, 0.0008), (3.0, 0.11, 0.0018),
     (4.0, 0.045, 0.0030), (5.0, 0.02, 0.0042),
 ]
-# 暂停音钟琴：以钟琴的 2.76× 非谐分音为主、叠 5.4×/8.93× 高频，清脆而不闷
-PAUSE_GLOCK = [
-    (1.0, 0.36, 0.0), (2.0, 0.42, 0.0), (2.76, 0.74, 0.0),
-    (4.0, 0.30, 0.0), (5.40, 0.42, 0.0), (8.93, 0.20, 0.0),
-    (11.2, 0.09, 0.0),
+# 暂停音钢片琴/音乐盒：只用整数谐波列（1–7 次），去掉 2.76×/5.4× 等金属非谐分音；
+# 高次谐波给清晰度，基频保厚度，整体不"金属"
+PAUSE_CELESTA = [
+    (1.0, 0.55, 0.0), (2.0, 0.55, 0.0), (3.0, 0.40, 0.0),
+    (4.0, 0.25, 0.0), (5.0, 0.14, 0.0), (6.0, 0.08, 0.0),
+    (7.0, 0.04, 0.0),
 ]
 
 
@@ -254,8 +255,8 @@ def synth_select():
 
 def synth_pause():
     """暂停：网络梗「114514」主题动机 1 1 4 5 1 4（do do fa sol do' fa），
-    钟琴音色：1.5 ms 起音、2.76× 非谐分音为主 + 5.4×/8.93× 高频、
-    每个音起音带极短木质"叮"、音高微上滑 → 灵动清脆；末音 fa（下属音）不解决
+    钢片琴/音乐盒音色：整数谐波列（1–7 次），去掉 2.76×/5.4× 等金属非谐分音；
+    2–3.5 ms 软起音、极软带通音头、音高微上滑。末音 fa（下属音）不解决
     = 悬置感。整体 0.75 s 内。"""
     total = _n(0.75)
     out = [0.0] * total
@@ -276,23 +277,23 @@ def synth_pause():
         freq = freq * (1.0 + rng.uniform(-0.0012, 0.0012))
         gain = gain * rng.uniform(0.94, 1.06)
         tau = tau * rng.uniform(0.92, 1.08)
-        # 分音轻微失谐成对合成：产生 0.5–6 Hz 的慢拍频，接近真实金属振动
-        detune = rng.uniform(0.0018, 0.0032)
+        # 分音轻微失谐成对合成：慢拍频让音色有活气，但幅度克制（不做金属颤动）
+        detune = rng.uniform(0.0010, 0.0018)
         partials = []
-        for ratio, amp, stretch in PAUSE_GLOCK:
-            amp = amp * rng.uniform(0.90, 1.10)
+        for ratio, amp, stretch in PAUSE_CELESTA:
+            amp = amp * rng.uniform(0.92, 1.08)
             partials.append((ratio * (1.0 + detune), amp * 0.56, stretch))
             partials.append((ratio * (1.0 - detune), amp * 0.44, stretch))
-        tone = _tone(freq, length, partials, tau=tau, attack=rng.uniform(0.0012, 0.0022),
-                     bright_decay=0.35, glide=0.010, rng=rng)
+        tone = _tone(freq, length, partials, tau=tau, attack=rng.uniform(0.002, 0.0035),
+                     bright_decay=0.35, glide=0.006, rng=rng)
         _mix(out, tone, offset, gain)
-        # 高八度闪光：给一点清亮泛音，但只到辅助层
+        # 高八度闪光：少量清亮泛音，辅助清晰度
         sparkle = _tone(freq * 2.0, length, partials, tau=tau * 0.8,
-                        attack=0.0015, bright_decay=0.20, glide=0.010, rng=rng)
-        _mix(out, sparkle, offset, gain * 0.55)
-        # 音头"嗒"：3 ms 带通，给触感，不做金属"叮"
-        _mix(out, _breath(0.003, 3000.0, 7000.0, 5000.0, 0.0015,
-                          seed=61 + index), offset, 0.12 * gain * rng.uniform(0.7, 1.2))
+                        attack=0.002, bright_decay=0.45, glide=0.006, rng=rng)
+        _mix(out, sparkle, offset, gain * 0.40)
+        # 音头"嗒"：更软更低的 3 ms 带通，只留触感（去掉金属"叮"）
+        _mix(out, _breath(0.003, 2200.0, 4500.0, 4000.0, 0.0018,
+                          seed=61 + index), offset, 0.06 * gain * rng.uniform(0.7, 1.2))
     # 两次早期反射（11/23 ms，低电平）：给一点空间感，弱化干涩的合成味
     dry = list(out)
     for delay_s, reflection_gain in ((0.011, 0.10), (0.023, 0.05)):
