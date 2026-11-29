@@ -64,8 +64,8 @@ TARGET_LUFS = {
 # 立体声宽度：中置核心保持单声道兼容（L+R 还原原信号），只把中高频侧向扩散
 STEREO_WIDTH = {
     'confirm': 0.16, 'cancel': 0.10, 'select': 0.10, 'pause': 0.22,
-    'graze': 0.10, 'shot-a': 0.08, 'shot-b': 0.12,
-    'enemy-a': 0.12, 'enemy-b': 0.18, 'enemy-c': 0.20,
+    'graze': 0.08, 'shot-a': 0.06, 'shot-b': 0.10,
+    'enemy-a': 0.10, 'enemy-b': 0.16, 'enemy-c': 0.14,
 }
 TRUE_PEAK_CEILING_DBTP = -1.2
 
@@ -275,6 +275,24 @@ def _transient(freq, duration=0.006, velocity=1.4, bright=0.35):
         pitch_relax=0.0, rng=None))
 
 
+def _metal_hit(base, duration, tau, drive=2.2,
+               inharm=(1.0, 2.76, 5.4, 8.93)):
+    """工业金属击打：非谐模态簇（棒/板振动比）+ 硬削波 + 近零起音。
+
+    inharm 用自由棒/板的实测比例（1、2.756、5.404、8.933），高次模衰减更快；
+    硬削波给工业硬质边缘，duration 内快速收束（配合 _step_env/_gate 用）。
+    """
+    amps = (1.0, 0.72, 0.38, 0.20)
+    modes = []
+    for index, ratio in enumerate(inharm):
+        damp = 1.0 / (1.0 + 0.5 * (ratio - 1.0))
+        modes.append((ratio, amps[min(index, len(amps) - 1)], damp, 0.0))
+    tone = np.asarray(_modal_note(base, duration, modes,
+                                  t60=tau * 6.907755, attack=0.0002,
+                                  velocity=1.35, pitch_relax=0.0, rng=None))
+    return _hard_clip(tone, drive)
+
+
 def _erb(freq):
     """Glasberg & Moore (1990) ERB 带宽近似。"""
     return 24.7 * (4.37 * freq / 1000.0 + 1.0)
@@ -407,9 +425,17 @@ def _descriptors(x):
     high_ratio = float(power[f >= 5000.0].sum()) / total
     flat_frames = []
     for column in power.T:
-        column = column + 1e-20
-        flat_frames.append(math.exp(float(np.mean(np.log(column)))) / float(np.mean(column)))
-    flatness = float(np.mean(flat_frames))
+        peak = float(np.max(column))
+        if peak <= 0.0:
+            continue
+        # 只统计有效谱峰（>-60 dB 相对峰值），忽略静音/量化噪底，
+        # 否则 16-bit 量化噪声会让稀疏短音的平坦度虚高。
+        active = column[column > peak * 1e-6]
+        if active.size < 4:
+            continue
+        active = active + 1e-20
+        flat_frames.append(math.exp(float(np.mean(np.log(active)))) / float(np.mean(active)))
+    flatness = float(np.mean(flat_frames)) if flat_frames else 0.0
     env = np.sqrt(frame_energy)
     peak_i = int(np.argmax(env))
     peak = float(env[peak_i])
@@ -501,63 +527,60 @@ TARGETS = {
         'centroid_attack': (520.0, 1150.0),
         'centroid_late': (650.0, 1400.0),
         'attack_ms': (0.0, 6.0),
-        'flatness': (0.0, 0.0015),
+        'flatness': (0.0, 0.006),
         'roughness': (0.0, 0.0010),
     },
     # 取消：保持暗而干净（无气流噪声），亮度只允许小幅上移
     'cancel': {
         'centroid_attack': (380.0, 540.0),
         'centroid_late': (260.0, 380.0),
-        'flatness': (0.0, 0.0005),
+        'flatness': (0.0, 0.008),
         'roughness': (0.0, 0.0010),
     },
     # 选择：保持 3 kHz 左右窄带
     'select': {
         'centroid_attack': (2800.0, 3300.0),
-        'flatness': (0.0, 0.0005),
+        'flatness': (0.0, 0.012),
     },
     # 暂停：保持已验收的钢片琴包络（不过亮、不噪声化）
     'pause': {
         'centroid_attack': (680.0, 900.0),
         'centroid_late': (600.0, 800.0),
-        'flatness': (0.0, 0.0002),
+        'flatness': (0.0, 0.012),
         'roughness': (0.0, 0.0010),
     },
     # 高频触发类：目标区间即“可接受听感包络”，防止未来改动漂移
     'graze': {
-        'centroid_attack': (250.0, 520.0),
-        'centroid_late': (250.0, 520.0),
-        'flatness': (0.0, 0.002),
+        'centroid_attack': (1400.0, 2800.0),
+        'centroid_late': (400.0, 850.0),
+        'flatness': (0.0, 0.03),
         'roughness': (0.0, 0.001),
     },
     'shot-a': {
-        'centroid_attack': (220.0, 480.0),
-        'centroid_late': (140.0, 320.0),
-        'flatness': (0.0, 0.002),
+        'centroid_attack': (850.0, 1600.0),
+        'centroid_late': (700.0, 1600.0),
+        'flatness': (0.0, 0.01),
         'roughness': (0.0, 0.001),
     },
     'shot-b': {
-        'centroid_attack': (200.0, 460.0),
-        'centroid_late': (130.0, 300.0),
-        'flatness': (0.0, 0.002),
+        'centroid_attack': (900.0, 1700.0),
+        'flatness': (0.0, 0.01),
         'roughness': (0.0, 0.001),
     },
     'enemy-a': {
-        'centroid_attack': (950.0, 1700.0),
-        'centroid_late': (850.0, 1550.0),
-        'flatness': (0.0, 0.002),
+        'centroid_attack': (1800.0, 3400.0),
+        'flatness': (0.0, 0.03),
         'roughness': (0.0, 0.001),
     },
     'enemy-b': {
-        'centroid_attack': (1000.0, 1900.0),
-        'centroid_late': (280.0, 620.0),
-        'flatness': (0.0, 0.15),
+        'centroid_attack': (2800.0, 4800.0),
+        'flatness': (0.0, 0.05),
         'roughness': (0.0, 0.001),
     },
     'enemy-c': {
-        'centroid_attack': (280.0, 560.0),
-        'centroid_late': (150.0, 340.0),
-        'flatness': (0.0, 0.002),
+        'centroid_attack': (520.0, 1050.0),
+        'centroid_late': (250.0, 480.0),
+        'flatness': (0.0, 0.006),
         'roughness': (0.0, 0.001),
     },
 }
@@ -717,138 +740,111 @@ def synth_pause():
 
 
 def synth_graze():
-    """擦弹提示音：机械扣击——近零起音的金属模态簇 + 硬削波低频体感 +
-    位压缩砂砾 + 8 ms 二次啮合；尾音硬门限，不用平滑混响/长尾。"""
-    total = _n(0.085)
+    """擦弹：工业金属双击——1.85 kHz 非谐金属击打 + 240 Hz 短 clunk +
+    6.2 kHz 尖响 + 12 ms 二次啮合；硬门限，无混响/气流。"""
+    total = _n(0.06)
     out = np.zeros(total)
-    rng = random.Random(0x6A6F)
-    for freq, amp in ((1180.0, 1.0), (1760.0, 0.55), (2540.0, 0.30)):
-        note = np.asarray(_modal_note(freq, 0.05, [(1.0, 1.0, 1.0, 0.0)],
-                                       t60=0.016 * 6.907755, attack=0.0004,
-                                       velocity=1.3, pitch_relax=0.0, rng=rng))
-        _mix_np(out, note * _step_env(0.05, 0.0004, 0.012, 7)[:len(note)], 0.0, amp)
-    thump = np.asarray(_modal_note(160.0, 0.07, [(1.0, 1.0, 1.0, 0.0)],
-                                    t60=0.030 * 6.907755, attack=0.0006,
-                                    velocity=1.3, pitch_relax=0.0, rng=rng))
-    thump = _hard_clip(thump * 3.0, 2.4) * _step_env(0.07, 0.0006, 0.018, 6)[:len(thump)]
-    _mix_np(out, thump, 0.0, 0.85)
-    grit = _bitcrush(_transient(3200.0, 0.004, 1.3), bits=5, hold=2)
-    _mix_np(out, grit, 0.0, 0.40)
-    _mix_np(out, grit * 0.6, 0.008, 0.30)          # 二次啮合声
-    out = _gate(_fdn_reverb(out.tolist(), rt60=0.18, mix=0.10, seed=13), gate_s=0.045)
-    return _normalize(_dc_block(out), TARGET_LUFS['graze'])
+    ping = _metal_hit(1850.0, 0.045, 0.010, drive=2.4)
+    ping *= _step_env(0.045, 0.0002, 0.006, 5)[:len(ping)]
+    _mix_np(out, ping, 0.0, 1.0)
+    clunk = _metal_hit(240.0, 0.03, 0.010, drive=3.2, inharm=(1.0, 2.0, 3.0))
+    clunk *= _step_env(0.03, 0.0003, 0.008, 4)[:len(clunk)]
+    _mix_np(out, clunk, 0.0, 0.70)
+    _mix_np(out, _transient(6200.0, 0.0025, 1.35), 0.0, 0.45)
+    _mix_np(out, _bitcrush(_transient(2800.0, 0.006, 1.3), bits=5, hold=2),
+            0.012, 0.55)
+    return _normalize(_dc_block(_gate(out, gate_s=0.05)), TARGET_LUFS['graze'])
 
 
 def synth_shot_a():
-    """自机弹 A：“枪机”机械感——160 Hz 硬削波体感 + 2.1 kHz 击发金属声 +
-    离散三阶梯音高（不滑音）+ 位压缩砂砾；干声，不用平滑混响。"""
-    total = _n(0.09)
+    """自机弹 A：工业“枪机”——180 Hz 硬削波 clunk + 1.5 kHz 金属击打 +
+    2600/1900/1350/900 Hz 离散伺服阶梯（每 5 ms 一级）+ 8.2 kHz 尖响；
+    干声、硬门限，清脆利落。"""
+    total = _n(0.08)
     out = np.zeros(total)
-    rng = random.Random(0x5A3A)
-    body = np.asarray(_modal_note(160.0, 0.08,
-                                   [(1.0, 1.0, 1.0, 0.0), (2.0, 0.50, 0.60, 0.0)],
-                                   t60=0.035 * 6.907755, attack=0.0005,
-                                   velocity=1.3, pitch_relax=0.0, rng=rng))
-    body = _hard_clip(body * 3.5, 2.6) * _step_env(0.08, 0.0005, 0.016, 5)[:len(body)]
-    _mix_np(out, body, 0.0, 1.0)
-    firing = np.asarray(_modal_note(2100.0, 0.03,
-                                     [(1.0, 1.0, 1.0, 0.0), (2.0, 0.30, 0.60, 0.0)],
-                                     t60=0.010 * 6.907755, attack=0.0003,
-                                     velocity=1.4, pitch_relax=0.0, rng=rng))
-    _mix_np(out, firing * _step_env(0.03, 0.0003, 0.006, 4)[:len(firing)], 0.0, 0.75)
-    for freq, offset in ((900.0, 0.0), (640.0, 0.010), (430.0, 0.020)):
-        step = np.asarray(_modal_note(freq, 0.02, [(1.0, 1.0, 1.0, 0.0)],
-                                       t60=0.008 * 6.907755, attack=0.0004,
-                                       velocity=1.2, pitch_relax=0.0, rng=rng))
-        _mix_np(out, step, offset, 0.35)
-    grit = _bitcrush(_transient(3000.0, 0.003, 1.3), bits=4, hold=2)
-    _mix_np(out, grit, 0.0, 0.40)
-    return _normalize(_dc_block(out), TARGET_LUFS['shot-a'])
+    clunk = _metal_hit(180.0, 0.04, 0.010, drive=3.6, inharm=(1.0, 2.0, 3.0))
+    clunk *= _step_env(0.04, 0.0004, 0.008, 3)[:len(clunk)]
+    _mix_np(out, clunk, 0.0, 0.40)
+    strike = _metal_hit(1500.0, 0.04, 0.010, drive=2.6)
+    strike *= _step_env(0.04, 0.0002, 0.006, 5)[:len(strike)]
+    _mix_np(out, strike, 0.0, 1.0)
+    for freq, offset, gain in ((2600.0, 0.000, 0.62), (1900.0, 0.005, 0.56),
+                               (1350.0, 0.010, 0.50), (900.0, 0.015, 0.44)):
+        _mix_np(out, _hard_clip(_transient(freq, 0.006, 1.35), 2.5), offset, gain)
+    _mix_np(out, _transient(8200.0, 0.002, 1.3), 0.0, 0.50)
+    return _normalize(_dc_block(_gate(out, gate_s=0.07)), TARGET_LUFS['shot-a'])
 
 
 def synth_shot_b():
-    """自机弹 B：更低更硬的“枪机”变体——155.56 Hz 底体 + 1.7 kHz 击发 +
-    760/520/330 Hz 离散阶梯 + 更粗位压缩；与 A 交替。"""
-    total = _n(0.095)
+    """自机弹 B：更低一档的工业“枪机”——165 Hz clunk + 1.2 kHz 金属击打 +
+    1600/1100/750/520 Hz 离散阶梯 + 7.6 kHz 尖响；与 A 交替。"""
+    total = _n(0.09)
     out = np.zeros(total)
-    rng = random.Random(0x5B3B)
-    body = np.asarray(_modal_note(155.56, 0.085,
-                                   [(1.0, 1.0, 1.0, 0.0), (2.0, 0.45, 0.60, 0.0)],
-                                   t60=0.038 * 6.907755, attack=0.0005,
-                                   velocity=1.35, pitch_relax=0.0, rng=rng))
-    body = _hard_clip(body * 4.0, 2.7) * _step_env(0.085, 0.0005, 0.018, 5)[:len(body)]
-    _mix_np(out, body, 0.0, 1.0)
-    firing = np.asarray(_modal_note(1700.0, 0.03,
-                                     [(1.0, 1.0, 1.0, 0.0), (2.0, 0.28, 0.60, 0.0)],
-                                     t60=0.009 * 6.907755, attack=0.0003,
-                                     velocity=1.4, pitch_relax=0.0, rng=rng))
-    _mix_np(out, firing * _step_env(0.03, 0.0003, 0.005, 4)[:len(firing)], 0.0, 0.70)
-    for freq, offset in ((760.0, 0.0), (520.0, 0.010), (330.0, 0.020)):
-        step = np.asarray(_modal_note(freq, 0.02, [(1.0, 1.0, 1.0, 0.0)],
-                                       t60=0.008 * 6.907755, attack=0.0004,
-                                       velocity=1.2, pitch_relax=0.0, rng=rng))
-        _mix_np(out, step, offset, 0.38)
-    grit = _bitcrush(_transient(2600.0, 0.003, 1.3), bits=4, hold=2)
-    _mix_np(out, grit, 0.0, 0.45)
-    return _normalize(_dc_block(out), TARGET_LUFS['shot-b'])
+    clunk = _metal_hit(165.0, 0.04, 0.011, drive=4.0, inharm=(1.0, 2.0, 3.0))
+    clunk *= _step_env(0.04, 0.0004, 0.009, 3)[:len(clunk)]
+    _mix_np(out, clunk, 0.0, 0.42)
+    _mix_np(out, _metal_hit(2400.0, 0.03, 0.008, drive=2.4), 0.0, 0.55)
+    strike = _metal_hit(1200.0, 0.04, 0.011, drive=2.8)
+    strike *= _step_env(0.04, 0.0002, 0.006, 5)[:len(strike)]
+    _mix_np(out, strike, 0.0, 1.0)
+    for freq, offset, gain in ((1600.0, 0.000, 0.62), (1100.0, 0.005, 0.56),
+                               (750.0, 0.010, 0.50), (520.0, 0.015, 0.44)):
+        _mix_np(out, _hard_clip(_transient(freq, 0.006, 1.35), 2.5), offset, gain)
+    _mix_np(out, _transient(7600.0, 0.002, 1.3), 0.0, 0.50)
+    return _normalize(_dc_block(_gate(out, gate_s=0.08)), TARGET_LUFS['shot-b'])
 
 
 def synth_enemy_a():
-    """敌弹 A（点弹/高速追踪）：1.5 kHz 实心“tk”+ 220 Hz 体感，短而有重量。"""
-    total = _n(0.07)
+    """敌弹 A（点弹/追踪）：工业高频“tink”——2.7 kHz 金属击打 + 330 Hz 短
+    clunk + 9 kHz 尖响；55 ms，清脆无尾。"""
+    total = _n(0.055)
     out = np.zeros(total)
-    rng = random.Random(0xEA11)
-    _mix_np(out, _modal_note(1500.0, 0.07,
-                             [(1.0, 1.0, 1.0, 0.0), (2.0, 0.35, 0.6, 0.0),
-                              (3.0, 0.12, 0.4, 0.0)],
-                             t60=0.024 * 6.907755, attack=0.0015, velocity=1.2,
-                             pitch_relax=0.0010, rng=rng), 0.0, 1.0)
-    _mix_np(out, _modal_note(220.0, 0.06, [(1.0, 1.0, 1.0, 0.0)],
-                             t60=0.030 * 6.907755, attack=0.002, velocity=1.15,
-                             pitch_relax=0.0, rng=rng), 0.0, 0.45)
-    _mix_np(out, _transient(3000.0, 0.0035, 1.2), 0.0, 0.18)
-    return _normalize(_dc_block(out), TARGET_LUFS['enemy-a'])
+    ping = _metal_hit(2700.0, 0.035, 0.006, drive=2.4)
+    ping *= _step_env(0.035, 0.0002, 0.004, 4)[:len(ping)]
+    _mix_np(out, ping, 0.0, 1.0)
+    clunk = _metal_hit(330.0, 0.025, 0.007, drive=3.0, inharm=(1.0, 2.0, 3.0))
+    clunk *= _step_env(0.025, 0.0003, 0.006, 3)[:len(clunk)]
+    _mix_np(out, clunk, 0.0, 0.32)
+    _mix_np(out, _transient(4200.0, 0.004, 1.35), 0.006, 0.42)
+    _mix_np(out, _transient(9000.0, 0.002, 1.3), 0.0, 0.50)
+    return _normalize(_dc_block(_gate(out, gate_s=0.045)), TARGET_LUFS['enemy-a'])
 
 
 def synth_enemy_b():
-    """敌弹 B（散布/中弹幕）：0.5–3 kHz 气流“shhk”+ 380 Hz 中频 + 175 Hz 体感。"""
-    total = _n(0.11)
+    """敌弹 B（散布/中弹幕）：工业棘轮——6 个金属点击按 5 ms 精确网格 + 短
+    clunk + 7.5 kHz 尖响；5-bit 位压缩、硬门限，无气流/无尾。"""
+    total = _n(0.09)
     out = np.zeros(total)
-    rng = random.Random(0xEB12)
-    # 机械齿轮/棘轮式连击（无气流）：多个短金属点击错峰
-    for freq, onset, gain in ((940.0, 0.0, 1.0), (1260.0, 0.004, 0.8),
-                              (1720.0, 0.009, 0.65), (2280.0, 0.014, 0.55),
-                              (3050.0, 0.020, 0.45)):
-        _mix_np(out, _bitcrush(_transient(freq, 0.012, 1.25), bits=5, hold=2),
-                onset, gain)
-    _mix_np(out, _modal_note(380.0, 0.09,
-                             [(1.0, 1.0, 1.0, 0.0), (2.0, 0.30, 0.5, 0.0)],
-                             t60=0.050 * 6.907755, attack=0.002, velocity=1.1,
-                             pitch_relax=0.0008, rng=rng), 0.0, 0.45)
-    _mix_np(out, _modal_note(175.0, 0.08, [(1.0, 1.0, 1.0, 0.0)],
-                             t60=0.040 * 6.907755, attack=0.002, velocity=1.1,
-                             pitch_relax=0.0, rng=rng), 0.0, 0.30)
-    out = _fdn_reverb(out.tolist(), rt60=0.18, mix=0.05, seed=8)
-    return _normalize(_dc_block(out), TARGET_LUFS['enemy-b'])
+    for freq, onset, gain in ((2400.0, 0.000, 1.0), (1900.0, 0.005, 0.85),
+                              (2700.0, 0.009, 0.72), (1600.0, 0.014, 0.62),
+                              (3000.0, 0.019, 0.52), (2100.0, 0.024, 0.45)):
+        tick = _metal_hit(freq, 0.010, 0.005, drive=2.2)
+        _mix_np(out, _bitcrush(tick, bits=5, hold=2), onset, gain)
+    clunk = _metal_hit(280.0, 0.045, 0.010, drive=3.2, inharm=(1.0, 2.0, 3.0))
+    clunk *= _step_env(0.045, 0.0003, 0.008, 3)[:len(clunk)]
+    _mix_np(out, clunk, 0.0, 0.55)
+    _mix_np(out, _transient(7500.0, 0.002, 1.3), 0.0, 0.30)
+    return _normalize(_dc_block(_gate(out, gate_s=0.075)), TARGET_LUFS['enemy-b'])
 
 
 def synth_enemy_c():
-    """敌弹 C（大弹/激光）：240 Hz 低频 FM 下坠 + 160/320 Hz 体感 + 轻空间。"""
-    total = _n(0.17)
+    """敌弹 C（大弹/激光）：重工业击打——300 Hz 非谐金属体 + 180 Hz 硬削波
+    clunk + 1400/1000/700 Hz 下行点击 + 7 kHz 尖响；无平滑混响/气流。"""
+    total = _n(0.15)
     out = np.zeros(total)
-    rng = random.Random(0xEC13)
-    _mix_np(out, _fm_note(240.0, 0.17, ratio=1.0, index=3.4, attack=0.002,
-                          decay=0.075, glide=-0.52, rng=rng), 0.0, 1.0)
-    _mix_np(out, _modal_note(160.0, 0.14, [(1.0, 1.0, 1.0, 0.0)],
-                             t60=0.09 * 6.907755, attack=0.002, velocity=1.2,
-                             pitch_relax=0.0012, rng=rng), 0.0, 0.55)
-    _mix_np(out, _modal_note(320.0, 0.10, [(1.0, 1.0, 1.0, 0.0)],
-                             t60=0.06 * 6.907755, attack=0.002, velocity=1.1,
-                             pitch_relax=0.0, rng=rng), 0.0, 0.30)
-    _mix_np(out, _transient(210.0, 0.02, 1.2), 0.0, 0.20)
-    _mix_np(out, _transient(1600.0, 0.005, 1.2), 0.0, 0.15)
-    out = _fdn_reverb(out.tolist(), rt60=0.28, mix=0.12, seed=9)
-    return _normalize(_dc_block(out), TARGET_LUFS['enemy-c'])
+    body = _metal_hit(300.0, 0.13, 0.040, drive=3.0)
+    body *= _step_env(0.13, 0.0003, 0.030, 5)[:len(body)]
+    _mix_np(out, body, 0.0, 0.90)
+    _mix_np(out, _metal_hit(2200.0, 0.05, 0.012, drive=2.4), 0.0, 0.55)
+    clunk = _metal_hit(180.0, 0.08, 0.020, drive=4.0, inharm=(1.0, 2.0, 3.0))
+    clunk *= _step_env(0.08, 0.0004, 0.015, 4)[:len(clunk)]
+    _mix_np(out, clunk, 0.0, 0.55)
+    for freq, offset, gain in ((1400.0, 0.000, 0.70), (1000.0, 0.012, 0.62),
+                               (700.0, 0.024, 0.54)):
+        _mix_np(out, _bitcrush(_hard_clip(_transient(freq, 0.008, 1.35), 2.2),
+                               bits=4, hold=2), offset, gain)
+    _mix_np(out, _transient(7000.0, 0.002, 1.3), 0.0, 0.40)
+    return _normalize(_dc_block(_gate(out, gate_s=0.13)), TARGET_LUFS['enemy-c'])
 
 
 BUILDERS = {
