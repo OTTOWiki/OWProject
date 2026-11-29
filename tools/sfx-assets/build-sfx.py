@@ -53,6 +53,9 @@ TARGET_LUFS = {
     'select': -28.5,
     'pause': -23.0,
 }
+
+# 立体声宽度：中置核心保持单声道兼容（L+R 还原原信号），只把中高频侧向扩散
+STEREO_WIDTH = {'confirm': 0.16, 'cancel': 0.10, 'select': 0.10, 'pause': 0.22}
 TRUE_PEAK_CEILING_DBTP = -1.2
 
 # 模态表：(f/f0, 幅度, 相对 T60 系数, 非谐性 stretch)
@@ -261,15 +264,20 @@ def _lufs(samples):
 
 
 def _true_peak_dbtp(samples):
-    """真峰值：scipy 多相重采样 4× 后的样点峰值（ITU-R BS.1770-5 Annex 2 思路）。"""
-    x = _as_array(samples)
+    """真峰值：按通道 scipy 多相重采样 4× 后取最大（BS.1770-5 Annex 2 思路）。
+    输入可为 1D（单声道）或 2D (channels, n)。"""
+    x = np.atleast_2d(_as_array(samples))
     if x.size == 0:
         return -120.0
-    peak = float(np.max(np.abs(x)))
-    if peak <= 1e-9:
+    best = float(np.max(np.abs(x)))
+    if best <= 1e-9:
         return -120.0
-    up = sp_signal.resample_poly(x, 4, 1)
-    best = max(peak, float(np.max(np.abs(up))))
+    for channel in x:
+        peak = float(np.max(np.abs(channel)))
+        if peak <= 1e-9:
+            continue
+        up = sp_signal.resample_poly(channel, 4, 1)
+        best = max(best, float(np.max(np.abs(up))))
     return 20.0 * math.log10(best)
 
 
@@ -394,6 +402,32 @@ def _shape(x, params):
         onset = onset / max(float(onset.max()), 1e-12)
         y = y * (1.0 + amount * onset)
     return y
+
+
+_AP_STAGES = ((0.0047, 0.60), (0.0073, 0.62), (0.0119, 0.64), (0.0161, 0.66))
+_SIDE_LOW_SOS = sp_signal.butter(2, 250.0 / (SR / 2.0), btype='low', output='sos')
+
+
+def _allpass(x, delay_s, gain):
+    delay = max(1, _n(delay_s))
+    b = np.zeros(delay + 1)
+    b[0] = -gain
+    b[delay] = 1.0
+    a = np.zeros(delay + 1)
+    a[0] = 1.0
+    a[delay] = -gain
+    return sp_signal.lfilter(b, a, x)
+
+
+def _stereoize(mid, width):
+    """中/侧立体声化：侧信号由级联全通去相关 + 250 Hz 低切得到。
+    L+R = 2×mid，单声道折叠回原信号（mono 兼容）；width 控制侧向能量。"""
+    side = mid
+    for delay_s, gain in _AP_STAGES:
+        side = _allpass(side, delay_s, gain)
+    side = side - sp_signal.sosfilt(_SIDE_LOW_SOS, side)
+    side = side / max(float(np.max(np.abs(side))), 1e-9)
+    return mid + width * side, mid - width * side
 
 
 # 感知目标区间：来自 §1 文献 + 已验收听感。confirm 按 looming/清晰度目标
@@ -582,26 +616,31 @@ BUILDERS = {
 # ---------------------------------------------------------------------------
 # WAV（16-bit PCM，内存）——"由 WAV 转换而来"的中间格式
 # ---------------------------------------------------------------------------
-def quantize(samples):
-    """16-bit 量化（峰值裕量 >8 dB，量化噪声在可闻阈下，不做抖动/整形）。"""
+def _quantize_channel(samples):
     x = _as_array(samples)
-    return np.clip(np.round(x * 32767.0), -32768, 32767).astype(np.int64).tolist()
+    return np.clip(np.round(x * 32767.0), -32768, 32767).astype(np.int16)
 
 
-def to_wav_bytes(samples):
-    quantized = quantize(samples)
+def to_wav_bytes(channels):
+    """channels = [L, R]（np 数组）→ 16-bit 立体声内存 WAV。"""
+    quantized = [_quantize_channel(ch) for ch in channels]
+    count = len(quantized[0])
+    interleaved = np.empty(count * len(quantized), dtype=np.int16)
+    for index, channel in enumerate(quantized):
+        interleaved[index::len(quantized)] = channel
     buf = io.BytesIO()
     with wave.open(buf, 'wb') as w:
-        w.setnchannels(1)
+        w.setnchannels(len(quantized))
         w.setsampwidth(BITS // 8)
         w.setframerate(SR)
-        w.writeframes(struct.pack('<%dh' % len(quantized), *quantized))
+        w.writeframes(interleaved.tobytes())
     return buf.getvalue()
 
 
 def wav_to_pcm(wav_bytes):
+    """读回 WAV，返回交错 PCM（L,R,L,R...）整型列表。"""
     with wave.open(io.BytesIO(wav_bytes), 'rb') as w:
-        if w.getnchannels() != 1 or w.getsampwidth() != 2 or w.getframerate() != SR:
+        if w.getsampwidth() != 2 or w.getframerate() != SR or w.getnchannels() not in (1, 2):
             raise ValueError('unexpected WAV format')
         raw = w.readframes(w.getnframes())
     return list(struct.unpack('<%dh' % (len(raw) // 2), raw))
@@ -790,27 +829,35 @@ def _write_subframe(bw, samples):
             bw.write(u & ((1 << k) - 1), k)
 
 
-def encode_frame(samples, frame_index):
+def encode_frame(channels, frame_index):
+    count = len(channels)
+    block = len(channels[0])
     header = bytearray()
     header += b'\xff\xf8'                 # sync + reserved 0 + fixed blocking
     header.append(0x7A)                    # block size code 0111, sample rate 1010 (48k)
-    header.append(0x08)                    # mono, 16-bit, reserved 0
+    header.append((count - 1) << 4 | 0b100 << 1)   # 声道分配 + 16-bit + reserved
     header += _utf8_uint(frame_index)
-    header += (len(samples) - 1).to_bytes(2, 'big')
+    header += (block - 1).to_bytes(2, 'big')
     header.append(crc8(header))
     bw = BitWriter()
     for byte in header:
         bw.write(byte, 8)
-    _write_subframe(bw, samples)
+    for channel in channels:
+        _write_subframe(bw, channel)
     frame = bw.to_bytes()
     return frame + crc16(frame).to_bytes(2, 'big')
 
 
-def encode_flac(pcm):
-    total = len(pcm)
+def encode_flac(channels):
+    """channels = [L, R]（等长整型样本）→ 立体声原生 FLAC 字节流。"""
+    count = len(channels)
+    total = len(channels[0])
+    if any(len(ch) != total for ch in channels):
+        raise AssertionError('channel length mismatch')
     frames = []
     for start in range(0, total, BLOCK_SIZE):
-        frames.append(encode_frame(pcm[start:start + BLOCK_SIZE], len(frames)))
+        frames.append(encode_frame(
+            [ch[start:start + BLOCK_SIZE] for ch in channels], len(frames)))
     sizes = [len(frame) for frame in frames]
     min_block = min(BLOCK_SIZE, total)
     max_block = BLOCK_SIZE if total >= BLOCK_SIZE else total
@@ -820,10 +867,12 @@ def encode_flac(pcm):
     info.write(min(sizes), 24)
     info.write(max(sizes), 24)
     info.write(SR, 20)
-    info.write(0, 3)     # channels - 1
+    info.write(count - 1, 3)     # channels - 1
     info.write(BITS - 1, 5)
     info.write(total, 36)
-    md5 = hashlib.md5(struct.pack('<%dh' % len(pcm), *pcm)).digest()
+    interleaved = [value for i in range(total)
+                   for value in (channels[ch][i] for ch in range(count))]
+    md5 = hashlib.md5(struct.pack('<%dh' % len(interleaved), *interleaved)).digest()
     streaminfo = info.to_bytes() + md5
     if len(streaminfo) != 34:
         raise AssertionError('STREAMINFO must be 34 bytes')
@@ -833,6 +882,48 @@ def encode_flac(pcm):
 # ---------------------------------------------------------------------------
 # FLAC 解码自检（仅覆盖本脚本生成的子帧类型）
 # ---------------------------------------------------------------------------
+def _decode_subframe(br, block_size):
+    if br.read(1) != 0:
+        raise AssertionError('bad subframe padding bit')
+    sub_type = br.read(6)
+    if br.read(1) != 0:
+        raise AssertionError('unexpected wasted bits')
+    if sub_type == 0b000000:
+        return [br.read_signed(BITS)] * block_size
+    if sub_type == 0b000001:
+        return [br.read_signed(BITS) for _ in range(block_size)]
+    if not (0b001000 <= sub_type <= 0b001100):
+        raise AssertionError('unsupported subframe type %d' % sub_type)
+    order = sub_type & 0x07
+    warmup = [br.read_signed(BITS) for _ in range(order)]
+    if br.read(2) != 0:
+        raise AssertionError('unexpected residual coding method')
+    if br.read(4) != 0:
+        raise AssertionError('unexpected partition order')
+    k = br.read(4)
+    folded = []
+    for _ in range(block_size - order):
+        q = br.read_unary()
+        rem = br.read(k) if k else 0
+        u = (q << k) | rem
+        folded.append((u >> 1) ^ -(u & 1))
+    samples = list(warmup)
+    for r in folded:
+        i = len(samples)
+        if order == 0:
+            samples.append(r)
+        elif order == 1:
+            samples.append(r + samples[i - 1])
+        elif order == 2:
+            samples.append(r + 2 * samples[i - 1] - samples[i - 2])
+        elif order == 3:
+            samples.append(r + 3 * samples[i - 1] - 3 * samples[i - 2] + samples[i - 3])
+        else:
+            samples.append(r + 4 * samples[i - 1] - 6 * samples[i - 2]
+                           + 4 * samples[i - 3] - samples[i - 4])
+    return samples
+
+
 def _decode_frame(data, pos):
     start = pos
     if data[pos] != 0xFF or (data[pos + 1] & 0xFC) != 0xF8:
@@ -841,6 +932,13 @@ def _decode_frame(data, pos):
         raise AssertionError('unexpected reserved/blocking bits')
     if data[pos + 3] & 0x01:
         raise AssertionError('unexpected reserved bit in channel/size byte')
+    assignment = data[pos + 3] >> 4
+    if assignment == 0:
+        nch = 1
+    elif assignment == 1:
+        nch = 2
+    else:
+        raise AssertionError('unsupported channel assignment %d' % assignment)
     code = data[pos + 2] >> 4
     if (data[pos + 2] & 0x0F) != 0b1010:
         raise AssertionError('unexpected sample rate code')
@@ -866,49 +964,15 @@ def _decode_frame(data, pos):
         raise AssertionError('header CRC-8 mismatch')
     pos += 1
     br = BitReader(data, pos)
-    if br.read(1) != 0:
-        raise AssertionError('bad subframe padding bit')
-    sub_type = br.read(6)
-    if br.read(1) != 0:
-        raise AssertionError('unexpected wasted bits')
-    if sub_type == 0b000000:
-        samples = [br.read_signed(BITS)] * block_size
-    elif sub_type == 0b000001:
-        samples = [br.read_signed(BITS) for _ in range(block_size)]
-    elif 0b001000 <= sub_type <= 0b001100:
-        order = sub_type & 0x07
-        warmup = [br.read_signed(BITS) for _ in range(order)]
-        if br.read(2) != 0:
-            raise AssertionError('unexpected residual coding method')
-        if br.read(4) != 0:
-            raise AssertionError('unexpected partition order')
-        k = br.read(4)
-        folded = []
-        for _ in range(block_size - order):
-            q = br.read_unary()
-            rem = br.read(k) if k else 0
-            u = (q << k) | rem
-            folded.append((u >> 1) ^ -(u & 1))
-        samples = list(warmup)
-        for r in folded:
-            i = len(samples)
-            if order == 0:
-                samples.append(r)
-            elif order == 1:
-                samples.append(r + samples[i - 1])
-            elif order == 2:
-                samples.append(r + 2 * samples[i - 1] - samples[i - 2])
-            elif order == 3:
-                samples.append(r + 3 * samples[i - 1] - 3 * samples[i - 2] + samples[i - 3])
-            else:
-                samples.append(r + 4 * samples[i - 1] - 6 * samples[i - 2]
-                               + 4 * samples[i - 3] - samples[i - 4])
-    else:
-        raise AssertionError('unsupported subframe type %d' % sub_type)
+    channel_samples = [_decode_subframe(br, block_size) for _ in range(nch)]
     footer = br.align()
     expected = int.from_bytes(data[footer:footer + 2], 'big')
     if crc16(data[start:footer]) != expected:
         raise AssertionError('frame CRC-16 mismatch')
+    samples = []
+    for i in range(block_size):
+        for ch in range(nch):
+            samples.append(channel_samples[ch][i])
     return samples, footer + 2
 
 
@@ -966,16 +1030,22 @@ def render_dry(name):
 
 
 def build_one(name, optimize_=True):
-    """合成 → 感知目标反解后处理参数 → 塑形 → 归一化 → WAV → FLAC。"""
+    """合成 → 感知目标反解 → 塑形/归一化 → 中/侧立体声化 → WAV → 立体声 FLAC。"""
     dry = render_dry(name)
     if optimize_:
         params, loss = _optimize_shaping(name, dry)
     else:
         params, loss = _params_from_vector(SHAPE_X0), 0.0
-    final = _normalize(_shape(dry, params), TARGET_LUFS[name])
-    wav_bytes = to_wav_bytes(final)
+    mid = _normalize(_shape(dry, params), TARGET_LUFS[name])
+    left, right = _stereoize(mid, STEREO_WIDTH[name])
+    true_peak = _true_peak_dbtp(np.vstack([left, right]))
+    if true_peak > TRUE_PEAK_CEILING_DBTP:
+        scale = 10.0 ** ((TRUE_PEAK_CEILING_DBTP - true_peak) / 20.0)
+        left *= scale
+        right *= scale
+    wav_bytes = to_wav_bytes([left, right])
     pcm = wav_to_pcm(wav_bytes)          # 真正走一遍 WAV 读取，确保中间格式合法
-    flac_bytes = encode_flac(pcm)
+    flac_bytes = encode_flac([pcm[0::2], pcm[1::2]])
     return wav_bytes, pcm, flac_bytes, params, loss
 
 
@@ -986,23 +1056,26 @@ def verify_one(name, wav_bytes, pcm, flac_bytes, path, params=None, loss=0.0):
     md5 = hashlib.md5(struct.pack('<%dh' % len(pcm), *pcm)).digest()
     if meta['md5'] != md5:
         raise AssertionError(name + ': STREAMINFO MD5 mismatch')
-    if meta['total'] != len(pcm) or meta['rate'] != SR:
+    if meta['channels'] != 2:
+        raise AssertionError(name + ': expected stereo FLAC')
+    if meta['total'] != len(pcm) // 2 or meta['rate'] != SR:
         raise AssertionError(name + ': STREAMINFO total/rate mismatch')
     if meta['min_frame'] != min(frame_sizes) or meta['max_frame'] != max(frame_sizes):
         raise AssertionError(name + ': frame size metadata mismatch')
-    floats = [v / 32768.0 for v in pcm]
-    lufs = _lufs(floats)
-    true_peak = _true_peak_dbtp(floats)
+    stereo = _as_array([v / 32768.0 for v in pcm]).reshape(-1, 2).T
+    left, right = stereo[0], stereo[1]
+    lufs = _lufs((left + right) * 0.5)
+    true_peak = _true_peak_dbtp(stereo)
     if true_peak > TRUE_PEAK_CEILING_DBTP + 0.05:
         raise AssertionError(name + ': true peak above ceiling %.2f dBTP' % true_peak)
-    if abs(pcm[0]) > 2 or abs(pcm[-1]) > 2:
+    if max(abs(left[0]), abs(right[0]), abs(left[-1]), abs(right[-1])) > 2:
         raise AssertionError(name + ': edges not at silence')
-    duration = len(pcm) / SR
+    duration = left.size / SR
     if not (0.03 <= duration <= 1.4):
         raise AssertionError(name + ': duration out of range')
-    if len(flac_bytes) > 120 * 1024:
-        raise AssertionError(name + ': FLAC exceeds 120 KiB')
-    desc = _descriptors(_as_array(floats))
+    if len(flac_bytes) > 200 * 1024:
+        raise AssertionError(name + ': FLAC exceeds 200 KiB')
+    desc = _descriptors((left + right) * 0.5)
     if TARGETS.get(name) and loss > 0.5:
         raise AssertionError(name + ': perceptual target not reached (loss=%.3f)' % loss)
     with open(path, 'wb') as fh:

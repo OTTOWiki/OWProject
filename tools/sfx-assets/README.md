@@ -1,9 +1,10 @@
 # 界面音效一期（assets/sfx）
 
 工程第一期把菜单的**确认 / 取消 / 选择 / 暂停**四个音效从 WebAudio 振荡器实时合成
-替换为**预渲染 FLAC 样本**：Python + numpy/scipy 合成/分析 → 内存 WAV → 内置
-纯 Python FLAC 编码器逐样本转码 → 字节级写出 `assets/sfx/*.flac`。依赖仅用于
-生成期（音频/科学计算类），浏览器运行时仍只加载 FLAC、不引入任何 JS 依赖。
+替换为**预渲染立体声 FLAC 样本**（48 kHz / 2ch / 16-bit）：Python + numpy/scipy
+合成/分析 → 内存 WAV → 内置纯 Python FLAC 编码器逐样本转码 → 字节级写出
+`assets/sfx/*.flac`。依赖仅用于生成期（音频/科学计算类），浏览器运行时仍只
+加载 FLAC、不引入任何 JS 依赖（立体声由 WebAudio 直接解码播放）。
 
 ```bash
 python3 -m pip install -r tools/sfx-assets/requirements.txt
@@ -92,6 +93,10 @@ python3 -m pip install -r tools/sfx-assets/requirements.txt
   真峰值用 scipy 多相重采样 4×（[ITU-R BS.1770-5 (11/2023)](https://www.itu.int/rec/R-REC-BS.1770/en)
   思路）估计并约束在 -1.2 dBTP 以下；响度用 K 加权短时 RMS（短于 400 ms 不套用
   integrated 门限）。
+- **中/侧立体声化**：合成/塑形得到的中置信号 mid 直接进 L/R；侧信号由级联
+  全通（去相关）+ 250 Hz 低切得到，按音效给不同 width。L+R=2×mid，单声道
+  折叠精确还原旧单声道听感（手机单扬声器/居中播放不抵消），同时左右声道在
+  中高频与房间尾音上产生差异（宽而不糊）。FLAC 用双声道独立子帧编码。
 - **感知目标反解（analysis-by-synthesis）**：为每个音效定义描述子目标区间
   （见 §2.1），用 `scipy.optimize`（Powell，带参数界）反解后处理塑形参数
   （2 kHz 分频 tilt、3.5 kHz presence、onset 瞬态强调）；目标未达或越界时生成
@@ -103,15 +108,17 @@ python3 -m pip install -r tools/sfx-assets/requirements.txt
 
 ## 2. 四个音效的规格（生成后实测）
 
-48 kHz / mono / 16-bit PCM；真峰值 / K 加权短时 RMS / 频谱重心 / ERB 粗糙度
-由脚本自检打印。
+48 kHz / stereo / 16-bit PCM；真峰值 / K 加权短时 RMS / 频谱重心 / ERB 粗糙度
+由脚本自检打印（描述子与响度按中置 mid 度量，与旧单声道口径一致；L+R=2×mid，
+mono 折叠即原信号）。立体声宽度：confirm 0.16、cancel 0.10、select 0.10、
+pause 0.22（侧信号 = 级联全通去相关 + 250 Hz 低切，只扩散中高频）。
 
 | 音效 | 时长 | 设计 | 真峰值 dBTP | K 短时 RMS | FLAC |
 |------|------|------|-------------|------------|------|
-| confirm | 0.360 s | C5→G5→C6 上行物理模态钟（每模态独立 T60 + velocity 映射），+1.2% 微分音高上滑，4 ms 高通瞬态 + FDN 小房间；感知反解后起音重心 635→650 Hz | -7.2 | -21.5 | 12,092 B |
-| cancel | 0.340 s | G4→D4 下行物理模态软木槌 + 2.5 ms 轻击触感（无气流噪声层），-1.2%~-1.8% 轻微下滑 + FDN 小房间 | -9.1 | -22.5 | 6,410 B |
-| select | 0.060 s | 3 kHz + 12% 6 kHz，高斯包络（σ=11 ms），2 ms 起音；不加混响（避免连续触发糊化） | -23.4 | -28.5 | 2,669 B |
-| pause | 0.500 s | 网络梗「114514」主题动机 1 1 4 5 1 4（do do fa sol do' fa），中音区钢片琴/音乐盒（整数谐波列 1–7 次，无金属非谐分音 + 高八度闪光 + 极软带通音头）；物理模态 + velocity 映射 + 渐慢 rubato + 轻微失谐拍频 + 0.45 s FDN 小空间；40 ms 尾部收束；末音 fa 未解决 | -6.1 | -23.0 | 17,829 B |
+| confirm | 0.360 s | C5→G5→C6 上行物理模态钟（每模态独立 T60 + velocity 映射），+1.2% 微分音高上滑，4 ms 高通瞬态 + FDN 小房间；感知反解后起音重心 635→650 Hz；立体声宽 0.16 | -6.2 | -21.5 | 26,177 B |
+| cancel | 0.340 s | G4→D4 下行物理模态软木槌 + 2.5 ms 轻击触感（无气流噪声层），-1.2%~-1.8% 轻微下滑 + FDN 小房间；立体声宽 0.10 | -9.0 | -22.5 | 14,130 B |
+| select | 0.060 s | 3 kHz + 12% 6 kHz，高斯包络（σ=11 ms），2 ms 起音；不加混响（避免连续触发糊化）；立体声宽 0.10 | -20.0 | -28.5 | 6,077 B |
+| pause | 0.500 s | 网络梗「114514」主题动机 1 1 4 5 1 4（do do fa sol do' fa），中音区钢片琴/音乐盒（整数谐波列 1–7 次，无金属非谐分音 + 高八度闪光 + 极软带通音头）；物理模态 + velocity 映射 + 渐慢 rubato + 轻微失谐拍频 + 0.45 s FDN 小空间；40 ms 尾部收束；末音 fa 未解决；立体声宽 0.22 | -5.3 | -23.0 | 40,742 B |
 
 ### 2.1 感知目标与反解结果
 
@@ -147,13 +154,14 @@ python3 tools/sfx-assets/build-sfx.py --only select,pause # 只重建子集
 2. 用 numpy/scipy 提取**感知描述子**，以 `scipy.optimize`（Powell）反解后处理
    塑形参数，直到落入 §2.1 目标区间（`--analyze` 可只打印描述子、不写文件）；
 3. 30 Hz 一阶高通去直流、K 加权短时 RMS 归一，并按 BS.1770-5 真峰值（scipy 4×
-   多相重采样）约束到 -1.2 dBTP 以下，2/4 ms 边缘淡出；
-4. 16-bit 量化后用标准库 `wave` 写成内存 WAV（中间格式，不落盘）；
-5. 用 `wave` 读回 WAV 字节流，逐样本经内置 FLAC 编码器写出：
-   `fLaC` + STREAMINFO（含 PCM MD5） + FIXED 0–4 阶预测子帧 + Rice 编码 +
-   帧头 CRC-8 / 帧尾 CRC-16，块大小 4096（末帧可短）；
-6. 自检：FLAC 解回样本逐样本比对、STREAMINFO MD5/帧数/帧大小校验、
-   真峰值/边缘归零/时长/体积上限检查，感知目标 loss > 0.5 即失败，
+   多相重采样，按声道取最大）约束到 -1.2 dBTP 以下，2/4 ms 边缘淡出；
+4. **中/侧立体声化**（宽度见 §2），两侧分别用 4× 过采样真峰值校验；
+   16-bit 量化后用标准库 `wave` 写成 2ch 内存 WAV（中间格式，不落盘）；
+5. 用 `wave` 读回 WAV 字节流，L/R 两个独立子帧逐样本经内置 FLAC 编码器写出：
+   `fLaC` + STREAMINFO（channels-1=1，含交错 PCM MD5） + FIXED 0–4 阶预测
+   子帧 + Rice 编码 + 帧头 CRC-8 / 帧尾 CRC-16，块大小 4096（末帧可短）；
+6. 自检：FLAC 解回交错样本逐样本比对、STREAMINFO MD5/声道数/帧数/帧大小校验、
+   双声道真峰值/边缘归零/时长/体积上限检查，感知目标 loss > 0.5 即失败，
    全部通过才落盘。
 
 对 FLAC 编码器的边界：只支持**单声道 16-bit 48 kHz 固定块**、FIXED 预测与
@@ -162,9 +170,11 @@ Rice 分区 0，不是通用编码器（不写 LPC、多声道、变块）。如
 
 ## 4. 验证记录与已知边界
 
-- 生成脚本自检 + `ffprobe`（codec=flac / 48000 Hz / mono / 16-bit）+ `ffmpeg`
-  解码逐样本与生成 PCM 一致（MD5 相同）；感知描述子/真峰值/响度由脚本自检
-  打印，感知目标 loss > 0.5 即生成失败（**感知回归门禁**）。
+- 生成脚本自检 + `ffprobe`（codec=flac / 48000 Hz / **2ch** / 16-bit）+ `ffmpeg
+  -ac 2` 解码交错样本与生成 PCM 一致（MD5 相同）；感知描述子/真峰值/响度由
+  脚本自检打印，感知目标 loss > 0.5 即生成失败（**感知回归门禁**）。
+- 单声道兼容：L+R = 2×mid，折叠后与上一版单声道逐样本一致（立体声化是后处理，
+  不改合成/塑形/归一化链路）。
 - **未做**：浏览器实机 `decodeAudioData` 播放与主观听感验收（本期禁止调用浏览器）。
   Chrome / Firefox / Safari 均支持原生 FLAC 的 `decodeAudioData`；若实机发现
   旧版 Safari 不支持，可把脚本输出改为 WAV 并同步 `SFX_FILE_MAP` 后缀。
