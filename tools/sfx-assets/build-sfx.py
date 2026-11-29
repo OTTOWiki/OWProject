@@ -60,9 +60,9 @@ DARK = [
 ]
 # 暂停音钟琴：以钟琴的 2.76× 非谐分音为主、叠 5.4×/8.93× 高频，清脆而不闷
 PAUSE_GLOCK = [
-    (1.0, 0.22, 0.0), (2.0, 0.45, 0.0), (2.76, 0.85, 0.0),
-    (4.0, 0.34, 0.0), (5.40, 0.46, 0.0), (8.93, 0.22, 0.0),
-    (11.2, 0.10, 0.0),
+    (1.0, 0.36, 0.0), (2.0, 0.42, 0.0), (2.76, 0.74, 0.0),
+    (4.0, 0.30, 0.0), (5.40, 0.42, 0.0), (8.93, 0.20, 0.0),
+    (11.2, 0.09, 0.0),
 ]
 
 
@@ -260,23 +260,23 @@ def synth_pause():
     out = [0.0] * total
     # 动机节奏：约 45 ms/音，强弱交替做出"跳"的律动；末音拖到 0.30 s 内
     for index, (freq, offset, length, gain, tau) in enumerate((
-        (523.25, 0.000, 0.10, 0.62, 0.035),   # do（高八度，清脆）
-        (523.25, 0.043, 0.10, 0.55, 0.033),   # do
-        (698.46, 0.089, 0.10, 0.82, 0.037),   # fa
-        (783.99, 0.133, 0.10, 0.72, 0.035),   # sol
-        (1046.50, 0.177, 0.09, 0.58, 0.031),  # do'
-        (698.46, 0.216, 0.09, 0.95, 0.044),   # fa（未解决）
+        (261.63, 0.000, 0.10, 0.62, 0.042),   # do（钟琴，保留厚度）
+        (261.63, 0.043, 0.10, 0.55, 0.040),   # do
+        (349.23, 0.089, 0.10, 0.82, 0.044),   # fa
+        (392.00, 0.133, 0.10, 0.72, 0.042),   # sol
+        (523.25, 0.177, 0.09, 0.58, 0.038),   # do'
+        (349.23, 0.216, 0.09, 0.95, 0.050),   # fa（未解决）
     )):
-        tone = _tone(freq, length, PAUSE_GLOCK, tau=tau, attack=0.0012,
-                     bright_decay=0.30, glide=0.015)
+        tone = _tone(freq, length, PAUSE_GLOCK, tau=tau, attack=0.0015,
+                     bright_decay=0.35, glide=0.010)
         _mix(out, tone, offset, gain)
-        # 再高八度的"闪光"层：让每个音带一层清亮泛音（glock 的 sparkle）
-        sparkle = _tone(freq * 2.0, length, PAUSE_GLOCK, tau=tau * 0.7,
-                        attack=0.0010, bright_decay=0.30, glide=0.015)
-        _mix(out, sparkle, offset, gain * 0.45)
-        # 音头"叮"：4 ms 带通噪声，落在 3–7 kHz 的清脆区
-        _mix(out, _breath(0.004, 3200.0, 7500.0, 6000.0, 0.0012,
-                          seed=61 + index), offset, 0.18 * gain)
+        # 高八度闪光：给一点清亮泛音，但只到辅助层
+        sparkle = _tone(freq * 2.0, length, PAUSE_GLOCK, tau=tau * 0.8,
+                        attack=0.0012, bright_decay=0.20, glide=0.010)
+        _mix(out, sparkle, offset, gain * 0.55)
+        # 音头"嗒"：3 ms 带通，给触感，不做金属"叮"
+        _mix(out, _breath(0.003, 3000.0, 7000.0, 5000.0, 0.0015,
+                          seed=61 + index), offset, 0.12 * gain)
     # 30 ms 尾部收束：末音在 0.30 s 内平滑归零
     return _normalize(_dc_block(_fade_edges(out, 0.002, 0.030)), TARGET_LUFS['pause'])
 
