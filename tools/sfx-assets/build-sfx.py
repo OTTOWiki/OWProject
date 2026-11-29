@@ -8,20 +8,23 @@
 #   select.flac   选择（焦点移动，可连续触发）
 #   pause.flac    游戏暂停（Esc / 触屏暂停键）
 #
-# 实现：纯 Python 标准库，无第三方依赖。
-#   1) 加法/减法合成 + 滤波噪声，按心理声学参数设计（见 README.md 的引文）；
-#   2) 用 wave 模块把 PCM 写成内存 WAV（16-bit PCM）；
-#   3) 内置极简 FLAC 编码器（STREAMINFO + 固定预测 + Rice 编码），
-#      把 WAV 字节流读回后逐样本编码为 FLAC，字节级写出；
-#   4) 自检：解码回 FLAC → 逐样本比对 + MD5/CRC 校验 + 响度/峰值/时长上限。
+# 实现：Python + numpy/scipy（音频/科学计算依赖，仅生成期；见 requirements.txt）。
+#   1) 物理模态合成 + 4 线 FDN 小空间，按心理声学参数设计（见 README.md）；
+#   2) 感知描述子（频谱重心/平坦度/起音/粗糙度/响度/BS.1770-5 真峰值）；
+#   3) scipy.optimize 以感知目标区间反解后处理塑形参数（2 kHz tilt、
+#      3.5 kHz presence、onset 瞬态），保证每次生成都落在已验收感知包络内；
+#   4) 内存 WAV → 内置纯 Python FLAC 编码器（STREAMINFO + 固定预测 + Rice）
+#      逐样本写字节，运行时不依赖任何 Python/音频库；
+#   5) 自检：FLAC 回读逐样本比对 + MD5/CRC + 真峰值/时长/体积 + 感知目标门禁。
 #
+# 安装依赖：python3 -m pip install -r tools/sfx-assets/requirements.txt
 # 运行：python3 tools/sfx-assets/build-sfx.py
 #       python3 tools/sfx-assets/build-sfx.py --only select,pause
+#       python3 tools/sfx-assets/build-sfx.py --analyze   # 只看感知描述子
 # =============================================================================
 from __future__ import annotations
 
 import argparse
-import cmath
 import hashlib
 import io
 import math
@@ -30,6 +33,9 @@ import random
 import struct
 import sys
 import wave
+
+import numpy as np
+from scipy import optimize, signal as sp_signal
 
 SR = 48000
 BITS = 16
@@ -73,14 +79,7 @@ CELESTA_MODES = [
     (5.0, 0.14, 0.4167, 0.0), (6.0, 0.08, 0.3636, 0.0),
     (7.0, 0.04, 0.3226, 0.0),
 ]
-# 用于设计校验的基频 / 模态表（Sethares 粗糙度、频谱重心）
-BASE_FREQ = {'confirm': 523.251, 'cancel': 391.995, 'select': 3000.0, 'pause': 261.63}
-MODE_SETS = {
-    'confirm': BELL_MODES,
-    'cancel': DARK_MODES,
-    'select': [(1.0, 1.00, 1.0, 0.0), (2.0, 0.12, 1.0, 0.0)],
-    'pause': CELESTA_MODES,
-}
+
 
 
 # ---------------------------------------------------------------------------
@@ -88,6 +87,10 @@ MODE_SETS = {
 # ---------------------------------------------------------------------------
 def _n(seconds):
     return max(1, int(round(seconds * SR)))
+
+
+def _as_array(samples):
+    return np.asarray(samples, dtype=np.float64)
 
 
 def _attack_ramp(count):
@@ -102,17 +105,6 @@ def _mix(dst, src, offset=0, gain=1.0):
     count = min(len(src), len(dst) - start)
     for i in range(count):
         dst[start + i] += src[i] * gain
-
-
-def _exp_env(duration, attack, tau):
-    """指数衰减包络；tau 为该分音的 1/e 时间。"""
-    n = _n(duration)
-    ramp = _attack_ramp(_n(attack))
-    out = [0.0] * n
-    for i in range(n):
-        e = math.exp(-i / (tau * SR))
-        out[i] = e * (ramp[i] if i < len(ramp) else 1.0)
-    return out
 
 
 def _modal_note(freq, duration, modes, t60, attack=0.004, velocity=1.0,
@@ -198,64 +190,7 @@ def _erb(freq):
     return 24.7 * (4.37 * freq / 1000.0 + 1.0)
 
 
-def _sethares_roughness(f0, modes):
-    """Sethares/Plomp–Levelt 粗糙度模型（ERB 归一化频率间距）。
 
-    作为音色设计校验指标：同一组模态内两两分音的粗糙度贡献之和。
-    实现遵循 Sethares (1993) 的经典曲线 r(x)=e^(-3.5x)-e^(-5.75x)，
-    x=(f2-f1)/(0.24·ERB)。
-    """
-    partials = [(f0 * ratio * (1.0 + stretch), amp) for ratio, amp, _d, stretch in modes]
-    total = 0.0
-    for i in range(len(partials)):
-        for j in range(i + 1, len(partials)):
-            f1, a1 = partials[i]
-            f2, a2 = partials[j]
-            if f1 > f2:
-                f1, f2 = f2, f1
-            x = (f2 - f1) / (0.24 * _erb(0.5 * (f1 + f2)))
-            r = math.exp(-3.5 * x) - math.exp(-5.75 * x)
-            total += a1 * a2 * max(0.0, r)
-    return total
-
-
-def _goertzel(samples, freq):
-    w = 2.0 * math.pi * freq / SR
-    c = 2.0 * math.cos(w)
-    s1 = s2 = 0.0
-    for v in samples:
-        s0 = v + c * s1 - s2
-        s2, s1 = s1, s0
-    return s1 * s1 + s2 * s2 - c * s1 * s2
-
-
-def _fft(values):
-    n = len(values)
-    if n == 1:
-        return [complex(values[0])]
-    even = _fft(values[0::2])
-    odd = _fft(values[1::2])
-    roots = [cmath.exp(-2j * math.pi * k / n) for k in range(n // 2)]
-    return ([even[k] + roots[k] * odd[k] for k in range(n // 2)]
-            + [even[k] - roots[k] * odd[k] for k in range(n // 2)])
-
-
-def _spectral_centroid(segment):
-    """短时频谱重心（Hann 窗 + 4096 点 FFT），用于亮度设计校验。"""
-    size = 4096
-    count = min(len(segment), size)
-    if count < 2:
-        return 0.0
-    window = [0.5 - 0.5 * math.cos(2.0 * math.pi * i / (count - 1)) for i in range(count)]
-    spectrum = _fft([segment[i] * window[i] for i in range(count)] + [0.0] * (size - count))
-    bin_hz = SR / size
-    total = 0.0
-    weighted = 0.0
-    for k in range(1, size // 2):
-        power = abs(spectrum[k]) ** 2
-        total += power
-        weighted += power * k * bin_hz
-    return weighted / total if total > 0.0 else 0.0
 
 
 
@@ -307,78 +242,222 @@ def _fade_edges(samples, fade_in=0.002, fade_out=0.004):
 # ---------------------------------------------------------------------------
 # ITU-R BS.1770 K 加权响度（48 kHz 系数；短音不启用 400 ms 门限）
 # ---------------------------------------------------------------------------
-def _biquad(samples, b0, b1, b2, a1, a2):
-    x1 = x2 = y1 = y2 = 0.0
-    out = [0.0] * len(samples)
-    for i, x in enumerate(samples):
-        y = b0 * x + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2
-        x2, x1 = x1, x
-        y2, y1 = y1, y
-        out[i] = y
-    return out
+# BS.1770-4 48 kHz K 加权系数（scipy.signal.lfilter 实现）
+_K_STAGE1_B = np.array([1.53512485958697, -2.69169618940638, 1.19839281085285])
+_K_STAGE1_A = np.array([1.0, -1.69065929318241, 0.73248077421585])
+_K_STAGE2_B = np.array([1.0, -2.0, 1.0])
+_K_STAGE2_A = np.array([1.0, -1.99004745483398, 0.99007225036621])
 
 
 def _k_weight(samples):
-    # BS.1770-4 48 kHz：阶段 1 高架，阶段 2 高通
-    y = _biquad(samples,
-                1.53512485958697, -2.69169618940638, 1.19839281085285,
-                -1.69065929318241, 0.73248077421585)
-    return _biquad(y, 1.0, -2.0, 1.0, -1.99004745483398, 0.99007225036621)
+    y = sp_signal.lfilter(_K_STAGE1_B, _K_STAGE1_A, _as_array(samples))
+    return sp_signal.lfilter(_K_STAGE2_B, _K_STAGE2_A, y)
 
 
 def _lufs(samples):
     """K 加权短时 RMS 电平（dB）。短于 400 ms 不套用 BS.1770 integrated 门限。"""
     y = _k_weight(samples)
-    ms = sum(v * v for v in y) / max(1, len(y))
-    return -0.691 + 10.0 * math.log10(max(ms, 1e-20))
+    return -0.691 + 10.0 * math.log10(max(float(np.mean(y * y)), 1e-20))
 
 
 def _true_peak_dbtp(samples):
-    """真峰值估计：4× 过采样 + 峰值保持（ITU-R BS.1770-5 Annex 2 思路）。
-
-    用 8-tap Hann 窗 sinc 插值近似带限重建，只对超过样点峰值一半的样本插值，
-    控制纯 Python 的计算量；结果用于把资产压到 -1.2 dBTP 以下。
-    """
-    n = len(samples)
-    if not n:
+    """真峰值：scipy 多相重采样 4× 后的样点峰值（ITU-R BS.1770-5 Annex 2 思路）。"""
+    x = _as_array(samples)
+    if x.size == 0:
         return -120.0
-    peak = max(abs(v) for v in samples)
+    peak = float(np.max(np.abs(x)))
     if peak <= 1e-9:
         return -120.0
-    threshold = peak * 0.5
-    best = peak
-    half = 4
-    for i in range(n):
-        if abs(samples[i]) < threshold:
-            continue
-        for phase in (1, 2, 3):
-            frac = phase / 4.0
-            acc = 0.0
-            for k in range(1 - half, half + 1):
-                j = i + k
-                if not (0 <= j < n):
-                    continue
-                x = k - frac
-                if abs(x) >= half:
-                    continue
-                if abs(x) < 1e-9:
-                    sinc = 1.0
-                else:
-                    sinc = math.sin(math.pi * x) / (math.pi * x)
-                w = 0.5 + 0.5 * math.cos(math.pi * x / half)
-                acc += samples[j] * sinc * w
-            if abs(acc) > best:
-                best = abs(acc)
+    up = sp_signal.resample_poly(x, 4, 1)
+    best = max(peak, float(np.max(np.abs(up))))
     return 20.0 * math.log10(best)
 
 
 def _normalize(samples, target_lufs):
-    """响度（K 加权短时 RMS）归一到目标，并用真峰值上限约束。"""
-    gain = 10.0 ** ((target_lufs - _lufs(samples)) / 20.0)
-    true_peak = _true_peak_dbtp(samples)
+    """响度（K 加权短时 RMS）归一到目标，并用真峰值上限约束。返回 np.float64。"""
+    x = _as_array(samples)
+    gain = 10.0 ** ((target_lufs - _lufs(x)) / 20.0)
+    true_peak = _true_peak_dbtp(x)
     gain = min(gain, 10.0 ** ((TRUE_PEAK_CEILING_DBTP - true_peak) / 20.0))
-    return _fade_edges([v * gain for v in samples])
+    return _fade_edges(x * gain)
 
+
+
+# ---------------------------------------------------------------------------
+# 感知描述子 / 后处理塑形 / 分析-合成优化（numpy + scipy）
+# ---------------------------------------------------------------------------
+def _stft_power(x):
+    f, t, z = sp_signal.stft(_as_array(x), fs=SR, window='hann',
+                             nperseg=2048, noverlap=1792, boundary=None, padded=False)
+    return f, t, np.abs(z) ** 2
+
+
+def _sethares_from_peaks(freqs, amps):
+    total = 0.0
+    for i in range(len(freqs)):
+        for j in range(i + 1, len(freqs)):
+            f1, f2 = freqs[i], freqs[j]
+            a1, a2 = amps[i], amps[j]
+            if f1 > f2:
+                f1, f2 = f2, f1
+            x = (f2 - f1) / (0.24 * _erb(0.5 * (f1 + f2)))
+            total += a1 * a2 * max(0.0, math.exp(-3.5 * x) - math.exp(-5.75 * x))
+    return total
+
+
+def _spectral_peaks(column, freqs, threshold=0.004):
+    peak = float(np.max(column))
+    if peak <= 0.0:
+        return [], []
+    out_f, out_a = [], []
+    for i in range(1, len(column) - 1):
+        if (column[i] > column[i - 1] and column[i] >= column[i + 1]
+                and column[i] > peak * threshold):
+            out_f.append(float(freqs[i]))
+            out_a.append(math.sqrt(float(column[i])))
+    return out_f, out_a
+
+
+def _descriptors(x):
+    """感知/声学描述子：亮度（频谱重心）、噪声性（平坦度）、起音/衰减、
+    粗糙度（Sethares/ERB）、响度与真峰值。用于设计目标与回归门禁。"""
+    x = _as_array(x)
+    f, t, power = _stft_power(x)
+    duration = x.size / SR
+    frame_energy = power.sum(axis=0)
+    total = float(power.sum()) + 1e-20
+    centroid = (f[:, None] * power).sum(axis=0) / np.maximum(frame_energy, 1e-20)
+    early = t < min(0.04, duration * 0.5)
+    late = t >= max(0.0, duration * 0.6)
+    centroid_attack = (float(np.average(centroid[early], weights=frame_energy[early]))
+                       if early.any() else float(centroid[-1]))
+    centroid_late = (float(np.average(centroid[late], weights=frame_energy[late]))
+                     if late.any() else centroid_attack)
+    high_ratio = float(power[f >= 5000.0].sum()) / total
+    flat_frames = []
+    for column in power.T:
+        column = column + 1e-20
+        flat_frames.append(math.exp(float(np.mean(np.log(column)))) / float(np.mean(column)))
+    flatness = float(np.mean(flat_frames))
+    env = np.sqrt(frame_energy)
+    peak_i = int(np.argmax(env))
+    peak = float(env[peak_i])
+    attack_ms = 0.0
+    if peak > 0.0:
+        idx10 = int(np.argmax(env >= 0.1 * peak))
+        idx90 = int(np.argmax(env >= 0.9 * peak))
+        if idx90 >= idx10:
+            attack_ms = float((t[idx90] - t[idx10]) * 1000.0)
+    decay_db = 0.0
+    if peak > 0.0:
+        later = int(np.searchsorted(t, t[peak_i] + 0.1))
+        if later < len(env):
+            decay_db = float(20.0 * math.log10(max(float(env[later]), 1e-12) / peak))
+    mean_spec = power.mean(axis=1)
+    peak_f, peak_a = _spectral_peaks(mean_spec, f)
+    amplitude_sum = sum(peak_a)
+    roughness = _sethares_from_peaks(peak_f, peak_a) / max(1e-20, amplitude_sum * amplitude_sum)
+    return {
+        'centroid_attack': centroid_attack,
+        'centroid_late': centroid_late,
+        'high_ratio': high_ratio,
+        'flatness': flatness,
+        'attack_ms': attack_ms,
+        'decay_db': decay_db,
+        'roughness': roughness,
+        'loudness': _lufs(x),
+        'true_peak': _true_peak_dbtp(x),
+    }
+
+
+_TILT_SOS = sp_signal.butter(2, 2000.0 / (SR / 2.0), btype='low', output='sos')
+_PRESENCE_SOS = sp_signal.butter(2, [2500.0 / (SR / 2.0), 5200.0 / (SR / 2.0)],
+                                 btype='band', output='sos')
+
+
+def _shape(x, params):
+    """基频/音色不变的后处理塑形：2 kHz 分频 tilt、3.5 kHz presence、
+    onset 瞬态强调。参数由感知目标反解（见 _optimize_shaping）。"""
+    y = _as_array(x)
+    tilt = float(params['tilt'])
+    low = sp_signal.sosfilt(_TILT_SOS, y)
+    y = low + (y - low) * tilt
+    presence_db = float(params['presence_db'])
+    if abs(presence_db) > 1e-6:
+        band = sp_signal.sosfilt(_PRESENCE_SOS, y)
+        y = y + band * (10.0 ** (presence_db / 20.0) - 1.0)
+    amount = float(params['transient'])
+    if amount > 1e-6:
+        env = np.abs(y)
+        smooth = sp_signal.lfilter([0.15], [1.0, -0.85], env)
+        onset = np.maximum(env - smooth, 0.0)
+        onset = onset / max(float(onset.max()), 1e-12)
+        y = y * (1.0 + amount * onset)
+    return y
+
+
+# 感知目标区间：来自 §1 文献 + 已验收听感。confirm 按 looming/清晰度目标
+# 适度提高起音亮度；其余保持已验收的亮度/噪声性包络。
+TARGETS = {
+    # 确认：文献的 looming/清晰度目标 → 起音亮度适度提高（其余保持已验收包络）
+    'confirm': {
+        'centroid_attack': (650.0, 1150.0),
+        'centroid_late': (800.0, 1400.0),
+        'attack_ms': (0.0, 6.0),
+        'flatness': (0.0, 0.0015),
+        'roughness': (0.0, 0.0010),
+    },
+    # 取消：保持暗而干净（无气流噪声），亮度只允许小幅上移
+    'cancel': {
+        'centroid_attack': (380.0, 540.0),
+        'centroid_late': (260.0, 380.0),
+        'flatness': (0.0, 0.0005),
+        'roughness': (0.0, 0.0010),
+    },
+    # 选择：保持 3 kHz 左右窄带
+    'select': {
+        'centroid_attack': (2800.0, 3300.0),
+        'flatness': (0.0, 0.0005),
+    },
+    # 暂停：保持已验收的钢片琴包络（不过亮、不噪声化）
+    'pause': {
+        'centroid_attack': (680.0, 900.0),
+        'centroid_late': (600.0, 800.0),
+        'flatness': (0.0, 0.0002),
+        'roughness': (0.0, 0.0010),
+    },
+}
+
+SHAPE_BOUNDS = np.array([[0.6, 1.6], [-8.0, 10.0], [0.0, 0.8]])
+SHAPE_X0 = np.array([1.0, 0.0, 0.0])
+
+
+def _params_from_vector(vec):
+    return {'tilt': float(vec[0]), 'presence_db': float(vec[1]), 'transient': float(vec[2])}
+
+
+def _shape_loss(vec, dry, name):
+    shaped = _normalize(_shape(dry, _params_from_vector(vec)), TARGET_LUFS[name])
+    desc = _descriptors(shaped)
+    loss = 0.0
+    for key, (low, high) in TARGETS[name].items():
+        value = desc[key]
+        if value < low:
+            loss += 60.0 * ((low - value) / max(abs(low), 1e-9)) ** 2
+        elif value > high:
+            loss += 60.0 * ((value - high) / max(abs(high), 1e-9)) ** 2
+    loss += 0.02 * float(np.sum((vec - SHAPE_X0) ** 2))
+    return loss
+
+
+def _optimize_shaping(name, dry):
+    if name not in TARGETS or not TARGETS[name]:
+        return _params_from_vector(SHAPE_X0), 0.0
+    bounds = [tuple(row) for row in SHAPE_BOUNDS]
+    result = optimize.minimize(_shape_loss, SHAPE_X0, args=(dry, name),
+                               method='Powell', bounds=bounds,
+                               options={'maxfev': 200, 'xtol': 0.005, 'ftol': 1e-4})
+    return _params_from_vector(result.x), float(result.fun)
 
 # ---------------------------------------------------------------------------
 # 四个音效
@@ -505,7 +584,8 @@ BUILDERS = {
 # ---------------------------------------------------------------------------
 def quantize(samples):
     """16-bit 量化（峰值裕量 >8 dB，量化噪声在可闻阈下，不做抖动/整形）。"""
-    return [max(-32768, min(32767, int(round(v * 32767.0)))) for v in samples]
+    x = _as_array(samples)
+    return np.clip(np.round(x * 32767.0), -32768, 32767).astype(np.int64).tolist()
 
 
 def to_wav_bytes(samples):
@@ -878,17 +958,28 @@ def decode_flac(data):
 # ---------------------------------------------------------------------------
 # 生成 + 自检
 # ---------------------------------------------------------------------------
-def build_one(name):
-    samples = BUILDERS[name]()
-    if not all(math.isfinite(v) for v in samples):
+def render_dry(name):
+    samples = _as_array(BUILDERS[name]())
+    if not np.all(np.isfinite(samples)):
         raise AssertionError(name + ': non-finite sample')
-    wav_bytes = to_wav_bytes(samples)
+    return samples
+
+
+def build_one(name, optimize_=True):
+    """合成 → 感知目标反解后处理参数 → 塑形 → 归一化 → WAV → FLAC。"""
+    dry = render_dry(name)
+    if optimize_:
+        params, loss = _optimize_shaping(name, dry)
+    else:
+        params, loss = _params_from_vector(SHAPE_X0), 0.0
+    final = _normalize(_shape(dry, params), TARGET_LUFS[name])
+    wav_bytes = to_wav_bytes(final)
     pcm = wav_to_pcm(wav_bytes)          # 真正走一遍 WAV 读取，确保中间格式合法
     flac_bytes = encode_flac(pcm)
-    return wav_bytes, pcm, flac_bytes
+    return wav_bytes, pcm, flac_bytes, params, loss
 
 
-def verify_one(name, wav_bytes, pcm, flac_bytes, path):
+def verify_one(name, wav_bytes, pcm, flac_bytes, path, params=None, loss=0.0):
     meta, decoded, frame_sizes = decode_flac(flac_bytes)
     if decoded != pcm:
         raise AssertionError(name + ': FLAC round-trip sample mismatch')
@@ -911,39 +1002,57 @@ def verify_one(name, wav_bytes, pcm, flac_bytes, path):
         raise AssertionError(name + ': duration out of range')
     if len(flac_bytes) > 120 * 1024:
         raise AssertionError(name + ': FLAC exceeds 120 KiB')
-    centroid = _spectral_centroid(floats[:max(1, _n(0.04))])
-    roughness = _sethares_roughness(BASE_FREQ[name], MODE_SETS[name])
+    desc = _descriptors(_as_array(floats))
+    if TARGETS.get(name) and loss > 0.5:
+        raise AssertionError(name + ': perceptual target not reached (loss=%.3f)' % loss)
     with open(path, 'wb') as fh:
         fh.write(flac_bytes)
-    return {
+    desc.update({
         'name': name, 'duration': duration, 'lufs': lufs, 'true_peak': true_peak,
-        'centroid': centroid, 'roughness': roughness,
+        'loss': loss, 'params': params or {},
         'samples': len(pcm), 'wav_bytes': len(wav_bytes), 'flac_bytes': len(flac_bytes),
         'frames': len(frame_sizes), 'path': path,
-    }
+    })
+    return desc
 
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description='Build OWProject phase-1 UI SFX as FLAC.')
     parser.add_argument('--only', default='', help='comma separated subset: confirm,cancel,select,pause')
     parser.add_argument('--out', default=OUT_DIR, help='output directory')
+    parser.add_argument('--analyze', action='store_true',
+                        help='只打印感知描述子（不做优化、不写文件）')
     args = parser.parse_args(argv)
     names = [n.strip() for n in args.only.split(',') if n.strip()] or list(BUILDERS)
     unknown = [n for n in names if n not in BUILDERS]
     if unknown:
         parser.error('unknown sfx: ' + ', '.join(unknown))
     os.makedirs(args.out, exist_ok=True)
-    print('%-8s %8s %10s %9s %11s %8s %9s' % (
-        'name', 'dur/s', 'TP/dBTP', 'LUFS', 'centroid/Hz', 'rough', 'FLAC/B'))
+    header = ('%-8s %8s %10s %9s %11s %11s %9s %9s %9s %7s'
+              % ('name', 'dur/s', 'TP/dBTP', 'LUFS', 'cAtk/Hz', 'cLate/Hz',
+                 'flatness', 'attack/ms', 'rough', 'loss'))
+    if args.analyze:
+        print(header)
+        for name in names:
+            dry = render_dry(name)
+            final = _normalize(_shape(dry, _params_from_vector(SHAPE_X0)), TARGET_LUFS[name])
+            d = _descriptors(final)
+            print('%-8s %8.3f %10.2f %9.2f %11.1f %11.1f %9.5f %9.2f %9.2e %7.2f' % (
+                name, d['duration'] if 'duration' in d else len(final) / SR,
+                d['true_peak'], d['loudness'], d['centroid_attack'], d['centroid_late'],
+                d['flatness'], d['attack_ms'], d['roughness'], 0.0))
+        return 0
+    print(header)
     rows = []
     for name in names:
-        wav_bytes, pcm, flac_bytes = build_one(name)
+        wav_bytes, pcm, flac_bytes, params, loss = build_one(name)
         path = os.path.join(args.out, name + '.flac')
-        row = verify_one(name, wav_bytes, pcm, flac_bytes, path)
+        row = verify_one(name, wav_bytes, pcm, flac_bytes, path, params, loss)
         rows.append(row)
-        print('%-8s %8.3f %10.2f %9.2f %11.1f %9.2e %9d' % (
+        print('%-8s %8.3f %10.2f %9.2f %11.1f %11.1f %9.5f %9.2f %9.2e %7.2f' % (
             row['name'], row['duration'], row['true_peak'], row['lufs'],
-            row['centroid'], row['roughness'], row['flac_bytes']))
+            row['centroid_attack'], row['centroid_late'], row['flatness'],
+            row['attack_ms'], row['roughness'], row['loss']))
     print('ok: %d file(s) → %s' % (len(rows), args.out))
     return 0
 

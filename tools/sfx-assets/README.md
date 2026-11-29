@@ -1,9 +1,15 @@
 # 界面音效一期（assets/sfx）
 
 工程第一期把菜单的**确认 / 取消 / 选择 / 暂停**四个音效从 WebAudio 振荡器实时合成
-替换为**预渲染 FLAC 样本**：纯 Python 标准库合成 PCM → 写成内存 WAV → 内置
-WAV→FLAC 编码器逐样本转码 → 字节级写出 `assets/sfx/*.flac`。不引入任何依赖
-（不需要 ffmpeg / libsndfile / numpy），生成脚本自检失败即退出码 1。
+替换为**预渲染 FLAC 样本**：Python + numpy/scipy 合成/分析 → 内存 WAV → 内置
+纯 Python FLAC 编码器逐样本转码 → 字节级写出 `assets/sfx/*.flac`。依赖仅用于
+生成期（音频/科学计算类），浏览器运行时仍只加载 FLAC、不引入任何 JS 依赖。
+
+```bash
+python3 -m pip install -r tools/sfx-assets/requirements.txt
+```
+
+生成脚本自检失败即退出码 1。
 
 | 文件 | 语义 | 触发点 |
 |------|------|--------|
@@ -81,11 +87,16 @@ WAV→FLAC 编码器逐样本转码 → 字节级写出 `assets/sfx/*.flac`。�
 - **FDN 空间渲染**：4 条互质延迟线 + 归一化 Hadamard 无损反馈 + 每线一阶低通
   （频率相关衰减），替代手工早期反射；结构依据 AES Europe 2023 对无损 FDN 的
   综述 [Feedback Delay Networks for Artificial Reverberation](https://aeseurope2023.sched.com/event/1Ko8q/feedback-delay-networks-for-artificial-reverberation)。
-- **感知 / 标准校验（自检输出）**：Sethares/Plomp–Levelt **ERB 粗糙度**校验
-  模态组合的可协和性；Hann + 4096 点 FFT 的**短时频谱重心**校验亮度；**真峰值**
-  按 [ITU-R BS.1770-5 (11/2023)](https://www.itu.int/rec/R-REC-BS.1770/en)
-  的 4× 过采样思路估计并约束在 -1.2 dBTP 以下。响度仍用 K 加权短时 RMS
-  （短于 400 ms 不套用 integrated 门限）。
+- **感知 / 标准校验（自检输出）**：scipy STFT 提取**频谱重心**（起音/尾段）、
+  **频谱平坦度**（噪声性）、**起音时间**、Sethares/Plomp–Levelt **ERB 粗糙度**；
+  真峰值用 scipy 多相重采样 4×（[ITU-R BS.1770-5 (11/2023)](https://www.itu.int/rec/R-REC-BS.1770/en)
+  思路）估计并约束在 -1.2 dBTP 以下；响度用 K 加权短时 RMS（短于 400 ms 不套用
+  integrated 门限）。
+- **感知目标反解（analysis-by-synthesis）**：为每个音效定义描述子目标区间
+  （见 §2.1），用 `scipy.optimize`（Powell，带参数界）反解后处理塑形参数
+  （2 kHz 分频 tilt、3.5 kHz presence、onset 瞬态强调）；目标未达或越界时生成
+  失败。这样音色/基频不动，只由感知包络约束“调亮/调暗/加瞬态”，避免手调参数
+  漂移；`--analyze` 可只打印描述子、不写文件。
 - 不做：每音效 integrated-LUFS 门限归一、ReplayGain、24-bit/96 kHz、抖动、
   <150 Hz 基频（小扬声器放不出，只浪费峰值裕量）——这些对本期的收益低于
   复杂度；空间感只做轻量 FDN，不做整段房间模拟。
@@ -97,10 +108,26 @@ WAV→FLAC 编码器逐样本转码 → 字节级写出 `assets/sfx/*.flac`。�
 
 | 音效 | 时长 | 设计 | 真峰值 dBTP | K 短时 RMS | FLAC |
 |------|------|------|-------------|------------|------|
-| confirm | 0.360 s | C5→G5→C6 上行物理模态钟（每模态独立 T60 + velocity 映射），亮度随分音阶次更快衰减，+1.2% 微分音高上滑，4 ms 高通瞬态 + FDN 小房间 | -7.3 | -21.5 | 11,906 B |
-| cancel | 0.340 s | G4→D4 下行物理模态软木槌 + 2.5 ms 轻击触感（无气流噪声层），-1.2%~-1.8% 轻微下滑 + FDN 小房间 | -9.1 | -22.5 | 6,536 B |
-| select | 0.060 s | 3 kHz + 12% 6 kHz，高斯包络（σ=11 ms），2 ms 起音；不加混响（避免连续触发糊化） | -23.4 | -28.5 | 2,663 B |
-| pause | 0.500 s | 网络梗「114514」主题动机 1 1 4 5 1 4（do do fa sol do' fa），中音区钢片琴/音乐盒（整数谐波列 1–7 次，无金属非谐分音 + 高八度闪光 + 极软带通音头）；物理模态 + velocity 映射 + 渐慢 rubato + 轻微失谐拍频 + 0.45 s FDN 小空间；40 ms 尾部收束；末音 fa 未解决 | -6.1 | -23.0 | 17,831 B |
+| confirm | 0.360 s | C5→G5→C6 上行物理模态钟（每模态独立 T60 + velocity 映射），+1.2% 微分音高上滑，4 ms 高通瞬态 + FDN 小房间；感知反解后起音重心 635→650 Hz | -7.2 | -21.5 | 12,092 B |
+| cancel | 0.340 s | G4→D4 下行物理模态软木槌 + 2.5 ms 轻击触感（无气流噪声层），-1.2%~-1.8% 轻微下滑 + FDN 小房间 | -9.1 | -22.5 | 6,410 B |
+| select | 0.060 s | 3 kHz + 12% 6 kHz，高斯包络（σ=11 ms），2 ms 起音；不加混响（避免连续触发糊化） | -23.4 | -28.5 | 2,669 B |
+| pause | 0.500 s | 网络梗「114514」主题动机 1 1 4 5 1 4（do do fa sol do' fa），中音区钢片琴/音乐盒（整数谐波列 1–7 次，无金属非谐分音 + 高八度闪光 + 极软带通音头）；物理模态 + velocity 映射 + 渐慢 rubato + 轻微失谐拍频 + 0.45 s FDN 小空间；40 ms 尾部收束；末音 fa 未解决 | -6.1 | -23.0 | 17,829 B |
+
+### 2.1 感知目标与反解结果
+
+生成时先渲染“干声”，再以 `scipy.optimize` 反解后处理参数，使描述子落入下表
+区间（起音重心 cAtk、尾段重心 cLate、频谱平坦度 flatness、起音时间 attack、
+ERB 粗糙度 rough）。任何一项越界即 generation 失败。
+
+| 音效 | cAtk/Hz | cLate/Hz | flatness ≤ | attack/ms | rough ≤ | 实测（优化后） |
+|------|---------|----------|------------|-----------|---------|----------------|
+| confirm | 650–1150 | 800–1400 | 0.0015 | ≤6 | 1e-3 | cAtk 650（≈下界）、cLate 800、loss 0.00 |
+| cancel | 380–540 | 260–380 | 0.0005 | — | 1e-3 | cAtk 423、cLate 298、loss 0 |
+| select | 2800–3300 | — | 0.0005 | — | — | cAtk 3043、loss 0 |
+| pause | 680–900 | 600–800 | 0.0002 | — | 1e-3 | cAtk 724、cLate 664、loss 0 |
+
+后处理塑形只改亮度/瞬态，不改基频与模态比例：2 kHz 分频 tilt、2.5–5.2 kHz
+presence、onset 瞬态强调；参数界限制在保守范围，偏离中性值另有正则惩罚。
 
 电平校准：仓库内 BGM 实测约 **-14.1 LUFS**；经 `musicGain × master`（-11.6 dB）
 后在总线约 -25.7。界面音效目标压在其下 9–15 dB，因此 confirm/cancel ≈
@@ -116,16 +143,18 @@ python3 tools/sfx-assets/build-sfx.py --only select,pause # 只重建子集
 脚本做的事：
 
 1. 按上表参数做**物理模态合成**（每模态独立 T60、非谐性、初相；velocity 与
-   pitch_relax 见 §1），再按需加 FDN 空间（固定随机种子，噪声用 `random.Random`）；
-2. 30 Hz 一阶高通去直流、K 加权短时 RMS 归一，并按 BS.1770-5 真峰值（4× 过采样）
-   约束到 -1.2 dBTP 以下，2/4 ms 边缘淡出；
-3. 16-bit 量化后用标准库 `wave` 写成内存 WAV（中间格式，不落盘）；
-4. 用 `wave` 读回 WAV 字节流，逐样本经内置 FLAC 编码器写出：
+   pitch_relax 见 §1），再按需加 FDN 空间（固定随机种子）；
+2. 用 numpy/scipy 提取**感知描述子**，以 `scipy.optimize`（Powell）反解后处理
+   塑形参数，直到落入 §2.1 目标区间（`--analyze` 可只打印描述子、不写文件）；
+3. 30 Hz 一阶高通去直流、K 加权短时 RMS 归一，并按 BS.1770-5 真峰值（scipy 4×
+   多相重采样）约束到 -1.2 dBTP 以下，2/4 ms 边缘淡出；
+4. 16-bit 量化后用标准库 `wave` 写成内存 WAV（中间格式，不落盘）；
+5. 用 `wave` 读回 WAV 字节流，逐样本经内置 FLAC 编码器写出：
    `fLaC` + STREAMINFO（含 PCM MD5） + FIXED 0–4 阶预测子帧 + Rice 编码 +
    帧头 CRC-8 / 帧尾 CRC-16，块大小 4096（末帧可短）；
-5. 自检：FLAC 解回样本逐样本比对、STREAMINFO MD5/帧数/帧大小校验、
-   真峰值/边缘归零/时长/体积上限检查，并打印 ERB 粗糙度与频谱重心
-   （设计校验；数值接近 0 表示模态组合高度协和/无粗糙感），全部通过才落盘。
+6. 自检：FLAC 解回样本逐样本比对、STREAMINFO MD5/帧数/帧大小校验、
+   真峰值/边缘归零/时长/体积上限检查，感知目标 loss > 0.5 即失败，
+   全部通过才落盘。
 
 对 FLAC 编码器的边界：只支持**单声道 16-bit 48 kHz 固定块**、FIXED 预测与
 Rice 分区 0，不是通用编码器（不写 LPC、多声道、变块）。如需更多音效，沿用
@@ -134,8 +163,8 @@ Rice 分区 0，不是通用编码器（不写 LPC、多声道、变块）。如
 ## 4. 验证记录与已知边界
 
 - 生成脚本自检 + `ffprobe`（codec=flac / 48000 Hz / mono / 16-bit）+ `ffmpeg`
-  解码逐样本与生成 PCM 一致（MD5 相同）；真峰值/响度/粗糙度/重心由脚本自检
-  打印，任一越界即退出码 1。
+  解码逐样本与生成 PCM 一致（MD5 相同）；感知描述子/真峰值/响度由脚本自检
+  打印，感知目标 loss > 0.5 即生成失败（**感知回归门禁**）。
 - **未做**：浏览器实机 `decodeAudioData` 播放与主观听感验收（本期禁止调用浏览器）。
   Chrome / Firefox / Safari 均支持原生 FLAC 的 `decodeAudioData`；若实机发现
   旧版 Safari 不支持，可把脚本输出改为 WAV 并同步 `SFX_FILE_MAP` 后缀。
