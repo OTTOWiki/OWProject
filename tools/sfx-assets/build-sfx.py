@@ -222,14 +222,16 @@ def synth_confirm():
 
 
 def synth_cancel():
-    """下行纯四度 G4→D4，暗音色 + 低通噪声"呼气"：下行音高对应否定/收敛。"""
+    """下行纯四度 G4→D4，软木槌暗谐波列：只有音高下落与暗音色表达否定/收敛，
+    不含气流噪声层（滤噪下扫容易被听成"排气"），仅在音头加 2.5 ms 轻击触感。"""
     total = _n(0.34)
     out = [0.0] * total
-    _mix(out, _tone(391.995, 0.20, DARK, tau=0.075, attack=0.005,
-                    bright_decay=0.30, glide=-0.020), 0.000, 0.80)
-    _mix(out, _tone(293.665, 0.26, DARK, tau=0.090, attack=0.006,
-                    bright_decay=0.30, glide=-0.030), 0.065, 0.95)
-    _mix(out, _breath(0.16, 380.0, 2600.0, 620.0, 0.055, seed=23), 0.010, 0.35)
+    _mix(out, _tone(391.995, 0.20, DARK, tau=0.075, attack=0.004,
+                    bright_decay=0.35, glide=-0.012), 0.000, 0.80)
+    _mix(out, _tone(293.665, 0.27, DARK, tau=0.095, attack=0.005,
+                    bright_decay=0.35, glide=-0.018), 0.070, 0.95)
+    # 极短高频轻击（2.5 ms，1.8–3.2 kHz）：给触感，不带气流/扫频
+    _mix(out, _breath(0.0025, 1800.0, 3200.0, 3000.0, 0.0012, seed=23), 0.0, 0.12)
     return _normalize(_dc_block(out), TARGET_LUFS['cancel'])
 
 
