@@ -254,31 +254,22 @@ def synth_pause():
     """暂停：网络梗「114514」主题动机 1 1 4 5 1 4（do do fa sol do' fa），
     柔起音钟琴音色 + 低音持续铺底。末音停在 fa（下属音，未解决）= 悬置感；
     不落回主音，呼应"临时中断、尚未结束"。"""
-    total = _n(1.25)
+    total = _n(0.30)
     out = [0.0] * total
     two_pi = 2.0 * math.pi
-    # 动机节奏：1 1 4 | 5 - 1' 4（1' 为高八度 do）
+    # 动机节奏：1 1 4 5 1' 4，约 45 ms/音，末音拖到 0.30 s 内收束
     for freq, offset, length, gain, tau in (
-        (261.63, 0.00, 0.34, 0.55, 0.26),   # do
-        (261.63, 0.14, 0.34, 0.55, 0.24),   # do
-        (349.23, 0.28, 0.42, 0.80, 0.34),   # fa（保持）
-        (392.00, 0.57, 0.40, 0.72, 0.32),   # sol
-        (523.25, 0.76, 0.32, 0.48, 0.28),   # do'
-        (349.23, 0.92, 0.33, 0.95, 0.42),   # fa（未解决）
+        (261.63, 0.000, 0.10, 0.60, 0.050),   # do
+        (261.63, 0.045, 0.10, 0.60, 0.048),   # do
+        (349.23, 0.090, 0.10, 0.80, 0.052),   # fa
+        (392.00, 0.135, 0.10, 0.80, 0.050),   # sol
+        (523.25, 0.180, 0.09, 0.55, 0.046),   # do'
+        (349.23, 0.220, 0.08, 0.95, 0.060),   # fa（未解决）
     ):
-        _mix(out, _tone(freq, length, PAUSE_BELL, tau=tau, attack=0.010,
-                        bright_decay=0.45), offset, gain)
-    # 低音持续：C4 + G3（均 >150 Hz，小扬声器可重放），慢渐强/长衰减做"悬停"底
-    for freq, amp, attack in ((261.63, 0.10, 0.20), (196.00, 0.07, 0.24)):
-        env = _exp_env(1.25, attack, 0.95)
-        phase = 0.0
-        for i in range(total):
-            out[i] += amp * env[i] * math.sin(phase)
-            phase += two_pi * freq / SR
-    # 冻结空气感：极低电平高通噪声，只在开头轻扫
-    _mix(out, _breath(0.90, 4500.0, 9000.0, 8000.0, 0.28, seed=53), 0.0, 0.04)
-    # 末音拖尾 220 ms 平滑收束（指数衰减尚未归零，避免 4 ms 硬切）
-    return _normalize(_dc_block(_fade_edges(out, 0.004, 0.22)), TARGET_LUFS['pause'])
+        _mix(out, _tone(freq, length, PAUSE_BELL, tau=tau, attack=0.003,
+                        bright_decay=0.35), offset, gain)
+    # 45 ms 尾部收束：末音在 0.30 s 内平滑归零
+    return _normalize(_dc_block(_fade_edges(out, 0.003, 0.045)), TARGET_LUFS['pause'])
 
 
 BUILDERS = {
