@@ -181,6 +181,16 @@ function emissiveBase(img, w, h, color, color2) {
   return c;
 }
 
+/**
+ * 按弹种微调合成权重：金属类（rice）需要更高材质对比，纸/球类维持默认。
+ * base=发光底衬 α；body=材质正常叠加 α；screen=材质 screen 提亮 α。
+ */
+const COMPOSE_ALPHA = {
+  rice: { base: 0.55, body: 0.92, screen: 0.18 },
+  talisman: { base: 0.8, body: 0.9, screen: 0.18 },
+};
+const COMPOSE_DEFAULT = { base: 0.62, body: 0.88, screen: 0.28 };
+
 /** color2 → 高光色：向白偏移，避免高光被弹色染得过重 */
 function highlightColor(color2) {
   const c = color2 || '#ffffff';
@@ -239,15 +249,16 @@ export function buildBulletSprite(type, color, color2) {
   const bodyLayer = tintedLayer(art.body, Math.round(bodyW), Math.round(bodyH), color);
   if (!bodyLayer) return null;
   const baseLayer = emissiveBase(art.body, Math.round(bodyW), Math.round(bodyH), color, color2);
+  const comp = COMPOSE_ALPHA[type] || COMPOSE_DEFAULT;
   if (baseLayer) {
-    g.globalAlpha = type === 'talisman' ? 0.8 : 0.62;
+    g.globalAlpha = comp.base;
     g.drawImage(baseLayer, bodyX, bodyY);
     g.globalAlpha = 1;
   }
   // 材质细节：正常叠加保留暗部层次，再用 screen 提亮，避免“平涂高光”
-  g.globalAlpha = type === 'talisman' ? 0.9 : 0.88;
+  g.globalAlpha = comp.body;
   g.drawImage(bodyLayer, bodyX, bodyY);
-  g.globalAlpha = type === 'talisman' ? 0.18 : 0.28;
+  g.globalAlpha = comp.screen;
   g.globalCompositeOperation = 'screen';
   g.drawImage(bodyLayer, bodyX, bodyY);
   g.globalAlpha = 1;

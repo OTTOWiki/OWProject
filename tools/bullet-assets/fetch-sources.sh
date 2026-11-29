@@ -2,6 +2,9 @@
 # =============================================================================
 # OWProject — 弹幕写实贴图素材：PD/CC0 源图 + 许可证证据 下载（可复现）
 #
+# 素材清单是数据驱动的（本脚本无需为新素材改逻辑）：v3 追加了 gold-nugget /
+# gold-leaf 两条（金米弹金属材质），以及此前的 NASA 星云、博物馆和纸、散景/火花等。
+#
 # 依据 tools/bullet-assets/sources.json（机器可读清单）下载：
 #   .scratch/bullet-assets/sources/<key>.<ext>   源图（不入库）
 #   .scratch/bullet-assets/licenses/<key>.json   许可证证据本体（Wikimedia

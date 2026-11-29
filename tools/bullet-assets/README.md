@@ -10,11 +10,19 @@
 
 ```
 halo × 弹色（lighter 加色，globalAlpha 0.85，画在弹体后面）
-  → 发光底衬 emissiveBase（用 body 的 alpha 作蒙版，填「中心高光→弹色」径向渐变，α 0.62；talisman 0.8）
-  → body × 弹色（multiply，α 0.88；talisman 0.9）
-  → body × 弹色 再 screen（α 0.28；talisman 0.18）
+  → 发光底衬 emissiveBase（用 body 的 alpha 作蒙版，填「中心高光→弹色」径向渐变）
+  → body × 弹色（multiply）
+  → body × 弹色 再 screen（提亮）
   → talisman-seal（唯一彩色层，不 tint）
   → hi × 高光色（screen，高光色向白偏移 55%）
+
+各层权重按弹种微调（`bulletArt.js` 的 `COMPOSE_ALPHA`，本脚本 `render_sprite()` 同步复刻）：
+
+| 弹种 | 底衬 α | body α | body screen α | 说明 |
+|---|---|---|---|---|
+| 默认（球类/激光/shot/option/bomb） | 0.62 | 0.88 | 0.28 | 柔和高光玻璃体，避免内部过暗 |
+| `rice` | 0.55 | 0.92 | 0.18 | 金属米粒：更高材质对比、低底衬，保留暗腹与白热镜面 |
+| `talisman` | 0.80 | 0.90 | 0.18 | 纸面为主，底衬托亮纸纤维 |
 ```
 
 > 这条链路会随渲染端迭代（例如 emissive 底衬/加色 halo 就是实机联调后加的）。
@@ -33,7 +41,7 @@ halo × 弹色（lighter 加色，globalAlpha 0.85，画在弹体后面）
 | 文件 | 画布 | 游戏内显示尺寸（逻辑 px） | 说明 |
 |------|------|--------------------------|------|
 | `dot.avif` / `dot-hi.avif` | 96×96 | 12 | 点弹，玻璃珠 |
-| `rice.avif` / `rice-hi.avif` | 128×256 | 9×18（长轴=Y） | 细长晶体胶囊 |
+| `rice.avif` / `rice-hi.avif` | 128×256 | 9×18（长轴=Y） | 抛光金属米粒（v3，金箔/金块材质） |
 | `talisman.avif` / `talisman-hi.avif` | 160×288 | 13×24（长轴=Y） | 和纸符 + 墨书 |
 | `talisman-seal.avif` | 160×288 | 同上 | 朱印（唯一彩色层） |
 | `medium.avif` / `medium-hi.avif` | 128×128 | 22 | 玻璃球 |
@@ -68,6 +76,8 @@ Met Open Access 对象 JSON / NASA images-api 元数据）。
 | `sparkler` | Wikimedia Commons《Mumbai sparkler (Unsplash)》 | CC0 1.0 | laser/shot 火花颗粒 |
 | `lightpainting` | Wikimedia Commons《Light Painting with Sparkler…(Unsplash)》 | CC0 1.0 | laser/shot 长曝光光带 |
 | `seal-red` | Wikimedia Commons《Konofumiwokaritemimuhito》（伴信友藏书印） | Public domain | 朱印（talisman-seal） |
+| `gold-nugget` | Wikimedia Commons《GoldNuggetUSGOV》USGS 金块微距 | Public domain | 金米弹：金表面结晶/划痕微纹理 |
+| `gold-leaf` | The Met Open Access 44918《Rough Waves》金箔屏风 | Public Domain (Met) | 金米弹：金箔纵向箔纹/拉丝微纹理 |
 
 授权合规：以上均为公有领域 / CC0（Wikimedia Commons、Met Open Access、NASA
 Media Usage Guidelines）。**不使用** CC-BY / CC-BY-SA、stock 聚合站或来源不明素材。
@@ -112,8 +122,10 @@ python3 tools/bullet-assets/build-bullets.py --preview
   不是同心花纹）；再叠玻璃壳三件套：内侧暗环 + 菲涅尔亮边（右下新月形全反射，光从
   左上来）、柔和光箱反射 + 锐利太阳高光 + 轻微镜头泛光、底部透射焦散；内部微气泡与
   星点取自真实照片。最后做 filmic 肩部压缩并按弹种归一到目标明度。
-- **rice**：纺锤轮廓（两端收尖），轴心光导亮带 + 沿轴拉伸的星云折射像 + 玻璃管内暗环 /
-  亮边 + 长条柔光箱高光 + 下尖端焦散。
+- **rice（v3 抛光金属米粒）**：纺锤轮廓（两端收尖）；真实金箔纵向箔纹 + USGS 金块微距
+  碎晶做沿长轴的各向异性拉丝/碎晶高光；单侧宽反射亮瓣覆盖中轴 + 一条锐利细长白热镜面芯
+  （hi 层）+ 亮 Fresnel 刃口 + 暗金侧腹 + 两端反光。**无中缝暗线/两瓣结构**（v2 咖啡豆感
+  的来源已移除）；环境反射复用现有 CC0 散景素材。
 - **talisman**：Met《Splashed-Ink Landscape》纸本空白区做和纸基底（纤维/霉斑/皱褶 +
   程序化折痕），墨书取自月山道宗行草的真实毛笔笔画（提取墨迹浓度、干笔飞白），
   朱印取自伴信友藏书印的真实印泥纹理；纸边有手工裁切抖动与边缘透光。
@@ -123,8 +135,9 @@ python3 tools/bullet-assets/build-bullets.py --preview
   alpha 加抖动抑制 8-bit 色带。
 
 审查图 `.local-evidence/bullet-art/contact-sheet.png` 按 renderer 同一条链路在
-Canvas 语义下模拟（premultiplied 合成、multiply/screen、halo 0.9 alpha），
-深色底展示每类 3 色 × 实际显示尺寸(1x) + 4x 放大。
+Canvas 语义下模拟（premultiplied 合成、emissive 底衬、lighter halo、screen hi），
+深色底展示每类 3 色 tint × 实际显示尺寸(1x) + 4x 放大；
+`rice` 行展示灰度材质本体（金属米粒的 tint 变体以实机截图为准，审查图不重复铺 3 色）。
 
 ## 5. 已知不足 / 下一步
 
@@ -136,3 +149,5 @@ Canvas 语义下模拟（premultiplied 合成、multiply/screen、halo 0.9 alpha
 - `shot` 尾部剪影在 4x 下缘有等离子拉丝的抖动，属于有意为之，若实机显得脏可收敛。
 - 未做 HDR/晕影等后处理；tint 只靠 body 明度承载，极端亮色（如纯白弹）可能偏白。
 - 所有源图/证据不入库：在新机器上需先跑 `fetch-sources.sh`（需要网络）。
+- `rice` 已按用户反馈改为金属米粒（v3）；若实机仍嫌「不够金」，下一步可再压暗侧腹/加宽
+  镜面白热芯（受 body 平均亮度 0.5–0.78 约束，需与渲染端 emissive 底衬亮度一起权衡）。

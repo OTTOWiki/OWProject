@@ -183,6 +183,34 @@
       "evidence": ".scratch/bullet-assets/licenses/seal-red.json",
       "local": ".scratch/bullet-assets/sources/seal-red.png",
       "used_for": "talisman-seal 朱印的真实印章结构"
+    },
+    {
+      "key": "gold-nugget",
+      "kind": "commons",
+      "title": "File:GoldNuggetUSGOV.jpg",
+      "title_zh": "美国地质调查局 金块微距（金属结晶/划痕微纹理）",
+      "author": "USGS (U.S. Geological Survey)",
+      "source_page": "https://commons.wikimedia.org/wiki/File:GoldNuggetUSGOV.jpg",
+      "image_url": "https://upload.wikimedia.org/wikipedia/commons/5/5b/GoldNuggetUSGOV.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+      "license": "Public domain",
+      "license_url": "",
+      "evidence": ".scratch/bullet-assets/licenses/gold-nugget.json",
+      "local": ".scratch/bullet-assets/sources/gold-nugget.jpg",
+      "used_for": "金米弹：黄金表面微观结晶/划痕/镜面反射细节"
+    },
+    {
+      "key": "gold-leaf",
+      "kind": "met",
+      "object_id": 44918,
+      "title": "Rough Waves (金箔屏风，金箔表面纹理)",
+      "author": "Ogata Kōrin (尾形光琳)",
+      "source_page": "https://www.metmuseum.org/art/collection/search/44918",
+      "image_url": "https://images.metmuseum.org/CRDImages/as/original/DT1615.jpg",
+      "license": "Public Domain (The Metropolitan Museum of Art Open Access)",
+      "license_url": "https://www.metmuseum.org/about-the-met/policies-and-documents/open-access",
+      "evidence": ".scratch/bullet-assets/licenses/gold-leaf.json",
+      "local": ".scratch/bullet-assets/sources/gold-leaf.jpg",
+      "used_for": "金米弹：金箔（kimpaku）表面的拉丝/箔纹微纹理"
     }
   ]
 }

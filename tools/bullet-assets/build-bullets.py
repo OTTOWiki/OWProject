@@ -587,74 +587,96 @@ def build_orb(size, variant='medium', seed=11):
     return dict(body=body, hi=hi, alpha=alpha)
 
 def build_rice(w=128, h=256, seed=21):
-    """rice：细长玻璃/琥珀晶体胶囊（长轴=Y），两端收尖、内部光带。"""
+    """rice：抛光黄金/金属米粒（长轴=Y）。
+
+    金属观感：单一左偏的宽反射亮带（覆盖中轴，避免两瓣/中缝）+ 一条锐利细长
+    镜面白热芯 + 右缘暗侧腹与亮 Fresnel 刃口；真实金箔/金块微距做纵向拉丝与
+    碎晶高光；灰度 body 只编码反射亮度，运行时按弹色 tint。
+    """
     yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
     ny = (yy - (h - 1) / 2) / ((h - 1) / 2 - 3.0)
     nx = (xx - (w - 1) / 2) / ((w - 1) / 2 - 3.0)
     ay = np.abs(ny)
-    half = np.maximum(1.0 - ay ** 2.3, 0.0) ** 0.60 + 1e-4
+    half = np.maximum(1.0 - ay ** 2.4, 0.0) ** 0.56 + 1e-4
+    half *= 0.94 * (1.0 + 0.05 * np.exp(-((ny / 0.22) ** 2)))
     q = np.abs(nx) / np.maximum(half, 1e-3)
     alpha = clip01((1.0 - q) * (w * 0.5) / 1.2)
     alpha *= clip01((1.0 - ay) * h * 0.30 + 1.0)
     qc = np.minimum(q, 1.0)
     z = np.sqrt(clip01(1.0 - qc * qc))
 
-    env = cached('env-carina', lambda: env_lum('nebula-carina', 1400))
-    warpn = fbm(h, w, seed, 5) - 0.5
-    # 内部：星云沿轴拉伸（玻璃内部内容）
-    u = 0.5 + 0.26 * nx * (1.25 - 0.35 * ay) + 0.05 * warpn
-    v = 0.5 + 0.34 * ny + 0.04 * (fbm(h, w, seed + 5, 4) - 0.5)
-    gas = sample(env, u, v)
-    gas = clip01((gas - 0.10) / 0.82) ** 0.9
+    # ---------- 真实金箔（竖向箔纹）+ 金块碎晶 → 各向异性拉丝 ----------
+    leaf = load_img('gold-leaf')
+    lf = lum(leaf[260:1160, 200:1100])
+    lf = norm01(lf, *np.percentile(lf, [2, 98]).tolist())
+    lf = resize_f(lf, w, h)
+    brush = lf - blur_xy(lf, 0.55, 13.0)
+    brush = norm01(brush, *np.percentile(brush, [5, 95]).tolist())
+    brush = clip01(0.5 + (brush - 0.5) * 0.95)
+    nug = lum(load_img('gold-nugget'))
+    nug = norm01(nug, *np.percentile(nug, [3, 99.5]).tolist())
+    nug = resize_f(nug, w, h)
+    facets = clip01((nug - blur(nug, 1.6)) * 3.0)
+    facets = blur_xy(facets, 0.5, 1.6)
 
-    # 小镜面点（高对比，1x 下闪光）
-    spark = (gauss(nx, ny, -0.12, -0.66, 0.030, 0.055, rot=-0.2) * 1.15 +
-             gauss(nx, ny, 0.02, 0.10, 0.020, 0.045) * 0.7)
-    # 玻璃管：轴心亮带（光导）+ 内部星云 + 边缘变厚
-    axis_band = np.exp(-(q / 0.40) ** 2)
-    body = 0.34 + 0.62 * gas * (0.30 + 0.70 * axis_band)
-    body += 0.36 * np.exp(-(q / 0.18) ** 2) * (0.55 + 0.45 * np.cos(ny * 2.4))
-    # 边缘：菲涅尔亮边 + 内侧暗环
-    body *= 1.0 - 0.40 * np.exp(-((q - 0.80) / 0.14) ** 2)
-    rim_light = 0.35 + 0.65 * clip01(0.55 - nx * 0.75 - ny * 0.35)
-    body += 0.92 * np.exp(-((q - 0.965) / 0.040) ** 2) * rim_light
-    body += 0.20 * clip01((q - 0.55) / 0.45) ** 2.2
-    # 上下端尖部亮斑（光从两端透出）
-    body += (gauss(nx, ny, 0, -0.93, 0.15, 0.045) * 0.85 +
-             gauss(nx, ny, 0, 0.92, 0.15, 0.045) * 0.85)
-    # 主高光：沿轴的长条柔光箱 + 小锐高光
-    rot = -0.30
+    # ---------- 环境反射（真实散景灯光）→ 金属反射细节 ----------
+    env = cached('bokeh1024', lambda: bokeh_lum(1024))
+    ww = fbm(h, w, seed, 4) - 0.5
+    refl = sample(env, 0.5 + 0.40 * np.clip(nx * 1.1, -1, 1) + 0.03 * ww,
+                  0.5 + 0.36 * np.clip(ny * 0.85, -1, 1) +
+                  0.03 * (fbm(h, w, seed + 2, 4) - 0.5))
+    refl = clip01((refl - 0.28) / 0.72)
+    refl = blur_xy(refl, 1.3, 3.2)
+
+    # ---------- 基础金属反射：单一大亮瓣（偏左、覆盖中轴）+ 球面明暗 ----------
+    lobe = np.exp(-(((nx + 0.16) / 0.66) ** 2))
+    body = 0.18 + 0.34 * z + 0.40 * lobe * (0.45 + 0.55 * z)
+    body += 0.22 * refl * (0.4 + 0.6 * z)
+    body *= 0.88 + 0.22 * brush
+    # 右缘暗侧腹（只在边缘一侧，不与亮瓣形成双瓣）
+    body *= 1.0 - 0.44 * clip01(nx * 1.2 + 0.05) * np.exp(-((q - 0.80) / 0.20) ** 2)
+    body += 0.13 * facets * (0.35 + 0.65 * z)
+
+    # ---------- 一条锐利细长镜面（白热芯）----------
+    rot = -0.10
     c3, s3 = math.cos(rot), math.sin(rot)
-    uu = c3 * (nx + 0.33) + s3 * ny
-    vv = -s3 * (nx + 0.33) + c3 * ny
-    streak = soft_rect(uu, vv, 0.085, 0.34, 0.075) * 0.68
-    glint = gauss(nx, ny, -0.20, -0.44, 0.050, 0.13, rot=-0.22) * 0.80
-    body += streak + glint
-    body += 0.30 * blur(streak + glint, 2.5)
-    # 底部焦散（下方尖端内部聚光）
-    body += gauss(nx, ny, 0.02, 0.56, 0.14, 0.10) * 0.55
-    body += gauss(nx, ny, 0.0, 0.72, 0.06, 0.055) * 0.45
-    # 微气泡
-    rng = np.random.default_rng(seed + 3)
-    for _ in range(5):
-        by = rng.uniform(-0.62, 0.55)
-        bx = rng.uniform(-0.32, 0.32)
-        br = rng.uniform(0.018, 0.045)
-        dist = np.hypot(nx - bx, (ny - by) * 0.55)
-        body += np.exp(-((dist - br) / (br * 0.40)) ** 2) * 0.20
-    body = clip01(body + 0.45 * spark)
-    # 明度归一（tint 后要亮）
+    length_env = smoothstep(1.02, 0.58, ay)
+    band_var = 0.90 + 0.14 * np.sin(ny * 6.2 + 0.5)
+    spec_long = (soft_rect(c3 * (nx + 0.20) + s3 * ny,
+                           -s3 * (nx + 0.20) + c3 * ny,
+                           0.060, 0.47, 0.045) * 0.55 * length_env * band_var)
+    spec_hot = gauss(nx, ny, -0.205, -0.05, 0.032, 0.45) * 1.38 * length_env
+    hilights = spec_long + spec_hot
+    body += hilights
+    body += 0.20 * blur_xy(hilights, 1.6, 6.0)
+
+    # ---------- 右缘刃口反光（细线，紧贴轮廓）+ 尖端反光 ----------
+    rim_light = 0.30 + 0.70 * clip01(0.55 - nx * 0.55 - ny * 0.30)
+    rim = np.exp(-((q - 0.958) / 0.045) ** 2)
+    body += 0.85 * rim * rim_light
+    tip = (gauss(nx, ny, 0.0, -0.94, 0.11, 0.035) * 0.9 +
+           gauss(nx, ny, 0.0, 0.93, 0.11, 0.035) * 0.9)
+    body += tip
+
+    # ---------- 明度归一（0.5–0.78）----------
     sel = q < 0.98
+    body = clip01(body)
     m = float((body * sel).sum() / max(sel.sum(), 1))
-    body = clip01(body * (0.74 / max(m, 1e-3)) ** 0.75)
-    grain = (np.random.default_rng(seed + 4).random((h, w)) - 0.5) * 0.010
+    body = clip01(body * (0.66 / max(m, 1e-3)) ** 0.85)
+    body = body ** 0.95
+    grain = (np.random.default_rng(seed + 4).random((h, w)) - 0.5) * 0.008
     body = clip01(body + grain) * (alpha > 0)
 
-    hi = (0.80 * streak ** 1.2 + 0.85 * glint + 0.90 * spark +
-          0.55 * np.exp(-((q - 0.965) / 0.035) ** 2) * rim_light +
-          0.50 * np.exp(-(q / 0.10) ** 2) * smoothstep(1.0, 0.30, ay) +
-          0.45 * (gauss(nx, ny, 0, -0.93, 0.15, 0.045) * 0.85 +
-                  gauss(nx, ny, 0, 0.92, 0.15, 0.045) * 0.85))
+    # ---------- hi：白热镜面（细长芯 + 热点 + 刃口 + 尖端）----------
+    hot_glints = (gauss(nx, ny, -0.21, -0.40, 0.026, 0.045) * 1.30 +
+                  gauss(nx, ny, -0.19, 0.10, 0.022, 0.036) * 1.05 +
+                  gauss(nx, ny, -0.23, 0.52, 0.020, 0.032) * 0.90)
+    hi = (1.00 * clip01(spec_hot * 1.55) +
+          0.55 * clip01(spec_long ** 1.3) +
+          1.10 * hot_glints +
+          0.55 * rim * clip01(0.35 + 0.65 * clip01(0.55 - nx * 0.6 - ny * 0.3)) +
+          0.55 * tip +
+          0.30 * facets * (0.4 + 0.6 * z))
     hi = clip01(hi) * (alpha > 0)
     return dict(body=body, hi=hi, alpha=alpha)
 
@@ -1103,25 +1125,26 @@ def render_sprite(type_name, color, color2, layers, halo_layer):
         draw_layer(patch, lay, hx, hy)
         additive(out, patch, 0.85)
 
-    # 2) 发光底衬（alpha 蒙版 + 径向渐变），globalAlpha 0.62 / talisman 0.8
+    # 2) 发光底衬（alpha 蒙版 + 径向渐变），权重与 bulletArt.js COMPOSE_ALPHA 一致
     bright_body = resize_rgba(art['body_rgba'], bw, bh)
     base = emissive_base(bright_body[..., 3], color, color2)
-    ga = 0.8 if type_name == 'talisman' else 0.62
+    alpha = {'rice': (0.55, 0.92, 0.18), 'talisman': (0.8, 0.9, 0.18)}.get(type_name, (0.62, 0.88, 0.28))
+    ga = alpha[0]
     patch = np.zeros((H, W, 4), np.float32)
     draw_layer(patch, base, bx, by)
     patch[..., 3] *= ga
     over(out, patch)
 
-    # 3) 材质 body × 弹色，globalAlpha 0.88 / talisman 0.9
+    # 3) 材质 body × 弹色
     body = tinted_layer(art['body_rgba'], bw, bh, color)
-    ga = 0.9 if type_name == 'talisman' else 0.88
+    ga = alpha[1]
     patch = np.zeros((H, W, 4), np.float32)
     draw_layer(patch, body, bx, by)
     patch[..., 3] *= ga
     over(out, patch)
 
-    # 4) body × 弹色 screen，globalAlpha 0.28 / talisman 0.18
-    ga = 0.18 if type_name == 'talisman' else 0.28
+    # 4) body × 弹色 screen
+    ga = alpha[2]
     patch = np.zeros((H, W, 4), np.float32)
     draw_layer(patch, body, bx, by)
     patch[..., 3] *= ga
@@ -1176,6 +1199,10 @@ def sprite_straight(sprite_premul, dw, dh, scale):
 
 
 def draw_contact_sheet(layers, halo_layer, path, scale4=4):
+    """审查图：每类 3 色 tint × 1x + 4x；rice 行只展示黑白版（用户要求）。
+
+    合成链路与 js/draw/bulletArt.js 一致；rice 用白色弹色（未 tint）展示材质本体。
+    """
     from PIL import ImageFont
     try:
         font = ImageFont.truetype('/system/fonts/NotoSansCJK-Regular.ttc', 18)
@@ -1187,71 +1214,77 @@ def draw_contact_sheet(layers, halo_layer, path, scale4=4):
     label_w = 126
     gap = 20
     pad = 24
+    GRAY = (1.0, 1.0, 1.0)
     LASER_SHEET_LEN = 100
 
     rows = []
     for ti, t in enumerate(ORDER):
-        colors = [PALETTE[(ti * 2 + k) % len(PALETTE)] for k in range(3)]
+        if t == 'rice':
+            groups = [('grayscale', GRAY, GRAY)]      # 只留黑白版
+        else:
+            groups = [(PALETTE[(ti * 2 + k) % len(PALETTE)][0],
+                       PALETTE[(ti * 2 + k) % len(PALETTE)][1],
+                       lighten(PALETTE[(ti * 2 + k) % len(PALETTE)][1], 0.55))
+                      for k in range(3)]
         cells = []
-        for cname, color in colors:
-            color2 = lighten(color, 0.55)
+        for cname, color, color2 in groups:
             if t == 'laser':
-                sprite = render_laser(color, color2, layers)   # (640,48,4) premul
+                sprite = render_laser(color, color2, layers)
                 one = sprite_straight(sprite, 16, LASER_SHEET_LEN, 1)
                 four = sprite_straight(sprite, 16, LASER_SHEET_LEN, scale4)
-                cells.append(dict(name=cname, color=color, one=one, four=four,
+                cells.append(dict(name=cname, one=one, four=four,
                                   disp=(16, LASER_SHEET_LEN)))
             else:
                 sprite, (W, H, p) = render_sprite(t, color, color2, layers,
-                                                 halo_layer)
+                                                  halo_layer)
                 dw = VISUAL[t]['w'] + p * 2
                 dh = VISUAL[t]['h'] + p * 2
                 one = sprite_straight(sprite, dw, dh, 1)
                 four = sprite_straight(sprite, dw, dh, scale4)
-                cells.append(dict(name=cname, color=color, one=one, four=four,
+                cells.append(dict(name=cname, one=one, four=four,
                                   disp=(dw, dh)))
         rows.append((t, cells))
 
-    # halo 行：单独展示辉光层（tint 后）
+    # halo 行：3 色光晕
     halo_cells = []
     hpx = VISUAL['dot']['halo']
     for k in range(3):
         cname, color = PALETTE[k]
         lay = tinted_layer(halo_layer, hpx, hpx, color)
         lay[..., 3] *= 0.9
-        one = resize_rgba(lay, hpx, hpx)
-        four = resize_rgba(lay, hpx * 4, hpx * 4)
-        halo_cells.append(dict(name=cname, color=color, one=one, four=four,
+        halo_cells.append(dict(name=cname,
+                               one=resize_rgba(lay, hpx, hpx),
+                               four=resize_rgba(lay, hpx * 4, hpx * 4),
                                disp=(hpx, hpx)))
     rows.append(('halo', halo_cells))
 
     row_w, row_h = [], []
     for t, cells in rows:
-        w = 0
-        for c in cells:
-            w += c['disp'][0] + gap + c['disp'][0] * scale4 + gap
+        w = sum(c['disp'][0] + gap + c['disp'][0] * scale4 + gap
+                for c in cells)
         row_w.append(w)
-        row_h.append(c['disp'][1] * scale4 + 34)
+        row_h.append(cells[0]['disp'][1] * scale4 + 34)
     W = int(max(row_w) + label_w + pad * 2)
     H = int(sum(row_h) + pad * 2 + 66)
     sheet = Image.new('RGBA', (W, H), BG + (255,))
     d = ImageDraw.Draw(sheet)
     d.text((pad, 14), 'OWProject 弹幕写实贴图 · contact sheet',
            fill=(236, 232, 244, 255), font=font)
-    d.text((pad, 38), '合成=halo×弹色(lighter α0.85) → 发光底衬(0.62) → body×弹色(0.88) → body screen(0.28) → '
-           'seal(不tint) → hi screen；深色底=游戏版面观感；每类 3 色 × 1x + 4x',
-           fill=(170, 164, 184, 255), font=small)
+    d.text((pad, 38), '合成=halo×弹色(lighter α0.85) → emissive 底衬(0.62) → body×弹色(0.88) '
+           '→ body screen(0.28) → seal(不tint) → hi screen；每类 3 色 × 1x + 4x；'
+           'rice 行=黑白版（用户要求，只留材质本体）', fill=(170, 164, 184, 255), font=small)
 
     y = 66 + pad
+    labels = {'dot': '12px', 'rice': '9×18', 'talisman': '13×24',
+              'medium': '22px', 'large': '40px', 'laser': '宽16×动态长',
+              'shot': '12×26', 'option': '16px', 'bomb': '50px',
+              'halo': '256² 辉光层'}
     for (t, cells), rh in zip(rows, row_h):
         d.line([(pad, y - 8), (W - pad, y - 8)], fill=(54, 49, 68, 255), width=1)
         d.text((pad, y), t, fill=(242, 238, 250, 255), font=font)
-        labels = {'dot': '12px', 'rice': '9×18', 'talisman': '13×24',
-                  'medium': '22px', 'large': '40px', 'laser': '宽16×动态长',
-                  'shot': '12×26', 'option': '16px', 'bomb': '50px',
-                  'halo': '256² 辉光层'}
         d.text((pad, y + 24), labels[t], fill=(152, 147, 170, 255), font=small)
-        d.text((pad, y + 42), '3 色 tint', fill=(120, 116, 138, 255), font=small)
+        d.text((pad, y + 42), '3 色 tint' if t != 'rice' else '黑白版',
+               fill=(120, 116, 138, 255), font=small)
         x = pad + label_w
         base = y + 4
         block_h = cells[0]['disp'][1] * scale4
