@@ -20,6 +20,7 @@
 
 - 来源：`tools/sfx-assets/build-sfx.py` 以**纯 Python 标准库**程序化合成（加法/减法合成 + 滤波噪声 + 内置 FLAC 编码），**不含任何第三方采样**，不是从东方原作提取的游戏素材。
 - 授权：这些音效为本项目原创程序产物，随代码以 **GPL-3.0-or-later** 授权（全文见仓库根目录 `LICENSE`）。
+- `pause.flac` 的旋律引用网络梗「114514」主题动机（1 1 4 5 1 4 = do do fa sol do' fa），以程序化钟琴音色演奏，不含第三方录音/采样。
 - 生成可复现：`python3 tools/sfx-assets/build-sfx.py`；声学依据、规格与自检说明见 `tools/sfx-assets/README.md`。
 
 ## 立绘 / 背景 / 其余图像

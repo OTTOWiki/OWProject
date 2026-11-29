@@ -55,16 +55,17 @@ WAV→FLAC 编码器逐样本转码 → 字节级写出 `assets/sfx/*.flac`。�
   听觉反馈比视觉更早诱发反馈相关电位 **[established]** —
   [Biol Psychol 2020](https://doi.org/10.1016/j.biopsycho.2020.107907)。
   → 四个音效是"耳标"（结构化动机），但用写实起音/呼吸噪声承载触感。
-- **Shepard–Risset 错觉**：八度分音 + 固定对数频率包络可制造永续升降的错觉
-  **[established]** — [Shepard 1964](https://pubs.aip.org/asa/jasa/article-abstract/36/12/2346/721348/Circularity-in-Judgments-of-Relative-Pitch)、
-  [Risset 1969](https://pubs.aip.org/asa/jasa/article-split/46/1A_Supplement/88/686133/)。
-  单次 750 ms 只能"暗示"永续下行（真正无限需要循环），把时间冻结映射成下行
-  簇是 **[speculative]** 的隐喻。
+- **产品动机（网络梗，非声学理论）**：暂停音按需求使用「114514」主题
+  1 1 4 5 1 4（do do fa sol do' fa）；动机只用 do/fa/sol，分音关系简单、低
+  粗糙度，配柔起音钟琴音色；末音停在 fa（下属音）不落回主音，音乐语义上对应
+  "暂时中断、尚未结束"的悬置感。设计初版用的 Shepard–Risset 永续下行簇已
+  弃用（单次短音本也无法真正"永续下降"）。
 - **响度与真峰值**：ITU-R BS.1770-5 / EBU R 128 定义 K 加权节目响度与真峰值
   **[established]** — [ITU-R BS.1770](https://www.itu.int/rec/R-REC-BS.1770/en)、
-  [EBU R 128](https://tech.ebu.ch/publications/r128)；40–800 ms 一次性音效的
-  integrated 值（400 ms 门限）不稳定，改用 **K 加权短时 RMS + 峰值上限** 做
-  相对电平锚（**[speculative] 工程取舍**）。
+  [EBU R 128](https://tech.ebu.ch/publications/r128)；短音（<400 ms）的
+  integrated 值（400 ms 门限）不稳定，故四个音效统一改用 **K 加权短时 RMS +
+  峰值上限** 做相对电平锚（1.25 s 的暂停音也沿用同一锚点，保持相对关系）。
+  这是 **[speculative] 工程取舍**。
 - 不做：每音效 integrated-LUFS 门限归一、ReplayGain、24-bit/96 kHz、抖动、
   混响/早期反射（拖尾会糊化快速菜单重复）、<150 Hz 基频（小扬声器放不出，
   只浪费峰值裕量）——这些对本期的收益低于复杂度。
@@ -78,7 +79,7 @@ WAV→FLAC 编码器逐样本转码 → 字节级写出 `assets/sfx/*.flac`。�
 | confirm | 0.360 s | C5→G5→C6 上行琶音，bell 谐波列（含轻微非谐性），亮度随分音阶次更快衰减，+1.2% 微分音高上滑，4 ms 高通瞬态 | -9.7 | -21.5 | 11,989 B |
 | cancel | 0.340 s | G4→D4 下行，暗谐波列 + 低通噪声呼气（2.6 kHz→620 Hz），-2%~-3% 下落滑音 | -9.3 | -22.5 | 12,274 B |
 | select | 0.060 s | 3 kHz + 12% 6 kHz，高斯包络（σ=11 ms），2 ms 起音 | -23.5 | -28.5 | 2,663 B |
-| pause | 0.750 s | 110–3520 Hz 六层 Shepard–Risset 下行 1/4 八度 + 220/330 Hz 空心五度及 2/3 次谐波，180 ms 渐强→350 ms 保持→τ140 ms 释放 | -12.0 | -24.5 | 21,068 B |
+| pause | 1.250 s | 网络梗「114514」主题动机 1 1 4 5 1 4（do do fa sol do' fa）钟琴音色 + C4/G3 持续低音 + 220 ms 尾部释放；末音 fa 未解决 | -12.6 | -24.5 | 44,576 B |
 
 电平校准：仓库内 BGM 实测约 **-14.1 LUFS**；经 `musicGain × master`（-11.6 dB）
 后在总线约 -25.7。界面音效目标压在其下 9–15 dB，因此 confirm/cancel ≈
