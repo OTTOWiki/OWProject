@@ -48,7 +48,7 @@ BLOCK_SIZE = 4096
 # 校准依据：BGM 实测约 -14.1 LUFS，经 musicGain×master（-11.6 dB）后在总线约 -25.7；
 # 界面音效置于其下 9–15 dB（确认/取消约 -21.5/-22.5，选择约 -28.5，暂停约 -23.0）。
 TARGET_LUFS = {
-    'confirm': -21.5,
+    'confirm': -19.5,
     'cancel': -22.5,
     'select': -28.5,
     'pause': -23.0,
@@ -436,7 +436,7 @@ TARGETS = {
     # 确认：文献的 looming/清晰度目标 → 起音亮度适度提高（其余保持已验收包络）
     'confirm': {
         'centroid_attack': (650.0, 1150.0),
-        'centroid_late': (800.0, 1400.0),
+        'centroid_late': (750.0, 1400.0),
         'attack_ms': (0.0, 6.0),
         'flatness': (0.0, 0.0015),
         'roughness': (0.0, 0.0010),
@@ -498,21 +498,30 @@ def _optimize_shaping(name, dry):
 # ---------------------------------------------------------------------------
 def synth_confirm():
     """上行大三度+五度琶音（C5→G5→C6），物理模态钟（每模态独立 T60）+
-    力度映射；高次模态衰减更快 → 亮度回落 = 完成感；FDN 小房间给空间。"""
+    力度映射；高次模态衰减更快 → 亮度回落 = 完成感。
+    另加低八度"体感"层、低中频 thump 与更宽的噪声瞬态，让确认音更"有力"。"""
     total = _n(0.36)
     out = [0.0] * total
     rng = random.Random(0xC0FFEE)
     for freq, offset, gain, velocity, tau in (
-        (523.251, 0.000, 1.00, 1.00, 0.115),
-        (783.991, 0.055, 0.72, 0.95, 0.100),
-        (1046.502, 0.110, 0.46, 0.90, 0.085),
+        (523.251, 0.000, 1.00, 1.05, 0.115),
+        (783.991, 0.055, 0.72, 1.00, 0.100),
+        (1046.502, 0.110, 0.46, 0.95, 0.085),
     ):
         _mix(out, _modal_note(freq, 0.30, BELL_MODES, t60=tau * 6.907755,
-                              attack=0.004, velocity=velocity, glide=0.012,
+                              attack=0.0025, velocity=velocity, glide=0.012,
                               pitch_relax=0.0012, rng=rng), offset, gain)
-    # 触感瞬态：极短高通噪声，给指尖/手柄一个清晰起音
-    click = _breath(0.014, 4800.0, 7000.0, 6000.0, 0.004, seed=11)
-    _mix(out, click, 0.0, 0.10)
+    # 低八度体感层（C4/G4/C5）：补重量，不改旋律音高
+    for freq, offset, gain in ((261.63, 0.000, 0.34), (392.00, 0.055, 0.24),
+                               (523.25, 0.110, 0.18)):
+        _mix(out, _modal_note(freq, 0.22, DARK_MODES, t60=0.10 * 6.907755,
+                              attack=0.003, velocity=1.10, glide=0.0,
+                              pitch_relax=0.0008, rng=rng), offset, gain)
+    # 冲击层：更宽的高通瞬态 + 低中频 thump（174.6 Hz，>150 Hz 小扬声器可重放）
+    _mix(out, _breath(0.020, 2200.0, 9000.0, 7000.0, 0.006, seed=11), 0.0, 0.20)
+    _mix(out, _modal_note(174.61, 0.12, [(1.0, 1.00, 1.0, 0.0)],
+                          t60=0.09 * 6.907755, attack=0.002, velocity=1.2,
+                          glide=0.0, pitch_relax=0.0, rng=rng), 0.0, 0.30)
     out = _fdn_reverb(out, rt60=0.30, mix=0.10, seed=7)
     return _normalize(_dc_block(out), TARGET_LUFS['confirm'])
 
