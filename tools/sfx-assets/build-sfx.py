@@ -98,8 +98,9 @@ def _exp_env(duration, attack, tau):
     return out
 
 
-def _tone(freq, duration, partials, tau, attack=0.004, bright_decay=0.35, glide=0.0):
-    """加法合成一个音符。bright_decay>0 表示高分音衰减更快（亮度随时间下降）。"""
+def _tone(freq, duration, partials, tau, attack=0.004, bright_decay=0.35, glide=0.0, rng=None):
+    """加法合成一个音符。bright_decay>0 表示高分音衰减更快（亮度随时间下降）。
+    rng 传入时各分音随机初相（避免所有分音同相起振的"电子感"）。"""
     n = _n(duration)
     out = [0.0] * n
     ramp = _attack_ramp(_n(attack))
@@ -107,7 +108,7 @@ def _tone(freq, duration, partials, tau, attack=0.004, bright_decay=0.35, glide=
     for ratio, amp, stretch in partials:
         f0 = freq * ratio * (1.0 + stretch)
         tau_p = tau / (1.0 + bright_decay * max(0.0, ratio - 1.0))
-        phase = 0.0
+        phase = rng.uniform(0.0, two_pi) if rng else 0.0
         for i in range(n):
             e = math.exp(-i / (tau_p * SR)) * (ramp[i] if i < len(ramp) else 1.0)
             out[i] += amp * e * math.sin(phase)
@@ -258,25 +259,46 @@ def synth_pause():
     = 悬置感。整体 0.75 s 内。"""
     total = _n(0.75)
     out = [0.0] * total
-    # 动机节奏：约 110 ms/音，强弱交替做出"跳"的律动；末音拖到 0.75 s 内
-    for index, (freq, offset, length, gain, tau) in enumerate((
+    # 人性化：固定种子的微时序/力度/音高抖动 + 分音轻微失谐拍频，
+    # 避免"节拍器 + 完美正弦"的机械感（不消费玩法随机流）。
+    rng = random.Random(0x114514)
+    # 句法 rubato：音距逐渐放宽（92/100/110/122/126 ms），像一句收束的乐句
+    phrase = (
         (261.63, 0.000, 0.22, 0.62, 0.095),   # do（钟琴，保留厚度）
-        (261.63, 0.107, 0.22, 0.55, 0.090),   # do
-        (349.23, 0.222, 0.22, 0.82, 0.100),   # fa
-        (392.00, 0.332, 0.22, 0.72, 0.095),   # sol
-        (523.25, 0.442, 0.21, 0.58, 0.085),   # do'
-        (349.23, 0.540, 0.21, 0.95, 0.113),   # fa（未解决）
-    )):
-        tone = _tone(freq, length, PAUSE_GLOCK, tau=tau, attack=0.0015,
-                     bright_decay=0.35, glide=0.010)
+        (261.63, 0.092, 0.22, 0.55, 0.090),   # do
+        (349.23, 0.192, 0.22, 0.82, 0.100),   # fa
+        (392.00, 0.302, 0.22, 0.72, 0.095),   # sol
+        (523.25, 0.424, 0.21, 0.58, 0.085),   # do'
+        (349.23, 0.550, 0.20, 0.95, 0.113),   # fa（未解决）
+    )
+    for index, (freq, offset, length, gain, tau) in enumerate(phrase):
+        offset = max(0.0, offset + rng.uniform(-0.004, 0.004))
+        freq = freq * (1.0 + rng.uniform(-0.0012, 0.0012))
+        gain = gain * rng.uniform(0.94, 1.06)
+        tau = tau * rng.uniform(0.92, 1.08)
+        # 分音轻微失谐成对合成：产生 0.5–6 Hz 的慢拍频，接近真实金属振动
+        detune = rng.uniform(0.0018, 0.0032)
+        partials = []
+        for ratio, amp, stretch in PAUSE_GLOCK:
+            amp = amp * rng.uniform(0.90, 1.10)
+            partials.append((ratio * (1.0 + detune), amp * 0.56, stretch))
+            partials.append((ratio * (1.0 - detune), amp * 0.44, stretch))
+        tone = _tone(freq, length, partials, tau=tau, attack=rng.uniform(0.0012, 0.0022),
+                     bright_decay=0.35, glide=0.010, rng=rng)
         _mix(out, tone, offset, gain)
         # 高八度闪光：给一点清亮泛音，但只到辅助层
-        sparkle = _tone(freq * 2.0, length, PAUSE_GLOCK, tau=tau * 0.8,
-                        attack=0.0012, bright_decay=0.20, glide=0.010)
+        sparkle = _tone(freq * 2.0, length, partials, tau=tau * 0.8,
+                        attack=0.0015, bright_decay=0.20, glide=0.010, rng=rng)
         _mix(out, sparkle, offset, gain * 0.55)
         # 音头"嗒"：3 ms 带通，给触感，不做金属"叮"
         _mix(out, _breath(0.003, 3000.0, 7000.0, 5000.0, 0.0015,
-                          seed=61 + index), offset, 0.12 * gain)
+                          seed=61 + index), offset, 0.12 * gain * rng.uniform(0.7, 1.2))
+    # 两次早期反射（11/23 ms，低电平）：给一点空间感，弱化干涩的合成味
+    dry = list(out)
+    for delay_s, reflection_gain in ((0.011, 0.10), (0.023, 0.05)):
+        delay = _n(delay_s)
+        for i in range(total - delay):
+            out[i + delay] += dry[i] * reflection_gain
     # 60 ms 尾部收束：末音在 0.75 s 内平滑归零
     return _normalize(_dc_block(_fade_edges(out, 0.002, 0.060)), TARGET_LUFS['pause'])
 
