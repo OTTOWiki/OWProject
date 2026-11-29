@@ -140,8 +140,8 @@ js/
   bulletPool.js / itemPool.js / particlePool.js
   dialogue.js
 test/                  # CLI 测试零第三方（npm test）；test/e2e/ = Playwright e2e；e2e-results.js = /test 页展示 e2e 结果
-assets/                # bg portraits sprites ui bullets + bgm/*.ogg；NOTICE.md = 素材授权说明
-tools/                 # inject-deploy-hash、install-git-hooks、bump-build-version、gen-chapter-hashes、to-avif、bg-assets、bullet-assets（弹幕贴图源素材/许可证证据/处理脚本）
+assets/                # bg portraits sprites ui bullets sfx/*.flac + bgm/*.ogg；NOTICE.md = 素材授权说明
+tools/                 # inject-deploy-hash、install-git-hooks、bump-build-version、gen-chapter-hashes、to-avif、bg-assets、bullet-assets（弹幕贴图源素材/许可证证据/处理脚本）、sfx-assets（界面音效合成 + 纯 Python WAV→FLAC 生成）
 functions/api/         # CF Pages Functions（History 等）
 docs/                  # 文档索引 README.md、任务队列、archive/（非运行时）
 ```
@@ -268,6 +268,7 @@ docs/                  # 文档索引 README.md、任务队列、archive/（非�
 ### 音频 / 视觉
 
 - OGG：`assets/bgm/` + `AUDIO_FILE_MAP` / `trackForStage`（`audio.js`）
+- 界面音效（确认/取消/选择/暂停）：`assets/sfx/*.flac`，由 `tools/sfx-assets/build-sfx.py` 纯 Python 合成 → 内存 WAV → 原生 FLAC 转码（无第三方依赖）；`audio.js` 的 `SFX_FILE_MAP` 在启动时预解码并用 `AudioBufferSourceNode` 播放，其余战斗 SFX 仍为 WebAudio 实时合成。声学依据/规格/自检见 `tools/sfx-assets/README.md`。
 - 共享纸墨／Three 背景，左侧只含标题装饰，中间 Canvas 版面，右侧 HUD 与触控。
 - `hud.js` 消费真实状态并按变化更新：Lives/Bomb 最多 8 个资源格，完整数量及超出部分另显；Edit 为真实 0–100 进度。Combo 同时有版面内连击/剩余窗口与 HUD 主读数；前三面底部绘制 A/B 倾向条。难度与 Replay/Nomiss/Practice/Stage 标识分开。分数显示滚动缓动（`stepScoreRoll`），仅对局中；暂停时对齐真值，数据层始终用 `game.score`。
 - **关卡版面背景 = 超写实 3D 深入舞台**（当前方向：超写实 × 超现实）：PBR 程序化材质 + 程序化 IBL + 实时阴影 + 体积光/雾墙/镜面水 + HDR 泛光与 ACES 色调后处理；`#playfield-bg3d` WebGL canvas 位于 2D 版面 canvas 之下；景物循环逼近/回收，混合云/雾/浪/草木/绘卷裁片 Billboard 与鸟居/宝塔/方尖碑/棘轮/摩天轮等真 3D 物体，超现实构图（倒置鸟居、浮空巨月/巨轮、悬浮画幅拼贴、数据门）。实现 `js/bg3d/`，场景数据 `js/bg3d/scenes/<stage>.js`；Three/WebGL 失败自动回退 2D 绘卷（`js/bg/`）。**`#playfield` 2D canvas 的 CSS 背景必须为 `transparent`**，否则会遮住下方 3D 层；低配/自测可用 `?bgscale=0.5~1`（内部渲染分辨率，CSS 仍铺满）、`?bgshadow=256~1024`、`?no3dleft=1`（跳过左侧不可见 WebGL 层）、`?bg2d=1`（强制 2D 兜底）、`?bgpost=0`（仅诊断，会改变观感），默认不影响美术效果。相机为**每关独立镜头导演 + 永续穿越**（`js/bg3d/cameraDirectors.js` + `stage3d`：21 mode 各一套变速/转向/升降/横移/环绕/倾斜/步进；导演节拍后继续低速巡航，不抵达/不驻留；景物越过镜头后回收到前方、ambient 层跟随，背景是不可达的永续世界而非「即将进入的门」）；转场有 3D 快照交叉淡化 + UI 底材双层淡入（`#stage-bg` / `#stage-bg-next`），减少动态效果时退化。设计/分面 brief 见 `docs/level-background-redesign.md`。
@@ -354,6 +355,7 @@ docs/                  # 文档索引 README.md、任务队列、archive/（非�
 | 调难度/手感 | `config.js` |
 | 改某一章弹幕 | `js/stages/*` + `patterns.js` |
 | 改弹幕贴图/材质 | `assets/bullets/*` + `tools/bullet-assets/`（fetch/build 脚本）+ `js/draw/bulletArt.js` + `assets/NOTICE.md` |
+| 改界面音效（确认/取消/选择/暂停） | `tools/sfx-assets/build-sfx.py` + `assets/sfx/*.flac` + `js/audio.js`（`SFX_FILE_MAP`）+ `js/menuNav.js` / `js/gameOverlay.js` + `assets/NOTICE.md` |
 | 调试弹种与判定 | `js/debugBullets.js` + `?bulletdebug=1` / `owDebug.showcase()` |
 | 改碰撞/Bomb/擦弹 | `collision.js` / `gameCombat.js` |
 | 改菜单 | `ui.js` + `index.html` + `menuRepeat.js` + `css/style.css` |

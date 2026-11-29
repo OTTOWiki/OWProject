@@ -209,6 +209,7 @@ export function openPause(game) {
   if (game.overlayMode === 'result' || game.overlayMode === 'pause') return;
   if (game.state !== 'playing' && game.state !== 'dialogue' && game.state !== 'stageTransit') return;
   game.paused = true;
+  game.audio?.sfx('pause');
   const isNomiss = game.mode === 'nomiss';
   showOverlay(game, {
     mode: 'pause',

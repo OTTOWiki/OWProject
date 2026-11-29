@@ -302,13 +302,17 @@ export class ReplayScreen {
     const rows = this._rows();
     if (isNavNext(e)) {
       e.preventDefault();
-      this.index = Math.min(this.index + 1, Math.max(0, rows.length - 1));
+      const next = Math.min(this.index + 1, Math.max(0, rows.length - 1));
+      if (next !== this.index) this.audio.sfx('select');
+      this.index = next;
       this.highlight();
       return true;
     }
     if (isNavPrev(e)) {
       e.preventDefault();
-      this.index = Math.max(0, this.index - 1);
+      const next = Math.max(0, this.index - 1);
+      if (next !== this.index) this.audio.sfx('select');
+      this.index = next;
       this.highlight();
       return true;
     }

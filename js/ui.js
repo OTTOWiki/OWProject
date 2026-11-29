@@ -291,6 +291,7 @@ export class UI {
         setIndex: (i) => { this.menuIndex = i; },
         highlight: (list) => this._highlightMenu(list),
         onBack: () => this._action('exit'),
+        sfx: (n) => this._sfx(n),
       }),
       exit: (e) => {
         if (isBack(e) || isConfirm(e)) {
@@ -309,6 +310,7 @@ export class UI {
           },
           highlight: () => this._highlightMode(),
           onBack: () => this._action('back-mode'),
+          sfx: (n) => this._sfx(n),
           useHorizontal: true,
         });
       },
@@ -318,6 +320,7 @@ export class UI {
         setIndex: (i) => { this.diffIndex = i; },
         highlight: () => this._highlightDiff(),
         onBack: () => this._action('back-difficulty'),
+        sfx: (n) => this._sfx(n),
       }),
       player: (e) => handleListScreen(e, {
         getItems: () => this._playerItems(),
@@ -325,6 +328,7 @@ export class UI {
         setIndex: (i) => { this.playerIndex = i; },
         highlight: () => this._highlightPlayer(),
         onBack: () => this._action('back-diff'),
+        sfx: (n) => this._sfx(n),
       }),
       stage: (e) => {
         const items = this._stageItems();
@@ -335,6 +339,7 @@ export class UI {
           highlight: () => this._highlightStage(),
           onConfirm: () => items[this.stageIndex]?.el?.click(),
           onBack: () => this._action('back'),
+          sfx: (n) => this._sfx(n),
           gridEl: document.getElementById('stage-grid'),
         });
       },
@@ -347,6 +352,7 @@ export class UI {
         adjustItem: (item, dir, mods) => this._adjustFocusItem(item, dir, mods),
         activateItem: (item) => this._activateFocusItem(item),
         onBack: () => this._action('back'),
+        sfx: (n) => this._sfx(n),
       }),
       settings: (e) => handleFormScreen(e, {
         mode: 'settings',
@@ -361,6 +367,7 @@ export class UI {
           document.querySelectorAll('.key-row').forEach((r) => r.classList.remove('listening'));
           this._action('back');
         },
+        sfx: (n) => this._sfx(n),
       }),
       manual: (e) => {
         const items = this._manualItems();

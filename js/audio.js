@@ -1,5 +1,7 @@
 /**
- * 音频引擎：BGM 播放 OGG 音频文件；SFX 由 WebAudio 振荡器实时合成。
+ * 音频引擎：BGM 播放 OGG 音频文件；界面音效（确认/取消/选择/暂停）播放
+ * assets/sfx/*.flac（纯 Python 由 WAV 转码生成，见 tools/sfx-assets/）；
+ * 其余战斗 SFX 仍由 WebAudio 振荡器实时合成。
  */
 
 /**
@@ -41,6 +43,17 @@ export const AUDIO_FILE_MAP = {
 export const AUDIO_CACHE_LIMIT = 2;
 
 /**
+ * 界面音效样本：菜单语义 → 原生 FLAC（48 kHz mono，K 加权短时 RMS 已归一）。
+ * 与实时合成的战斗音效共用 sfxGain；样本已按目标电平生成，故不再加增益节点。
+ */
+export const SFX_FILE_MAP = {
+  ok: 'assets/sfx/confirm.flac',
+  cancel: 'assets/sfx/cancel.flac',
+  select: 'assets/sfx/select.flac',
+  pause: 'assets/sfx/pause.flac',
+};
+
+/**
  * 循环内播放位置纯函数：now 相对 startT 的偏移按 dur 取模回绕 ∈ [0, dur)。
  * 数据异常（非有限值 / dur≤0）返回 null。musicPosition 与 seekMusic 共用。
  * @param {number} now
@@ -79,6 +92,11 @@ export class AudioEngine {
     /** 当前曲目 AudioBuffer 与其时长（seekMusic 用；stopMusic 时清空 buffer） */
     this._musicBuf = null;
     this._musicBufDur = 0;
+
+    /** 界面音效样本缓存（ok/cancel/select/pause）与在途解码 */
+    this._sfxBuffers = new Map();
+    this._sfxLoading = new Map();
+    this._sfxWarned = false;
   }
 
   _musicTargetGain() {
@@ -117,6 +135,10 @@ export class AudioEngine {
     this.sfxGain = this.ctx.createGain();
     this.sfxGain.gain.value = 0.4;
     this.sfxGain.connect(this.comp);
+
+    // 启动期就预解码 4 个界面音效（decodeAudioData 在 suspended 状态下也可用），
+    // 避免首次菜单操作落在解码完成之前。
+    void this._preloadSfx();
   }
 
   /**
@@ -325,9 +347,53 @@ export class AudioEngine {
     this._musicStartT = this.ctx.currentTime - clamped;
   }
 
+  /**
+   * 读取并解码一个界面音效样本（原生 FLAC）。
+   * 失败只告警一次并保持静音：音频不可用不应阻塞菜单输入。
+   */
+  _loadSfxBuffer(type) {
+    const path = SFX_FILE_MAP[type];
+    if (!path || typeof this.ctx?.decodeAudioData !== 'function') return Promise.resolve(null);
+    if (this._sfxBuffers.has(type)) return Promise.resolve(this._sfxBuffers.get(type));
+    if (this._sfxLoading.has(type)) return this._sfxLoading.get(type);
+    const pending = (async () => {
+      const res = await fetch(path);
+      if (!res.ok) throw new Error(`SFX load fail: ${path}`);
+      const buffer = await this.ctx.decodeAudioData(await res.arrayBuffer());
+      this._sfxBuffers.set(type, buffer);
+      return buffer;
+    })().catch((err) => {
+      if (!this._sfxWarned) {
+        this._sfxWarned = true;
+        console.warn('[audio] UI SFX sample unavailable; menu sounds stay silent:', err);
+      }
+      return null;
+    }).finally(() => this._sfxLoading.delete(type));
+    this._sfxLoading.set(type, pending);
+    return pending;
+  }
+
+  _preloadSfx() {
+    return Promise.all(Object.keys(SFX_FILE_MAP).map((type) => this._loadSfxBuffer(type)));
+  }
+
+  _playSfxSample(buffer) {
+    const src = this.ctx.createBufferSource();
+    src.buffer = buffer;
+    src.connect(this.sfxGain);
+    src.start(this.ctx.currentTime);
+  }
+
   async sfx(type) {
     if (!this.enabled) return;
     if (!(await this._ensureSafe())) return;
+    if (SFX_FILE_MAP[type]) {
+      const buffer = this._sfxBuffers.get(type);
+      // 启动期解码通常已完成；若首次点击更早到达则补载，本次静音而不阻塞输入
+      if (buffer) this._playSfxSample(buffer);
+      else void this._loadSfxBuffer(type);
+      return;
+    }
     const t = this.ctx.currentTime;
     const blip = (f, d, v, typ = 'square') => {
       const o = this.ctx.createOscillator();
@@ -372,13 +438,9 @@ export class AudioEngine {
     } else if (type === 'item') {
       blip(660, 0.09, 0.05, 'sine');
       blip(990, 0.11, 0.045, 'sine');
-    } else if (type === 'ok') {
-      blip(523, 0.08, 0.05);
-      blip(784, 0.1, 0.05);
     } else if (type === 'extend') {
       arp([523, 659, 784, 1046], 'sine', 0.06, 0.06, 0.18, 0.2);
-    } else if (type === 'cancel') blip(300, 0.1, 0.04);
-    else if (type === 'letter') {
+    } else if (type === 'letter') {
       arp([523, 659, 784, 1046], 'triangle', 0.07, 0.05, 0.14, 0.16);
     }
   }

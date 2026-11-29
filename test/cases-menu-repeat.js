@@ -2,6 +2,7 @@
  * H9：菜单按住重复调度器（假计时器，不依赖 DOM/真实时间）。
  */
 import { createRepeatScheduler, MENU_REPEAT_DEFAULTS } from '../js/menuRepeat.js';
+import { handleListScreen } from '../js/menuNav.js';
 import { test, assert, assertEqual } from './assert.js';
 
 function fakeTimers() {
@@ -66,4 +67,34 @@ test('菜单重复：start 换键会取消上一键', () => {
   t.advance(1);
   assertEqual(hits.join(','), 'ArrowUp');
   assertEqual(s.code, 'ArrowUp');
+});
+
+test('菜单焦点：移动播放 select，边界/确认不额外播放', () => {
+  const nav = (index) => {
+    const sounds = [];
+    const state = { index };
+    const screen = (e) => handleListScreen(e, {
+      getItems: () => [{ el: null }, { el: null }, { el: null }],
+      index: state.index,
+      setIndex: (i) => { state.index = i; },
+      highlight: () => {},
+      sfx: (name) => sounds.push(name),
+      onBack: () => {},
+    });
+    return { screen, sounds, state };
+  };
+  const down = { code: 'ArrowDown', preventDefault() {} };
+  const up = { code: 'ArrowUp', preventDefault() {} };
+  const enter = { code: 'Enter', preventDefault() {} };
+
+  const { screen, sounds, state } = nav(0);
+  screen(down);
+  assertEqual(state.index, 1, '向下移动一格');
+  assertEqual(sounds.join(','), 'select');
+  screen(enter);
+  assertEqual(sounds.join(','), 'select', '确认由调用方播放 ok，导航层不叠加');
+  screen(up);
+  screen(up);
+  assertEqual(state.index, 2, '首项向上回绕到末项');
+  assertEqual(sounds.length, 3, '两次移动各响一次');
 });

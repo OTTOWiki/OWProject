@@ -64,6 +64,8 @@ export function handleListKey(e, {
   highlight,
   onConfirm,
   onBack,
+  /** 焦点移动音效（'select'）；确认/返回音效由调用方按语义播放 */
+  sfx,
   /** 同时用左右键移动（主菜单/难度/结果等） */
   useHorizontal = true,
 }) {
@@ -81,14 +83,18 @@ export function handleListKey(e, {
 
   if (goNext) {
     e.preventDefault();
-    setIndex(wrapIndex(index + 1, count));
+    const next = wrapIndex(index + 1, count);
+    setIndex(next);
     highlight();
+    if (next !== index) sfx?.('select');
     return true;
   }
   if (goPrev) {
     e.preventDefault();
-    setIndex(wrapIndex(index - 1, count));
+    const next = wrapIndex(index - 1, count);
+    setIndex(next);
     highlight();
+    if (next !== index) sfx?.('select');
     return true;
   }
   if (isConfirm(e) && onConfirm) {
@@ -116,6 +122,7 @@ export function handleListScreen(e, {
   highlight,
   onConfirm,
   onBack,
+  sfx,
   useHorizontal = true,
   /** @type {(item: unknown, index: number, items: unknown[]) => HTMLElement | null | undefined} */
   resolveClickEl = (item) => (item && typeof item === 'object' && 'el' in item ? item.el : item),
@@ -134,6 +141,7 @@ export function handleListScreen(e, {
       resolveClickEl(items[index], index, items)?.click?.();
     },
     onBack,
+    sfx,
     useHorizontal,
   });
 }
@@ -149,6 +157,7 @@ export function handleStageGridKey(e, {
   highlight,
   onConfirm,
   onBack,
+  sfx,
   gridEl,
   colWidth = 150,
 }) {
@@ -171,7 +180,9 @@ export function handleStageGridKey(e, {
   if (isNavRight(e)) {
     e.preventDefault();
     if (!onBackBtn && stageCount > 0) {
-      setIndex((index + 1) % stageCount);
+      const next = (index + 1) % stageCount;
+      setIndex(next);
+      if (next !== index) sfx?.('select');
     }
     highlight();
     return true;
@@ -179,32 +190,38 @@ export function handleStageGridKey(e, {
   if (isNavLeft(e)) {
     e.preventDefault();
     if (!onBackBtn && stageCount > 0) {
-      setIndex((index - 1 + stageCount) % stageCount);
+      const next = (index - 1 + stageCount) % stageCount;
+      setIndex(next);
+      if (next !== index) sfx?.('select');
     }
     highlight();
     return true;
   }
   if (isNavNext(e)) {
     e.preventDefault();
+    let next = index;
     if (onBackBtn) {
-      if (stageCount > 0) setIndex(0);
+      if (stageCount > 0) next = 0;
+    } else if (index + cols >= stageCount) {
+      next = stageCount < n ? stageCount : Math.min(n - 1, index);
     } else {
-      const next = index + cols;
-      if (next >= stageCount) {
-        setIndex(stageCount < n ? stageCount : Math.min(n - 1, index));
-      } else {
-        setIndex(next);
-      }
+      next = index + cols;
+    }
+    if (next !== index) {
+      setIndex(next);
+      sfx?.('select');
     }
     highlight();
     return true;
   }
   if (isNavPrev(e)) {
     e.preventDefault();
-    if (onBackBtn) {
-      setIndex(Math.max(0, stageCount - 1));
-    } else {
-      setIndex(Math.max(0, index - cols));
+    let next = index;
+    if (onBackBtn) next = Math.max(0, stageCount - 1);
+    else next = Math.max(0, index - cols);
+    if (next !== index) {
+      setIndex(next);
+      sfx?.('select');
     }
     highlight();
     return true;
@@ -236,8 +253,16 @@ export function handleFormListKey(e, {
   adjustItem,
   activateItem,
   onBack,
+  sfx,
 }) {
   if (!items.length) return false;
+
+  const moveFocus = (next) => {
+    const changed = next !== index;
+    setIndex(next);
+    highlight();
+    if (changed) sfx?.('select');
+  };
 
   const ae = document.activeElement;
   const editingNumber = ae
@@ -250,8 +275,7 @@ export function handleFormListKey(e, {
     if (isNavNext(e) || isNavPrev(e)) {
       e.preventDefault();
       ae.blur();
-      setIndex(wrapIndex(index + (isNavNext(e) ? 1 : -1), items.length));
-      highlight();
+      moveFocus(wrapIndex(index + (isNavNext(e) ? 1 : -1), items.length));
       return true;
     }
     if (isBack(e) && onBack) {
@@ -287,14 +311,12 @@ export function handleFormListKey(e, {
 
   if (isNavNext(e)) {
     e.preventDefault();
-    setIndex(wrapIndex(index + 1, items.length));
-    highlight();
+    moveFocus(wrapIndex(index + 1, items.length));
     return true;
   }
   if (isNavPrev(e)) {
     e.preventDefault();
-    setIndex(wrapIndex(index - 1, items.length));
-    highlight();
+    moveFocus(wrapIndex(index - 1, items.length));
     return true;
   }
   if (isNavLeft(e) || isNavRight(e)) {
@@ -307,8 +329,7 @@ export function handleFormListKey(e, {
 
     if (mode === 'practice') {
       if (item?.type === 'button') {
-        setIndex(wrapIndex(index + dir, items.length));
-        highlight();
+        moveFocus(wrapIndex(index + dir, items.length));
       } else {
         adjustItem?.(item, dir, e);
       }
@@ -319,11 +340,9 @@ export function handleFormListKey(e, {
     if (item?.type === 'button' && btnIndexes.length > 1) {
       const bi = btnIndexes.indexOf(index);
       const nextBi = wrapIndex(bi + dir, btnIndexes.length);
-      setIndex(btnIndexes[nextBi]);
-      highlight();
+      moveFocus(btnIndexes[nextBi]);
     } else if (item?.type === 'keybind') {
-      setIndex(wrapIndex(index + dir, items.length));
-      highlight();
+      moveFocus(wrapIndex(index + dir, items.length));
     } else {
       adjustItem?.(item, dir, e);
     }
@@ -356,6 +375,7 @@ export function handleFormScreen(e, {
   adjustItem,
   activateItem,
   onBack,
+  sfx,
 }) {
   const items = getItems() || [];
   return handleFormListKey(e, {
@@ -367,6 +387,7 @@ export function handleFormScreen(e, {
     adjustItem,
     activateItem,
     onBack,
+    sfx,
   });
 }
 
