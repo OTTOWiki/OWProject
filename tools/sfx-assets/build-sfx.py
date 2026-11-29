@@ -265,6 +265,16 @@ def _gate(x, gate_s=0.05):
     return y
 
 
+def _transient(freq, duration=0.006, velocity=1.4, bright=0.35):
+    """极短金属点击：无噪声层，靠 1/2/3 次模态分音 + 近零起音做硬瞬态。"""
+    tau = max(1e-4, duration * bright)
+    return np.asarray(_modal_note(
+        freq, duration,
+        [(1.0, 1.0, 1.0, 0.0), (2.0, 0.45, 0.60, 0.0), (3.0, 0.20, 0.40, 0.0)],
+        t60=tau * 6.907755, attack=0.0003, velocity=velocity,
+        pitch_relax=0.0, rng=None))
+
+
 def _erb(freq):
     """Glasberg & Moore (1990) ERB 带宽近似。"""
     return 24.7 * (4.37 * freq / 1000.0 + 1.0)
@@ -272,30 +282,6 @@ def _erb(freq):
 
 
 
-
-
-def _noise(duration, seed):
-    rng = random.Random(seed)
-    return [rng.uniform(-1.0, 1.0) for _ in range(_n(duration))]
-
-
-def _breath(duration, highpass_hz, lp_start, lp_sweep, tau, seed):
-    """一阶高通 + 时变一阶低通噪声：气流/纸面质感，亮度随时间下降。"""
-    n = _n(duration)
-    src = _noise(duration, seed)
-    hp_a = 1.0 - math.exp(-2.0 * math.pi * highpass_hz / SR)
-    hp = 0.0
-    lp = 0.0
-    out = [0.0] * n
-    for i in range(n):
-        x = src[i]
-        hp += hp_a * (x - hp)
-        high = x - hp
-        fc = lp_start + (lp_sweep - lp_start) * (i / n)
-        a = 1.0 - math.exp(-2.0 * math.pi * max(120.0, fc) / SR)
-        lp += a * (high - lp)
-        out[i] = lp * math.exp(-i / (tau * SR))
-    return out
 
 
 def _dc_block(samples, cutoff=30.0):
@@ -512,8 +498,8 @@ def _stereoize(mid, width):
 TARGETS = {
     # 确认：文献的 looming/清晰度目标 → 起音亮度适度提高（其余保持已验收包络）
     'confirm': {
-        'centroid_attack': (650.0, 1150.0),
-        'centroid_late': (750.0, 1400.0),
+        'centroid_attack': (520.0, 1150.0),
+        'centroid_late': (650.0, 1400.0),
         'attack_ms': (0.0, 6.0),
         'flatness': (0.0, 0.0015),
         'roughness': (0.0, 0.0010),
@@ -563,8 +549,8 @@ TARGETS = {
         'roughness': (0.0, 0.001),
     },
     'enemy-b': {
-        'centroid_attack': (900.0, 1700.0),
-        'centroid_late': (700.0, 1400.0),
+        'centroid_attack': (1000.0, 1900.0),
+        'centroid_late': (280.0, 620.0),
         'flatness': (0.0, 0.15),
         'roughness': (0.0, 0.001),
     },
@@ -613,7 +599,7 @@ def _optimize_shaping(name, dry):
 def synth_confirm():
     """上行大三度+五度琶音（C5→G5→C6），物理模态钟（每模态独立 T60）+
     力度映射；高次模态衰减更快 → 亮度回落 = 完成感。
-    另加低八度"体感"层、低中频 thump 与更宽的噪声瞬态，让确认音更"有力"。"""
+    另加低八度"体感"层、低中频 thump 与更硬的金属点击瞬态，让确认音更"有力"。"""
     total = _n(0.36)
     out = [0.0] * total
     rng = random.Random(0xC0FFEE)
@@ -631,8 +617,8 @@ def synth_confirm():
         _mix(out, _modal_note(freq, 0.22, DARK_MODES, t60=0.10 * 6.907755,
                               attack=0.003, velocity=1.10, glide=0.0,
                               pitch_relax=0.0008, rng=rng), offset, gain)
-    # 冲击层：更宽的高通瞬态 + 低中频 thump（174.6 Hz，>150 Hz 小扬声器可重放）
-    _mix(out, _breath(0.020, 2200.0, 9000.0, 7000.0, 0.006, seed=11), 0.0, 0.20)
+    # 冲击层：金属点击瞬态（无气流噪声）+ 低中频 thump
+    _mix(out, _transient(5400.0, 0.016, 1.3), 0.0, 0.18)
     _mix(out, _modal_note(174.61, 0.12, [(1.0, 1.00, 1.0, 0.0)],
                           t60=0.09 * 6.907755, attack=0.002, velocity=1.2,
                           glide=0.0, pitch_relax=0.0, rng=rng), 0.0, 0.30)
@@ -652,8 +638,8 @@ def synth_cancel():
     _mix(out, _modal_note(293.665, 0.27, DARK_MODES, t60=0.095 * 6.907755,
                           attack=0.005, velocity=0.95, glide=-0.018,
                           pitch_relax=0.0008, rng=rng), 0.070, 0.95)
-    # 极短高频轻击（2.5 ms，1.8–3.2 kHz）：给触感，不带气流/扫频
-    _mix(out, _breath(0.0025, 1800.0, 3200.0, 3000.0, 0.0012, seed=23), 0.0, 0.12)
+    # 极短金属轻击（无气流）：只给触感
+    _mix(out, _transient(2400.0, 0.003, 1.2), 0.0, 0.12)
     out = _fdn_reverb(out, rt60=0.28, mix=0.06, seed=11)
     return _normalize(_dc_block(out), TARGET_LUFS['cancel'])
 
@@ -681,7 +667,7 @@ def synth_select():
 def synth_pause():
     """暂停：网络梗「114514」主题动机 1 1 4 5 1 4（do do fa sol do' fa），
     钢片琴/音乐盒音色：整数谐波列（1–7 次），去掉 2.76×/5.4× 等金属非谐分音；
-    2–3.5 ms 软起音、极软带通音头、音高微上滑。末音 fa（下属音）不解决
+    2–3.5 ms 软起音、极短金属音头（无气流）、音高微上滑。末音 fa（下属音）不解决
     = 悬置感。整体 0.50 s 内。"""
     total = _n(0.50)
     out = [0.0] * total
@@ -720,9 +706,9 @@ def synth_pause():
                               velocity=velocity * 1.05, glide=0.006,
                               pitch_relax=0.0, rng=rng)
         _mix(out, sparkle, offset, gain * 0.40)
-        # 音头"嗒"：更软更低的 3 ms 带通，只留触感（去掉金属"叮"）
-        _mix(out, _breath(0.003, 2200.0, 4500.0, 4000.0, 0.0018,
-                          seed=61 + index), offset, 0.06 * gain * rng.uniform(0.7, 1.2))
+        # 音头：极短金属点击（无气流），只留触感
+        _mix(out, _transient(2600.0, 0.003, 1.1), offset,
+             0.05 * gain * rng.uniform(0.7, 1.2))
     # FDN 小空间混响替代手工早期反射：更接近真实房间的指数衰减与扩散
     out = _fdn_reverb(out, rt60=0.45, mix=0.16, seed=53)
     # 40 ms 尾部收束：末音在 0.50 s 内平滑归零
@@ -746,8 +732,7 @@ def synth_graze():
                                     velocity=1.3, pitch_relax=0.0, rng=rng))
     thump = _hard_clip(thump * 3.0, 2.4) * _step_env(0.07, 0.0006, 0.018, 6)[:len(thump)]
     _mix_np(out, thump, 0.0, 0.85)
-    grit = _bitcrush(np.asarray(_breath(0.004, 2000.0, 9000.0, 6000.0, 0.0015, seed=31)),
-                     bits=5, hold=2)
+    grit = _bitcrush(_transient(3200.0, 0.004, 1.3), bits=5, hold=2)
     _mix_np(out, grit, 0.0, 0.40)
     _mix_np(out, grit * 0.6, 0.008, 0.30)          # 二次啮合声
     out = _gate(_fdn_reverb(out.tolist(), rt60=0.18, mix=0.10, seed=13), gate_s=0.045)
@@ -776,8 +761,7 @@ def synth_shot_a():
                                        t60=0.008 * 6.907755, attack=0.0004,
                                        velocity=1.2, pitch_relax=0.0, rng=rng))
         _mix_np(out, step, offset, 0.35)
-    grit = _bitcrush(np.asarray(_breath(0.003, 1800.0, 7000.0, 5000.0, 0.001, seed=41)),
-                     bits=4, hold=2)
+    grit = _bitcrush(_transient(3000.0, 0.003, 1.3), bits=4, hold=2)
     _mix_np(out, grit, 0.0, 0.40)
     return _normalize(_dc_block(out), TARGET_LUFS['shot-a'])
 
@@ -804,8 +788,7 @@ def synth_shot_b():
                                        t60=0.008 * 6.907755, attack=0.0004,
                                        velocity=1.2, pitch_relax=0.0, rng=rng))
         _mix_np(out, step, offset, 0.38)
-    grit = _bitcrush(np.asarray(_breath(0.003, 1400.0, 6000.0, 4000.0, 0.001, seed=43)),
-                     bits=4, hold=2)
+    grit = _bitcrush(_transient(2600.0, 0.003, 1.3), bits=4, hold=2)
     _mix_np(out, grit, 0.0, 0.45)
     return _normalize(_dc_block(out), TARGET_LUFS['shot-b'])
 
@@ -823,7 +806,7 @@ def synth_enemy_a():
     _mix_np(out, _modal_note(220.0, 0.06, [(1.0, 1.0, 1.0, 0.0)],
                              t60=0.030 * 6.907755, attack=0.002, velocity=1.15,
                              pitch_relax=0.0, rng=rng), 0.0, 0.45)
-    _mix_np(out, _breath(0.0035, 2500.0, 7000.0, 5000.0, 0.0015, seed=51), 0.0, 0.18)
+    _mix_np(out, _transient(3000.0, 0.0035, 1.2), 0.0, 0.18)
     return _normalize(_dc_block(out), TARGET_LUFS['enemy-a'])
 
 
@@ -832,7 +815,12 @@ def synth_enemy_b():
     total = _n(0.11)
     out = np.zeros(total)
     rng = random.Random(0xEB12)
-    _mix_np(out, _breath(0.10, 500.0, 3000.0, 1800.0, 0.045, seed=61), 0.0, 0.9)
+    # 机械齿轮/棘轮式连击（无气流）：多个短金属点击错峰
+    for freq, onset, gain in ((940.0, 0.0, 1.0), (1260.0, 0.004, 0.8),
+                              (1720.0, 0.009, 0.65), (2280.0, 0.014, 0.55),
+                              (3050.0, 0.020, 0.45)):
+        _mix_np(out, _bitcrush(_transient(freq, 0.012, 1.25), bits=5, hold=2),
+                onset, gain)
     _mix_np(out, _modal_note(380.0, 0.09,
                              [(1.0, 1.0, 1.0, 0.0), (2.0, 0.30, 0.5, 0.0)],
                              t60=0.050 * 6.907755, attack=0.002, velocity=1.1,
@@ -857,7 +845,8 @@ def synth_enemy_c():
     _mix_np(out, _modal_note(320.0, 0.10, [(1.0, 1.0, 1.0, 0.0)],
                              t60=0.06 * 6.907755, attack=0.002, velocity=1.1,
                              pitch_relax=0.0, rng=rng), 0.0, 0.30)
-    _mix_np(out, _breath(0.09, 300.0, 1800.0, 900.0, 0.05, seed=71), 0.0, 0.30)
+    _mix_np(out, _transient(210.0, 0.02, 1.2), 0.0, 0.20)
+    _mix_np(out, _transient(1600.0, 0.005, 1.2), 0.0, 0.15)
     out = _fdn_reverb(out.tolist(), rt60=0.28, mix=0.12, seed=9)
     return _normalize(_dc_block(out), TARGET_LUFS['enemy-c'])
 
