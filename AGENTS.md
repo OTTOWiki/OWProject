@@ -337,6 +337,8 @@ docs/                  # 文档索引 README.md、任务队列、archive/（非�
 
 弹幕视觉走写实贴图：`js/draw/bulletArt.js` 把 `assets/bullets/` 下的灰度 body/hi 贴图按弹色合成（body×弹色 multiply、talisman 朱印不 tint、hi screen 高光、halo 写实散景），每帧每弹 1 次 `drawImage`；素材、许可证证据与可重跑处理脚本在 `tools/bullet-assets/`（来源/授权同步记录在 `assets/NOTICE.md`）。贴图未载入或 `?bulletart=0` 时回退旧程序化绘制；**视觉尺寸可大于判定半径**（判定以 `entities.js`/`collision.js` 为准）。
 
+`rice`（米弹）**取消多色变种**：常态固定黑白/银白金属外观，强制不使用弹色 tint（擦弹紫光提示仍保留）；其余弹种继续按弹色 tint。
+
 子弹运动修饰符（`spin` / `accel` / `gravity` / `homing`）可传 `tSpin` / `tAccel` / `tGravity` / `tHoming`（秒）；不传 = 永久，到期自动清除。
 
 ### 操作（默认）

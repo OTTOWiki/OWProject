@@ -38,11 +38,11 @@ export const SHOWCASE_LAYOUT = [
     ],
   },
   {
-    type: 'rice', zh: '米弹', en: 'rice', judge: '判定 r2', label: [228, 137],
+    type: 'rice', zh: '米弹（黑白）', en: 'rice', judge: '判定 r2', label: [228, 137],
     items: [
-      { x: 196, y: 100, color: '#a78bfa' },
-      { x: 228, y: 100, color: '#34d399' },
-      { x: 260, y: 100, color: '#f87171' },
+      { x: 196, y: 100, color: '#ffffff' },
+      { x: 228, y: 100, color: '#ffffff' },
+      { x: 260, y: 100, color: '#ffffff' },
     ],
   },
   {

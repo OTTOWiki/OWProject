@@ -33,6 +33,7 @@ halo × 弹色（lighter 加色，globalAlpha 0.85，画在弹体后面）
 
 因此：
 
+- `rice` 由渲染端强制固定黑白（白色 tint），**不再随弹色变化**（用户要求取消多色变种）；擦弹态仍保留紫光反馈。资产本身仍是灰度材质，无需改动。
 - `body` / `hi` 的 RGB **必须是灰度**（R=G=B），alpha 是弹体轮廓；
 - `talisman-seal.avif` 是唯一保留彩色的叠加层（朱印），与 body/hi 同尺寸、像素配准；
 - 全部 **straight alpha**（无白底、无色边）；
