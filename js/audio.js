@@ -147,7 +147,9 @@ export class AudioEngine {
     this._wireMusicBus();
 
     this.sfxGain = this.ctx.createGain();
-    this.sfxGain.gain.value = 0.4;
+    // 旧版 0.4：实测/试玩反馈整体偏小。0.9 ≈ 2.25×（+7 dB）；
+    // 压缩器（阈值 -18 dB、2.8:1）与 master 0.55 兜住峰值，不再额外加限幅。
+    this.sfxGain.gain.value = 0.9;
     this.sfxGain.connect(this.comp);
 
     // 启动期就预解码 4 个界面音效（decodeAudioData 在 suspended 状态下也可用），

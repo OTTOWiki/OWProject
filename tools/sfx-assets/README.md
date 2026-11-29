@@ -29,8 +29,9 @@ python3 -m pip install -r tools/sfx-assets/requirements.txt
 10 个文件，`AudioEngine.ensure()` 启动时预解码；样本就绪后 `sfx()` 直接
 `AudioBufferSourceNode` 播放。`sfx('shot')` 内部轮换 `shot-a/shot-b`；
 `AudioEngine.enemyShot(type)` 按弹种映射 A/B/C 并在 110 ms 内只响一次；
-其余战斗音效（bomb/hit/dead/…）仍走原有振荡器合成。样本播放失败只告警一次
-并保持静音，不阻塞输入。
+其余战斗音效（bomb/hit/dead/…）仍走原有振荡器合成。运行时 SFX 总线增益
+`sfxGain = 0.9`（旧版 0.4，约 +7 dB；压缩器与 master 兜峰值）。样本播放失败
+只告警一次并保持静音，不阻塞输入。
 
 ## 1. 声学依据（设计规则从哪来）
 
