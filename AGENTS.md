@@ -22,7 +22,7 @@
 | 改存档 key / 设置项 / 发版流程 | `STORAGE_KEYS`、hooks、CF 构建 |
 | 改测试入口或 CI 约定 | `test/cases*.js`、`.github/workflows/test.yml`（job **Test** / **E2E**） |
 
-**给 Agent 的提示词（改完代码后执行）**：
+**给 Agent 的提示词（改完代码后用户确认任务完成后派给你的Review Subagent执行）**：
 
 ```
 对照本次 diff，检查 AGENTS.md / README.md / CONTRIBUTING.md 是否仍准确：
@@ -40,7 +40,7 @@
 
 ## 运行
 
-必须通过本地 HTTP 打开（ES Module + Three.js CDN），不要双击 `index.html`。
+必须通过本地HTTP服务打开（ES Module + Three.js CDN）
 
 ```bash
 npx --yes serve .
@@ -50,7 +50,7 @@ python -m http.server 8080
 
 无打包步骤、无 npm 运行时依赖（测试用 devDependency `@playwright/test` 仅本地/CI e2e，不进浏览器产物）。改 JS/CSS/HTML 后刷新即可。部署短哈希注入见下文「版本号」。
 
-### 首次克隆 / 新电脑（Git hooks）
+### 首次克隆（Git hooks）
 
 ```bash
 npm run hooks:install
@@ -82,7 +82,7 @@ owDebug.kill()            // 清敌+清弹+本章成功
 ### 测试
 
 ```bash
-npm test              # 优先 bun test；无 bun 退 node（语法 + 单元/冒烟）
+npm test              # 优先调用 bun test；无 bun 退 node（语法 + 单元/冒烟）
 npm run test:unit
 npm run test:syntax
 npm run test:bun       # 强制 bun test（入口 test/run-bun.test.mjs）
@@ -123,7 +123,7 @@ js/
   gameDraw.js / gameOverlay.js / gameCombat.js / combatEdges.js / chapterFlow.js / chapterEnd.js / hud.js
   runStats.js          # 对局统计纯格式化（formatRunTime / formatRunStats）
   collision.js / patterns.js / entities.js / spawnScale.js
-  draw/                # drawUtils + bulletArt（写实弹幕贴图合成）+ bulletDraw / enemyDraw / playerDraw / itemDraw（index 聚合）
+  draw/                # drawUtils + bulletArt + bulletDraw / enemyDraw / playerDraw / itemDraw（index 聚合）
   stages/              # index 聚合；s1–s3、patrol、a4–a6/、b4–b6/、ex_van/ex_mid/ex_mid_0_31/ex_mid_32_61/ex_shared；_shared + stageContext + archetypes
   ui.js / menuNav.js / menuRepeat.js / settingsForm.js / startMode.js / chapterLabel.js
   historyScreen.js / historyVersions.js
@@ -159,7 +159,7 @@ docs/                  # 文档索引 README.md、任务队列、archive/（非�
 - `LOGICAL_W=450`, `LOGICAL_H=600`（`config.js`）
 - `<canvas id="playfield" width="450" height="600">` **禁止**运行时改 `width`/`height`
 - 触屏：`client * (canvas.width / rect.width)` → 逻辑坐标（`.playfield-wrap` 恒按 450:600 等比内嵌，画布 CSS 盒与逻辑坐标同比，映射才精确）
-- **移动端页面视口缩放 0.5 是硬约束**：`index.html` 的 viewport 使用 `initial-scale=0.5, maximum-scale=0.5, user-scalable=no`，不得改回 1；它与触控位移系数 `TOUCH_DRAG_SCALE` 是两件事。
+- **移动端页面视口缩放 0.5 是硬约束**：`index.html` 的 viewport 使用 `initial-scale=0.5, maximum-scale=0.5, user-scalable=no`，不得修改；它与触控位移系数 `TOUCH_DRAG_SCALE` 是两件事。
 - **移动端仅横屏**：竖屏显示全屏旋转引导（`#rotate-gate`），进行中的对局先暂停，不提供竖屏战斗版面。横屏中央版面优先利用可用宽高，右侧 HUD 固定完整显示、不内部滚动；低速/Item/Bomb/暂停操作条位于 HUD 下方，不占用版面；横屏 ≤1100px 固定两区（版面 + HUD），仅在 `min-width:1101px` 桌面宽屏恢复三栏。0.5 视口使 CSS 尺寸翻倍后，宽屏触屏（`pointer: coarse` + `min-aspect-ratio: 2/1`）保留三栏/左侧标题，但启用紧凑 HUD，避免右栏底部被裁切。移动端版面向下预留 24px 给 ENEMY 标记，避免 `.game-layout` 的 overflow 裁掉版面下标。
 - 触屏选择屏（模式/难度/自机）：coarse pointer 下采用两段式，轻点未选项只切换焦点，再点选中项确认；左上角固定返回键，保证所有难度/模式可触达。
 - 触屏移动事件面是 `#screen-game` 全屏（按钮、叠加层、面板控件除外）；相对按下点的拖动 ×0.5 生成绝对目标，自机按住时按桌面同速平滑追平（保留拖动距离），抬手/取消/失焦立即停止；无死区、方向连续，不做 8 向离散映射。`TOUCH_DRAG_SCALE=0.5` 是**硬约束**，不得改动。默认与桌面同速，设置可关闭；关闭后触屏直接跟到目标位置，并写入本局作弊标记，回放/排行显示。
@@ -167,7 +167,6 @@ docs/                  # 文档索引 README.md、任务队列、archive/（非�
 - `input.js` 跟踪首个触点；松开、取消及失焦释放移动/射击/触屏低速，取消或拖动不产生轻点。Item/Bomb/Pause 采用单次指针动作；触屏低速键按住/释放成对处理。
 - HUD 详情使用原生 `details.open`，横屏始终展开并完整显示；不依赖 `::details-content` 才显示低频信息。
 - 菜单导航按住方向键由 `config.MENU_REPEAT`（350ms 首延迟 / 80ms 间隔）驱动，与系统键盘连发无关；确认/返回/删除始终边沿触发，设置屏左右调值不自动重复。
-- 战斗 UI 精修：th14/th18 为主视觉参考，梦无垠仅辅助。版面是首要视觉主体，外围题字、资源符号和多色装饰服务战斗；网页设计技能的卡片/控件模板不直接套用。正式数据与输入契约不因风格改动而变化，功能验证和用户视觉认可分别报告。
 
 ### 模块职责
 
