@@ -53,19 +53,19 @@ TARGET_LUFS = {
     'select': -28.5,
     'pause': -23.0,
     # 高频触发类：要"有重量、严肃"的提示音，但仍靠节流/轮换控制疲劳
-    'graze': -24.5,
-    'shot-a': -24.0,
-    'shot-b': -24.5,
-    'enemy-a': -26.0,
-    'enemy-b': -25.5,
-    'enemy-c': -23.5,
+    'graze': -24.7,
+    'shot-a': -24.2,
+    'shot-b': -24.7,
+    'enemy-a': -26.3,
+    'enemy-b': -25.6,
+    'enemy-c': -23.6,
 }
 
 # 立体声宽度：中置核心保持单声道兼容（L+R 还原原信号），只把中高频侧向扩散
 STEREO_WIDTH = {
     'confirm': 0.16, 'cancel': 0.10, 'select': 0.10, 'pause': 0.22,
     'graze': 0.08, 'shot-a': 0.06, 'shot-b': 0.10,
-    'enemy-a': 0.10, 'enemy-b': 0.16, 'enemy-c': 0.14,
+    'enemy-a': 0.10, 'enemy-b': 0.13, 'enemy-c': 0.11,
 }
 TRUE_PEAK_CEILING_DBTP = -1.2
 
@@ -521,6 +521,19 @@ def _stereoize(mid, width):
 
 # 感知目标区间：来自 §1 文献 + 已验收听感。confirm 按 looming/清晰度目标
 # 适度提高起音亮度；其余保持已验收的亮度/噪声性包络。
+#
+# 战斗六音的目标区间另参考了原作 TH20 SE 的**客观特征**（仅做测量/听感分析，
+# 不取任何样本；精确描述子见本注释，参数化后可独立复现）：
+#   - 擦弹类：100 ms，起音 <1 ms，半衰约 8 ms，-20 dB 约 68 ms；频谱重心约
+#     3.0 kHz，1–6 kHz 占能量约 57%，6–12 kHz 约 17%；
+#   - 自机射击类：双脉冲约 85 ms 间隔；频谱重心约 8.0 kHz，6–12 kHz 约占 79%，
+#     1 kHz 以下几乎无能量（高频"哧"声为主的清脆脉冲）；
+#   - 敌机射击三档（原作 Shoot 1/2/3）：起音 <1 ms；频谱重心约 3.8/3.5/1.5 kHz；
+#     首 30 ms 的 3–6 kHz 频段占 43%/36%/9%，尾部重心约 3.3/1.0/0.3 kHz。
+# 原作 SE 是 8-bit 采样，量化噪底会把频谱平坦度抬到 0.01–0.26；本作要求金属/
+# 机械的确定性音色，故 flatness 目标收紧到 0.02–0.08，用非谐模态、硬削波与
+# 阶梯包络保留"干脆短促、层次清楚"的时频分配，而不复制原作的噪声底。
+# 时长按本作运行时触发密度收紧（擦弹 45 ms、敌弹 110 ms 节流），不照搬参考尾部。
 TARGETS = {
     # 确认：文献的 looming/清晰度目标 → 起音亮度适度提高（其余保持已验收包络）
     'confirm': {
@@ -549,39 +562,54 @@ TARGETS = {
         'flatness': (0.0, 0.012),
         'roughness': (0.0, 0.0010),
     },
-    # 高频触发类：目标区间即“可接受听感包络”，防止未来改动漂移
+    # 战斗六音：目标区间由原作 SE 的客观测量值 + 本作机械音色取向共同确定，
+    # 同时作为感知回归门禁（loss > 0.5 即生成失败），防止未来改动漂移。
     'graze': {
-        'centroid_attack': (1400.0, 2800.0),
-        'centroid_late': (400.0, 850.0),
-        'flatness': (0.0, 0.03),
-        'roughness': (0.0, 0.001),
+        # 原作擦弹 cAtk≈3.0k、cLate≈3.4k（100 ms 文件）；本作 65 ms 硬门限，
+        # 尾段只剩金属环与 clunk，cLate 目标下调，但仍保持中高频的"钉"感。
+        'centroid_attack': (2400.0, 3400.0),
+        'centroid_late': (1400.0, 2600.0),
+        'flatness': (0.0, 0.05),
+        'roughness': (0.0, 0.0012),
     },
     'shot-a': {
-        'centroid_attack': (850.0, 1600.0),
-        'centroid_late': (700.0, 1600.0),
-        'flatness': (0.0, 0.01),
-        'roughness': (0.0, 0.001),
+        # 原作自机射击重心 8.0 kHz 靠 8-bit 噪声达成；本作用非谐高频簇 + FM
+        # 在无气流噪声下取 4.5–6 kHz，保留"高频为主、低频只做体感"的分配。
+        'centroid_attack': (4500.0, 6000.0),
+        'centroid_late': (3000.0, 5000.0),
+        'flatness': (0.0, 0.08),
+        'roughness': (0.0, 0.0020),
     },
     'shot-b': {
-        'centroid_attack': (900.0, 1700.0),
-        'flatness': (0.0, 0.01),
-        'roughness': (0.0, 0.001),
+        # 与 shot-a 交替播放的低亮变体：比 A 低约 1.4 kHz，保留清晰档位差。
+        'centroid_attack': (3200.0, 4400.0),
+        'centroid_late': (2000.0, 3500.0),
+        'flatness': (0.0, 0.06),
+        'roughness': (0.0, 0.0016),
     },
     'enemy-a': {
-        'centroid_attack': (1800.0, 3400.0),
-        'flatness': (0.0, 0.03),
-        'roughness': (0.0, 0.001),
+        # 对应原作 Shoot 1：cAtk≈3.8k、3–6 kHz 占 43%、6–12 kHz 占 24%。
+        'centroid_attack': (3200.0, 4400.0),
+        'centroid_late': (1800.0, 3200.0),
+        'flatness': (0.0, 0.05),
+        'roughness': (0.0, 0.0014),
     },
     'enemy-b': {
-        'centroid_attack': (2800.0, 4800.0),
-        'flatness': (0.0, 0.05),
-        'roughness': (0.0, 0.001),
+        # 对应原作 Shoot 2：cAtk≈3.5k、尾部重心≈1.0k；本作做成三级下行棘轮，
+        # 尾部目标 0.9–1.8 kHz，使档位与 enemy-a 可辨且不糊。
+        'centroid_attack': (2300.0, 3000.0),
+        'centroid_late': (900.0, 1800.0),
+        'flatness': (0.0, 0.04),
+        'roughness': (0.0, 0.0012),
     },
     'enemy-c': {
-        'centroid_attack': (520.0, 1050.0),
-        'centroid_late': (250.0, 480.0),
-        'flatness': (0.0, 0.006),
-        'roughness': (0.0, 0.001),
+        # 对应原作 Shoot 3：cAtk≈1.5k、1–3 kHz 占 42%、0–1 kHz 占 47%、
+        # 尾部重心≈0.3k；本作保留低而重的分配，但用 0.7 kHz 金属体把尾部
+        # 重心抬到 0.4–0.9 kHz，避免只留低频而显得过闷。
+        'centroid_attack': (1300.0, 1900.0),
+        'centroid_late': (400.0, 900.0),
+        'flatness': (0.0, 0.02),
+        'roughness': (0.0, 0.0008),
     },
 }
 
@@ -740,111 +768,180 @@ def synth_pause():
 
 
 def synth_graze():
-    """擦弹：工业金属双击——1.85 kHz 非谐金属击打 + 240 Hz 短 clunk +
-    6.2 kHz 尖响 + 12 ms 二次啮合；硬门限，无混响/气流。"""
-    total = _n(0.06)
+    """擦弹：8 ms 精确网格上的金属双击（前击亮钉 + 后击降半档 + 短金属环 +
+    235 Hz clunk + 5.6 kHz 尖响），硬门限 60 ms，无混响/无气流。
+
+    参考原作擦弹 SE 的客观特征（仅测量，不取样）：100 ms、起音 <1 ms、半衰约
+    8 ms、-20 dB 约 68 ms；频谱重心约 3.0 kHz，1–6 kHz 占能量约 57%、
+    6–12 kHz 约 17%。本作按 45 ms 擦弹节流把时长收紧到 65 ms，只保留双击的
+    节奏感与频段分配，不复制参考的长尾/噪声底。
+    """
+    total = _n(0.065)
     out = np.zeros(total)
-    ping = _metal_hit(1850.0, 0.045, 0.010, drive=2.4)
-    ping *= _step_env(0.045, 0.0002, 0.006, 5)[:len(ping)]
+    ping = _metal_hit(1700.0, 0.032, 0.0075, drive=2.6, inharm=(1.0, 2.2, 3.6))
+    ping *= _step_env(0.032, 0.0002, 0.0055, 5)[:len(ping)]
     _mix_np(out, ping, 0.0, 1.0)
-    clunk = _metal_hit(240.0, 0.03, 0.010, drive=3.2, inharm=(1.0, 2.0, 3.0))
-    clunk *= _step_env(0.03, 0.0003, 0.008, 4)[:len(clunk)]
-    _mix_np(out, clunk, 0.0, 0.70)
-    _mix_np(out, _transient(6200.0, 0.0025, 1.35), 0.0, 0.45)
-    _mix_np(out, _bitcrush(_transient(2800.0, 0.006, 1.3), bits=5, hold=2),
-            0.012, 0.55)
-    return _normalize(_dc_block(_gate(out, gate_s=0.05)), TARGET_LUFS['graze'])
+    tick = _metal_hit(2400.0, 0.018, 0.005, drive=2.2, inharm=(1.0, 2.2, 3.6))
+    tick *= _step_env(0.018, 0.0002, 0.0035, 4)[:len(tick)]
+    _mix_np(out, tick, 0.008, 0.72)
+    ring = _metal_hit(1750.0, 0.055, 0.020, drive=1.5, inharm=(1.0, 2.2, 3.6))
+    ring *= _step_env(0.055, 0.0003, 0.018, 6)[:len(ring)]
+    _mix_np(out, ring, 0.0, 0.30)
+    clunk = _metal_hit(235.0, 0.026, 0.006, drive=3.2, inharm=(1.0, 2.0, 3.0))
+    clunk *= _step_env(0.026, 0.0003, 0.006, 4)[:len(clunk)]
+    _mix_np(out, clunk, 0.0, 0.40)
+    _mix_np(out, _transient(5600.0, 0.0018, 1.35), 0.0, 0.26)
+    _mix_np(out, _bitcrush(_transient(2900.0, 0.004, 1.3), bits=5, hold=2),
+            0.0075, 0.30)
+    return _normalize(_dc_block(_gate(out, gate_s=0.060)), TARGET_LUFS['graze'])
 
 
 def synth_shot_a():
-    """自机弹 A：工业“枪机”——180 Hz 硬削波 clunk + 1.5 kHz 金属击打 +
-    2600/1900/1350/900 Hz 离散伺服阶梯（每 5 ms 一级）+ 8.2 kHz 尖响；
-    干声、硬门限，清脆利落。"""
-    total = _n(0.08)
+    """自机弹 A：高频金属钉（3.6 kHz 非谐簇：1.83×/2.93×/4.2× 分音）+
+    5.2 kHz FM 下坠 + 6.8/5.6/4.6 kHz 三连刻度（4 ms 网格）+ 10.5 kHz 极短
+    尖响 + 185 Hz 硬削波 clunk；干声、70 ms 硬门限，无混响。
+
+    参考原作自机射击 SE：双脉冲约 85 ms 间隔；频谱重心约 8.0 kHz，6–12 kHz
+    占能量约 79%，1 kHz 以下几乎无能量。原作重心靠 8-bit 采样噪声推到 8 kHz；
+    本作用非谐金属分音 + FM 在无气流噪声的前提下保留"高频为主"的清脆层次，
+    目标 cAtk 取 4.5–6 kHz（略低于原作的噪声化重心），低频只留体感。
+    """
+    total = _n(0.075)
     out = np.zeros(total)
-    clunk = _metal_hit(180.0, 0.04, 0.010, drive=3.6, inharm=(1.0, 2.0, 3.0))
-    clunk *= _step_env(0.04, 0.0004, 0.008, 3)[:len(clunk)]
-    _mix_np(out, clunk, 0.0, 0.40)
-    strike = _metal_hit(1500.0, 0.04, 0.010, drive=2.6)
-    strike *= _step_env(0.04, 0.0002, 0.006, 5)[:len(strike)]
-    _mix_np(out, strike, 0.0, 1.0)
-    for freq, offset, gain in ((2600.0, 0.000, 0.62), (1900.0, 0.005, 0.56),
-                               (1350.0, 0.010, 0.50), (900.0, 0.015, 0.44)):
-        _mix_np(out, _hard_clip(_transient(freq, 0.006, 1.35), 2.5), offset, gain)
-    _mix_np(out, _transient(8200.0, 0.002, 1.3), 0.0, 0.50)
-    return _normalize(_dc_block(_gate(out, gate_s=0.07)), TARGET_LUFS['shot-a'])
+    modes = []
+    for ratio, amp in ((1.0, 1.00), (1.83, 0.85), (2.93, 0.60), (4.20, 0.35)):
+        modes.append((ratio, amp, 1.0 / (1.0 + 0.35 * (ratio - 1.0)), 0.0))
+    clink = _modal_note(3600.0, 0.05, modes, t60=0.008 * 6.907755,
+                        attack=0.0002, velocity=1.3, pitch_relax=0.0, rng=None)
+    clink *= _step_env(0.05, 0.0002, 0.007, 6)[:len(clink)]
+    _mix_np(out, _hard_clip(clink, 2.8), 0.0, 1.0)
+    zap = _fm_note(5200.0, 0.04, ratio=1.5, index=2.2, attack=0.0008,
+                   decay=0.007, glide=-0.35)
+    zap *= _step_env(0.04, 0.0002, 0.007, 6)[:len(zap)]
+    _mix_np(out, zap, 0.0, 0.50)
+    for freq, offset, gain in ((6800.0, 0.000, 0.62), (5600.0, 0.004, 0.52),
+                               (4600.0, 0.008, 0.44)):
+        _mix_np(out, _hard_clip(_transient(freq, 0.004, 1.4), 2.4), offset, gain)
+    _mix_np(out, _transient(10500.0, 0.0018, 1.35), 0.0, 0.55)
+    clunk = _metal_hit(185.0, 0.03, 0.006, drive=3.6, inharm=(1.0, 2.0, 3.0))
+    clunk *= _step_env(0.03, 0.0003, 0.006, 3)[:len(clunk)]
+    _mix_np(out, clunk, 0.0, 0.16)
+    return _normalize(_dc_block(_gate(out, gate_s=0.070)), TARGET_LUFS['shot-a'])
 
 
 def synth_shot_b():
-    """自机弹 B：更低一档的工业“枪机”——165 Hz clunk + 1.2 kHz 金属击打 +
-    1600/1100/750/520 Hz 离散阶梯 + 7.6 kHz 尖响；与 A 交替。"""
-    total = _n(0.09)
+    """自机弹 B：与 A 交替播放的低亮变体——2.4 kHz 非谐金属钉（2.05×/3.3×/
+    5.0× 分音）+ 3.4 kHz FM 下坠 + 5.2/4.3/3.6 kHz 三连刻度（5 ms 网格）+
+    8.8 kHz 尖响 + 175 Hz 硬削波 clunk；干声、75 ms 硬门限。
+
+    参考同一自机射击 SE 的频段分配，按"A/B 轮换可辨"把重心压低约 1.4 kHz：
+    目标 cAtk 3.2–4.4 kHz，低频体感略多于 A，仍是金属脉冲而非闷响。
+    """
+    total = _n(0.080)
     out = np.zeros(total)
-    clunk = _metal_hit(165.0, 0.04, 0.011, drive=4.0, inharm=(1.0, 2.0, 3.0))
-    clunk *= _step_env(0.04, 0.0004, 0.009, 3)[:len(clunk)]
-    _mix_np(out, clunk, 0.0, 0.42)
-    _mix_np(out, _metal_hit(2400.0, 0.03, 0.008, drive=2.4), 0.0, 0.55)
-    strike = _metal_hit(1200.0, 0.04, 0.011, drive=2.8)
-    strike *= _step_env(0.04, 0.0002, 0.006, 5)[:len(strike)]
-    _mix_np(out, strike, 0.0, 1.0)
-    for freq, offset, gain in ((1600.0, 0.000, 0.62), (1100.0, 0.005, 0.56),
-                               (750.0, 0.010, 0.50), (520.0, 0.015, 0.44)):
-        _mix_np(out, _hard_clip(_transient(freq, 0.006, 1.35), 2.5), offset, gain)
-    _mix_np(out, _transient(7600.0, 0.002, 1.3), 0.0, 0.50)
-    return _normalize(_dc_block(_gate(out, gate_s=0.08)), TARGET_LUFS['shot-b'])
+    modes = []
+    for ratio, amp in ((1.0, 1.00), (2.05, 0.85), (3.30, 0.58), (5.00, 0.32)):
+        modes.append((ratio, amp, 1.0 / (1.0 + 0.35 * (ratio - 1.0)), 0.0))
+    clink = _modal_note(2400.0, 0.055, modes, t60=0.009 * 6.907755,
+                        attack=0.0002, velocity=1.3, pitch_relax=0.0, rng=None)
+    clink *= _step_env(0.055, 0.0002, 0.008, 6)[:len(clink)]
+    _mix_np(out, _hard_clip(clink, 3.0), 0.0, 1.0)
+    zap = _fm_note(3400.0, 0.045, ratio=2.0, index=2.8, attack=0.0008,
+                   decay=0.009, glide=-0.45)
+    zap *= _step_env(0.045, 0.0002, 0.009, 6)[:len(zap)]
+    _mix_np(out, zap, 0.0, 0.55)
+    for freq, offset, gain in ((5200.0, 0.000, 0.60), (4300.0, 0.005, 0.50),
+                               (3600.0, 0.010, 0.42)):
+        _mix_np(out, _hard_clip(_transient(freq, 0.004, 1.4), 2.4), offset, gain)
+    _mix_np(out, _transient(8800.0, 0.0018, 1.3), 0.0, 0.48)
+    clunk = _metal_hit(175.0, 0.035, 0.007, drive=4.0, inharm=(1.0, 2.0, 3.0))
+    clunk *= _step_env(0.035, 0.0003, 0.007, 3)[:len(clunk)]
+    _mix_np(out, clunk, 0.0, 0.28)
+    return _normalize(_dc_block(_gate(out, gate_s=0.075)), TARGET_LUFS['shot-b'])
 
 
 def synth_enemy_a():
-    """敌弹 A（点弹/追踪）：工业高频“tink”——2.7 kHz 金属击打 + 330 Hz 短
-    clunk + 9 kHz 尖响；55 ms，清脆无尾。"""
-    total = _n(0.055)
+    """敌弹 A（点弹/米弹）：3.3 kHz 金属 tink + 4.2 kHz FM 短叫 + 2.6 kHz
+    拖尾金属环 + 8.2 kHz 尖响 + 340 Hz 小 clunk；57 ms 硬门限，无气流。
+
+    参考原作敌机射击第 1 档（Shoot 1）：起音 <1 ms、频谱重心约 3.8 kHz；
+    首 30 ms 的 3–6 kHz 占 43%、6–12 kHz 占 24%。本作取 3.3 kHz 金属钉，
+    目标 cAtk 3.2–4.4 kHz，并用短环让尾段保持在 1.8–3.2 kHz。
+    """
+    total = _n(0.062)
     out = np.zeros(total)
-    ping = _metal_hit(2700.0, 0.035, 0.006, drive=2.4)
-    ping *= _step_env(0.035, 0.0002, 0.004, 4)[:len(ping)]
+    ping = _metal_hit(3300.0, 0.030, 0.005, drive=2.4)
+    ping *= _step_env(0.030, 0.0002, 0.004, 4)[:len(ping)]
     _mix_np(out, ping, 0.0, 1.0)
-    clunk = _metal_hit(330.0, 0.025, 0.007, drive=3.0, inharm=(1.0, 2.0, 3.0))
-    clunk *= _step_env(0.025, 0.0003, 0.006, 3)[:len(clunk)]
-    _mix_np(out, clunk, 0.0, 0.32)
-    _mix_np(out, _transient(4200.0, 0.004, 1.35), 0.006, 0.42)
-    _mix_np(out, _transient(9000.0, 0.002, 1.3), 0.0, 0.50)
-    return _normalize(_dc_block(_gate(out, gate_s=0.045)), TARGET_LUFS['enemy-a'])
+    zap = _fm_note(4200.0, 0.028, ratio=1.6, index=1.8, attack=0.0006,
+                   decay=0.008, glide=-0.35)
+    zap *= _step_env(0.028, 0.0002, 0.005, 5)[:len(zap)]
+    _mix_np(out, zap, 0.0, 0.45)
+    ring = _metal_hit(2600.0, 0.040, 0.013, drive=1.6)
+    ring *= _step_env(0.040, 0.0003, 0.012, 5)[:len(ring)]
+    _mix_np(out, ring, 0.0, 0.26)
+    _mix_np(out, _transient(8200.0, 0.0018, 1.35), 0.0, 0.55)
+    clunk = _metal_hit(340.0, 0.022, 0.005, drive=3.0, inharm=(1.0, 2.0, 3.0))
+    clunk *= _step_env(0.022, 0.0003, 0.005, 3)[:len(clunk)]
+    _mix_np(out, clunk, 0.0, 0.22)
+    return _normalize(_dc_block(_gate(out, gate_s=0.057)), TARGET_LUFS['enemy-a'])
 
 
 def synth_enemy_b():
-    """敌弹 B（散布/中弹幕）：工业棘轮——6 个金属点击按 5 ms 精确网格 + 短
-    clunk + 7.5 kHz 尖响；5-bit 位压缩、硬门限，无气流/无尾。"""
-    total = _n(0.09)
+    """敌弹 B（中弹/符弹）：三级下行棘轮——2.5/1.95/1.5 kHz 金属点击按 5 ms
+    精确网格、6-bit 位压缩（机械刻度感）+ 1.35 kHz 金属体 + 260 Hz clunk +
+    6.2 kHz 尖响；75 ms 硬门限，无气流。
+
+    参考原作敌机射击第 2 档（Shoot 2）：起音 <1 ms、频谱重心约 3.5 kHz、尾部
+    重心降到约 1.0 kHz；首 30 ms 的 3–6 kHz 占 36%、1–3 kHz 占 33%。本作把它
+    做成三级下行音高（锁扣/棘轮），尾部目标 0.9–1.8 kHz，与 enemy-a 档位可辨。
+    """
+    total = _n(0.080)
     out = np.zeros(total)
-    for freq, onset, gain in ((2400.0, 0.000, 1.0), (1900.0, 0.005, 0.85),
-                              (2700.0, 0.009, 0.72), (1600.0, 0.014, 0.62),
-                              (3000.0, 0.019, 0.52), (2100.0, 0.024, 0.45)):
-        tick = _metal_hit(freq, 0.010, 0.005, drive=2.2)
-        _mix_np(out, _bitcrush(tick, bits=5, hold=2), onset, gain)
-    clunk = _metal_hit(280.0, 0.045, 0.010, drive=3.2, inharm=(1.0, 2.0, 3.0))
-    clunk *= _step_env(0.045, 0.0003, 0.008, 3)[:len(clunk)]
-    _mix_np(out, clunk, 0.0, 0.55)
-    _mix_np(out, _transient(7500.0, 0.002, 1.3), 0.0, 0.30)
+    for freq, onset, gain in ((2500.0, 0.000, 0.85), (1950.0, 0.005, 0.75),
+                              (1500.0, 0.010, 0.65)):
+        tick = _metal_hit(freq, 0.020, 0.005, drive=2.4)
+        tick *= _step_env(0.020, 0.0002, 0.004, 4)[:len(tick)]
+        _mix_np(out, _bitcrush(tick, bits=6, hold=2), onset, gain)
+    body = _metal_hit(1350.0, 0.05, 0.010, drive=2.8)
+    body *= _step_env(0.05, 0.0002, 0.008, 5)[:len(body)]
+    _mix_np(out, body, 0.0, 0.55)
+    clunk = _metal_hit(260.0, 0.035, 0.008, drive=3.2, inharm=(1.0, 2.0, 3.0))
+    clunk *= _step_env(0.035, 0.0003, 0.007, 4)[:len(clunk)]
+    _mix_np(out, clunk, 0.0, 0.45)
+    _mix_np(out, _transient(6200.0, 0.0018, 1.3), 0.0, 0.30)
     return _normalize(_dc_block(_gate(out, gate_s=0.075)), TARGET_LUFS['enemy-b'])
 
 
 def synth_enemy_c():
-    """敌弹 C（大弹/激光）：重工业击打——300 Hz 非谐金属体 + 180 Hz 硬削波
-    clunk + 1400/1000/700 Hz 下行点击 + 7 kHz 尖响；无平滑混响/气流。"""
-    total = _n(0.15)
+    """敌弹 C（大弹/激光）：700 Hz 金属体 + 320 Hz 低频 thump + 2.0/3.0 kHz
+    硬击 + 1.8/1.4/1.05 kHz 三级下行刻度 + 7.2 kHz 尖响；120 ms 硬门限。
+
+    参考原作敌机射击第 3 档（Shoot 3）：起音 <1 ms、频谱重心约 1.5 kHz；首
+    30 ms 的 1–3 kHz 占 42%、0–1 kHz 约 47%，尾部重心仅约 0.3 kHz。本作保留
+    "低而重"的频段分配，但用 0.7 kHz 金属体把尾部重心抬到 0.4–0.9 kHz，
+    避免只留低频而显得过闷；120 ms 硬门限对齐敌弹 110 ms 节流。
+    """
+    total = _n(0.130)
     out = np.zeros(total)
-    body = _metal_hit(300.0, 0.13, 0.040, drive=3.0)
-    body *= _step_env(0.13, 0.0003, 0.030, 5)[:len(body)]
-    _mix_np(out, body, 0.0, 0.90)
-    _mix_np(out, _metal_hit(2200.0, 0.05, 0.012, drive=2.4), 0.0, 0.55)
-    clunk = _metal_hit(180.0, 0.08, 0.020, drive=4.0, inharm=(1.0, 2.0, 3.0))
-    clunk *= _step_env(0.08, 0.0004, 0.015, 4)[:len(clunk)]
-    _mix_np(out, clunk, 0.0, 0.55)
-    for freq, offset, gain in ((1400.0, 0.000, 0.70), (1000.0, 0.012, 0.62),
-                               (700.0, 0.024, 0.54)):
-        _mix_np(out, _bitcrush(_hard_clip(_transient(freq, 0.008, 1.35), 2.2),
-                               bits=4, hold=2), offset, gain)
-    _mix_np(out, _transient(7000.0, 0.002, 1.3), 0.0, 0.40)
-    return _normalize(_dc_block(_gate(out, gate_s=0.13)), TARGET_LUFS['enemy-c'])
+    body = _metal_hit(700.0, 0.10, 0.026, drive=2.6)
+    body *= _step_env(0.10, 0.0003, 0.020, 6)[:len(body)]
+    _mix_np(out, body, 0.0, 0.46)
+    thump = _metal_hit(320.0, 0.045, 0.012, drive=3.4, inharm=(1.0, 2.0, 3.0))
+    thump *= _step_env(0.045, 0.0003, 0.010, 4)[:len(thump)]
+    _mix_np(out, thump, 0.0, 0.26)
+    strike = _metal_hit(2000.0, 0.045, 0.011, drive=2.6)
+    strike *= _step_env(0.045, 0.0002, 0.009, 5)[:len(strike)]
+    _mix_np(out, strike, 0.0, 0.78)
+    top = _metal_hit(3000.0, 0.025, 0.007, drive=2.0)
+    top *= _step_env(0.025, 0.0002, 0.006, 4)[:len(top)]
+    _mix_np(out, top, 0.0, 0.36)
+    for freq, offset, gain in ((1800.0, 0.000, 0.72), (1400.0, 0.012, 0.62),
+                               (1050.0, 0.024, 0.52)):
+        _mix_np(out, _bitcrush(_hard_clip(_transient(freq, 0.006, 1.35), 2.2),
+                               bits=5, hold=2), offset, gain)
+    _mix_np(out, _transient(7200.0, 0.0018, 1.3), 0.0, 0.42)
+    return _normalize(_dc_block(_gate(out, gate_s=0.120)), TARGET_LUFS['enemy-c'])
 
 
 BUILDERS = {

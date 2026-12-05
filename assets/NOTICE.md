@@ -18,7 +18,8 @@
 
 ## 界面音效（`assets/sfx/*.flac`）
 
-- 来源：`tools/sfx-assets/build-sfx.py` 以**纯 Python 标准库**程序化合成（加法/减法合成 + 滤波噪声 + 内置 FLAC 编码），**不含任何第三方采样**，不是从东方原作提取的游戏素材。
+- 来源：`tools/sfx-assets/build-sfx.py` 以 Python + numpy/scipy 程序化合成（物理模态/FM/阶梯/位压缩 + 内置 FLAC 编码），**不含任何第三方采样**，不是从东方原作提取的游戏素材。
+- 战斗六音（擦弹/自机弹/敌弹）的设计**只测量**了 TH20 原作 SE 的客观时频/包络特征（时长、起音、频谱重心、频段占比），把数值写进合成目标；**未使用任何采样或音频字节**，参考文件不随仓库分发。
 - 授权：这些音效为本项目原创程序产物，随代码以 **GPL-3.0-or-later** 授权（全文见仓库根目录 `LICENSE`）。
 - `pause.flac` 的旋律引用网络梗「114514」主题动机（1 1 4 5 1 4 = do do fa sol do' fa），以程序化钢片琴/音乐盒音色演奏（整数谐波列，无金属非谐分音），不含第三方录音/采样。
 - 生成可复现：`python3 tools/sfx-assets/build-sfx.py`；声学依据、规格与自检说明见 `tools/sfx-assets/README.md`。
