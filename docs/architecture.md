@@ -119,6 +119,8 @@ docs/                       # 文档索引、现行契约、归档（非运行�
 4. A 线（门百梁 → 对手 → 一美个）/ B 线（赌人 → 棍电 → 拉斯特）→ 对应结局；**EX** 自 id **129**
 5. 每面多 mid + midboss + 多 Letter（中立拦截 23–24 例外：仅 2 个 Letter Boss，无道中）；以 `js/stages/` 为准
 
+编号约定：章节 id 共 **1–128**（1–22 主线、23–24 巡查、25–128 A/B），**EX 自 129**；用户任务里的 `#N` 默认指章节 id，issue/PR 引用用链接。
+
 章节字段：`id, name, stage, stageKey, kind, music, bg, duration?, unstable?, dialogue?, letter?, letterTime?, onClear?('routeCheck'|'routeSelect'), winDialogue?, loseDialogue?, ending?('A'|'B'|'EX'), build(g)`；`kind`: `mid` | `midboss` | `boss`。
 
 ## 存档（localStorage）
