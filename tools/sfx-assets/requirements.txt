@@ -1,0 +1,4 @@
+# 音效生成/分析用依赖（仅工具期；浏览器运行时只加载 assets/sfx/*.flac）
+# 安装：python3 -m pip install -r tools/sfx-assets/requirements.txt
+numpy>=2.0
+scipy>=1.11

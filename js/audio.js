@@ -1,5 +1,7 @@
 /**
- * 音频引擎：BGM 播放 OGG 音频文件；SFX 由 WebAudio 振荡器实时合成。
+ * 音频引擎：BGM 播放 OGG 音频文件；界面音效（确认/取消/选择/暂停）播放
+ * assets/sfx/*.flac（纯 Python 由 WAV 转码生成，见 tools/sfx-assets/）；
+ * 其余战斗 SFX 仍由 WebAudio 振荡器实时合成。
  */
 
 /**
@@ -41,6 +43,27 @@ export const AUDIO_FILE_MAP = {
 export const AUDIO_CACHE_LIMIT = 2;
 
 /**
+ * 预渲染音效样本：语义键 → 原生 FLAC（48 kHz 立体声，K 加权短时 RMS 已归一）。
+ * 与实时合成的战斗音效共用 sfxGain；样本已按目标电平生成，故不再加增益节点。
+ * 高频触发类（shot/graze/enemy-*）由调用方节流或轮换 A/B，避免叠成噪声。
+ */
+export const SFX_FILE_MAP = {
+  ok: 'assets/sfx/confirm.flac',
+  cancel: 'assets/sfx/cancel.flac',
+  select: 'assets/sfx/select.flac',
+  pause: 'assets/sfx/pause.flac',
+  graze: 'assets/sfx/graze.flac',
+  'shot-a': 'assets/sfx/shot-a.flac',
+  'shot-b': 'assets/sfx/shot-b.flac',
+  'enemy-a': 'assets/sfx/enemy-a.flac',
+  'enemy-b': 'assets/sfx/enemy-b.flac',
+  'enemy-c': 'assets/sfx/enemy-c.flac',
+};
+
+/** 敌机开火提示的最小间隔（ms）：一轮弹幕只响一次，避免环弹/散弹叠成噪声 */
+const ENEMY_CUE_MIN_MS = 110;
+
+/**
  * 循环内播放位置纯函数：now 相对 startT 的偏移按 dur 取模回绕 ∈ [0, dur)。
  * 数据异常（非有限值 / dur≤0）返回 null。musicPosition 与 seekMusic 共用。
  * @param {number} now
@@ -79,6 +102,15 @@ export class AudioEngine {
     /** 当前曲目 AudioBuffer 与其时长（seekMusic 用；stopMusic 时清空 buffer） */
     this._musicBuf = null;
     this._musicBufDur = 0;
+
+    /** 预渲染音效样本缓存与在途解码 */
+    this._sfxBuffers = new Map();
+    this._sfxLoading = new Map();
+    this._sfxWarned = false;
+    /** 自机发弹 A/B 轮换（避免连射时单一样本疲劳） */
+    this._shotFlip = false;
+    /** 上次敌机开火提示时间（节流用） */
+    this._enemyCueT = -Infinity;
   }
 
   _musicTargetGain() {
@@ -115,8 +147,14 @@ export class AudioEngine {
     this._wireMusicBus();
 
     this.sfxGain = this.ctx.createGain();
-    this.sfxGain.gain.value = 0.4;
+    // 旧版 0.4：实测/试玩反馈整体偏小。0.9 ≈ 2.25×（+7 dB）；
+    // 压缩器（阈值 -18 dB、2.8:1）与 master 0.55 兜住峰值，不再额外加限幅。
+    this.sfxGain.gain.value = 0.9;
     this.sfxGain.connect(this.comp);
+
+    // 启动期就预解码 4 个界面音效（decodeAudioData 在 suspended 状态下也可用），
+    // 避免首次菜单操作落在解码完成之前。
+    void this._preloadSfx();
   }
 
   /**
@@ -325,9 +363,71 @@ export class AudioEngine {
     this._musicStartT = this.ctx.currentTime - clamped;
   }
 
+  /**
+   * 读取并解码一个界面音效样本（原生 FLAC）。
+   * 失败只告警一次并保持静音：音频不可用不应阻塞菜单输入。
+   */
+  _loadSfxBuffer(type) {
+    const path = SFX_FILE_MAP[type];
+    if (!path || typeof this.ctx?.decodeAudioData !== 'function') return Promise.resolve(null);
+    if (this._sfxBuffers.has(type)) return Promise.resolve(this._sfxBuffers.get(type));
+    if (this._sfxLoading.has(type)) return this._sfxLoading.get(type);
+    const pending = (async () => {
+      const res = await fetch(path);
+      if (!res.ok) throw new Error(`SFX load fail: ${path}`);
+      const buffer = await this.ctx.decodeAudioData(await res.arrayBuffer());
+      this._sfxBuffers.set(type, buffer);
+      return buffer;
+    })().catch((err) => {
+      if (!this._sfxWarned) {
+        this._sfxWarned = true;
+        console.warn('[audio] UI SFX sample unavailable; menu sounds stay silent:', err);
+      }
+      return null;
+    }).finally(() => this._sfxLoading.delete(type));
+    this._sfxLoading.set(type, pending);
+    return pending;
+  }
+
+  _preloadSfx() {
+    return Promise.all(Object.keys(SFX_FILE_MAP).map((type) => this._loadSfxBuffer(type)));
+  }
+
+  _playSfxSample(buffer) {
+    const src = this.ctx.createBufferSource();
+    src.buffer = buffer;
+    src.connect(this.sfxGain);
+    src.start(this.ctx.currentTime);
+  }
+
+  /**
+   * 敌机开火提示：按弹种分 A/B/C 三档，110 ms 节流。
+   * A=点弹/米弹，B=中弹/符弹，C=大弹/激光。纯装饰音，不影响逻辑/录像。
+   */
+  enemyShot(bulletType) {
+    if (!this.enabled) return;
+    const now = performance.now();
+    if (now - this._enemyCueT < ENEMY_CUE_MIN_MS) return;
+    this._enemyCueT = now;
+    const category = (bulletType === 'large' || bulletType === 'laser') ? 'c'
+      : (bulletType === 'medium' || bulletType === 'talisman') ? 'b' : 'a';
+    void this.sfx(`enemy-${category}`);
+  }
+
   async sfx(type) {
     if (!this.enabled) return;
     if (!(await this._ensureSafe())) return;
+    if (type === 'shot') {
+      type = this._shotFlip ? 'shot-b' : 'shot-a';
+      this._shotFlip = !this._shotFlip;
+    }
+    if (SFX_FILE_MAP[type]) {
+      const buffer = this._sfxBuffers.get(type);
+      // 启动期解码通常已完成；若首次点击更早到达则补载，本次静音而不阻塞输入
+      if (buffer) this._playSfxSample(buffer);
+      else void this._loadSfxBuffer(type);
+      return;
+    }
     const t = this.ctx.currentTime;
     const blip = (f, d, v, typ = 'square') => {
       const o = this.ctx.createOscillator();
@@ -356,29 +456,19 @@ export class AudioEngine {
         o.stop(tt + stopGap);
       });
     };
-    if (type === 'shot') blip(880 + SFX_RANDOM() * 200, 0.04, 0.04);
-    else if (type === 'bomb') {
+    if (type === 'bomb') {
       blip(120, 0.35, 0.12, 'sawtooth');
       blip(80, 0.4, 0.08, 'sine');
     } else if (type === 'hit') blip(200, 0.08, 0.05);
-    else if (type === 'graze') {
-      // 轻脆「擦」：短高音 + 轻微泛音，比旧版更可听
-      blip(1680 + SFX_RANDOM() * 220, 0.045, 0.045, 'sine');
-      blip(2400 + SFX_RANDOM() * 180, 0.03, 0.02, 'triangle');
-    }
     else if (type === 'dead') {
       blip(400, 0.25, 0.09, 'sawtooth');
       blip(200, 0.3, 0.08, 'sawtooth');
     } else if (type === 'item') {
       blip(660, 0.09, 0.05, 'sine');
       blip(990, 0.11, 0.045, 'sine');
-    } else if (type === 'ok') {
-      blip(523, 0.08, 0.05);
-      blip(784, 0.1, 0.05);
     } else if (type === 'extend') {
       arp([523, 659, 784, 1046], 'sine', 0.06, 0.06, 0.18, 0.2);
-    } else if (type === 'cancel') blip(300, 0.1, 0.04);
-    else if (type === 'letter') {
+    } else if (type === 'letter') {
       arp([523, 659, 784, 1046], 'triangle', 0.07, 0.05, 0.14, 0.16);
     }
   }

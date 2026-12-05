@@ -1,7 +1,7 @@
 /**
  * 音频：BGM 按需解码（启动不再全库预解码）后的缓存上限、并发播放与重试语义。
  */
-import { AudioEngine, AUDIO_CACHE_LIMIT } from '../js/audio.js';
+import { AudioEngine, AUDIO_CACHE_LIMIT, SFX_FILE_MAP } from '../js/audio.js';
 import { test, assert, assertEqual } from './assert.js';
 
 function deferred() {
@@ -106,4 +106,87 @@ test('playTrack：加载失败会记下待重试曲目，首次手势后 unlock 
   await engine.unlock();
   assertEqual(retried, 's1_boss');
   assertEqual(engine._pendingTrackId, null);
+});
+
+test('SFX：界面与战斗音效都使用 assets/sfx/*.flac 样本', () => {
+  assertEqual(
+    Object.keys(SFX_FILE_MAP).sort().join(','),
+    'cancel,enemy-a,enemy-b,enemy-c,graze,ok,pause,select,shot-a,shot-b',
+  );
+  for (const [type, path] of Object.entries(SFX_FILE_MAP)) {
+    assert(path.startsWith('assets/sfx/'), type + ' 路径应在 assets/sfx/');
+    assert(path.endsWith('.flac'), type + ' 应为原生 FLAC');
+  }
+});
+
+test('SFX：自机发弹 A/B 轮换，敌机火控按弹种分档且 110ms 节流', async () => {
+  const engine = new AudioEngine();
+  engine.enabled = true;
+  engine._ensureSafe = async () => true;
+  const played = [];
+  engine.ctx = {
+    currentTime: 0,
+    createBufferSource: () => {
+      const src = {
+        buffer: null,
+        connect() {},
+        start() { played.push(src.buffer); },
+      };
+      return src;
+    },
+    createOscillator: () => { throw new Error('sampled sfx must not synthesize'); },
+  };
+  engine.sfxGain = { connect() {} };
+  const shotA = { tag: 'a' };
+  const shotB = { tag: 'b' };
+  engine._sfxBuffers.set('shot-a', shotA);
+  engine._sfxBuffers.set('shot-b', shotB);
+  await engine.sfx('shot');
+  await engine.sfx('shot');
+  await engine.sfx('shot');
+  assertEqual(played.map((b) => b.tag).join(''), 'aba', 'A/B 交替播放');
+
+  const calls = [];
+  engine.sfx = async (type) => { calls.push(type); };
+  engine._enemyCueT = -Infinity;
+  engine.enemyShot('dot');
+  engine.enemyShot('large');           // 110 ms 内被节流
+  assertEqual(calls.join(','), 'enemy-a', '只响一次');
+  engine._enemyCueT -= 200;
+  engine.enemyShot('talisman');
+  engine._enemyCueT -= 200;
+  engine.enemyShot('laser');
+  assertEqual(calls.join(','), 'enemy-a,enemy-b,enemy-c', 'A/B/C 按弹种分档');
+});
+
+test('SFX：样本就绪时直接播放 buffer，不再走振荡器合成', async () => {
+  const engine = new AudioEngine();
+  engine.enabled = true;
+  engine._ensureSafe = async () => true;
+  const started = [];
+  engine.ctx = {
+    currentTime: 1.25,
+    createBufferSource: () => {
+      const src = {
+        buffer: null,
+        connect() {},
+        start(when) { started.push({ when, buffer: src.buffer }); },
+      };
+      return src;
+    },
+    createOscillator: () => { throw new Error('sampled sfx must not synthesize'); },
+  };
+  engine.sfxGain = { connect() {} };
+  const buffer = { duration: 0.36 };
+  engine._sfxBuffers.set('ok', buffer);
+  await engine.sfx('ok');
+  assertEqual(started.length, 1);
+  assertEqual(started[0].when, 1.25, '样本在当前 ctx 时间立即播放');
+  assertEqual(started[0].buffer, buffer);
+});
+
+test('SFX：无 decodeAudioData 上下文时安全返回 null', async () => {
+  const engine = new AudioEngine();
+  engine.ctx = {};
+  assertEqual(await engine._loadSfxBuffer('ok'), null);
 });

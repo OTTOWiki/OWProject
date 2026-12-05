@@ -204,12 +204,16 @@ export class HistoryScreen {
         } else {
           this.index += 1;
         }
+        this.audio.sfx('select');
         this.highlight();
         return true;
       }
       if (isNavPrev(e)) {
         e.preventDefault();
-        this.index = Math.max(0, this.index - 1);
+        if (this.index > 0) {
+          this.index -= 1;
+          this.audio.sfx('select');
+        }
         this.highlight();
         return true;
       }
@@ -217,6 +221,7 @@ export class HistoryScreen {
         e.preventDefault();
         this.focus = 'actions';
         this.actionIndex = isNavRight(e) ? 1 : 0;
+        this.audio.sfx('select');
         this.highlight();
         return true;
       }
@@ -234,9 +239,12 @@ export class HistoryScreen {
       if (this.focus === 'actions' && this.actionIndex === 0 && listBtns.length) {
         this.focus = 'list';
         this.index = listBtns.length - 1;
+        this.audio.sfx('select');
       } else if (actionBtns.length) {
+        const next = wrapIndex(this.actionIndex - 1, actionBtns.length);
+        if (this.focus !== 'actions' || next !== this.actionIndex) this.audio.sfx('select');
         this.focus = 'actions';
-        this.actionIndex = wrapIndex(this.actionIndex - 1, actionBtns.length);
+        this.actionIndex = next;
       }
       this.highlight();
       return true;
@@ -244,8 +252,10 @@ export class HistoryScreen {
     if (isNavRight(e) || isNavNext(e)) {
       e.preventDefault();
       if (actionBtns.length) {
+        const next = wrapIndex(this.actionIndex + 1, actionBtns.length);
+        if (this.focus !== 'actions' || next !== this.actionIndex) this.audio.sfx('select');
         this.focus = 'actions';
-        this.actionIndex = wrapIndex(this.actionIndex + 1, actionBtns.length);
+        this.actionIndex = next;
       }
       this.highlight();
       return true;
