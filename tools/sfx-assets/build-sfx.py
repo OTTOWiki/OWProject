@@ -847,10 +847,6 @@ def synth_enemy_c():
     return _normalize(_dc_block(_gate(out, gate_s=0.13)), TARGET_LUFS['enemy-c'])
 
 
-# 默认只重建 UI 四音；战斗六音由 tools/sfx-assets/from-th20-refs.py
-# 从 TH20 原作 SE 加工（保留 BUILDERS 中的旧合成实现仅供 --only 对照）。
-UI_NAMES = ['confirm', 'cancel', 'select', 'pause']
-
 BUILDERS = {
     'confirm': synth_confirm,
     'cancel': synth_cancel,
@@ -1347,7 +1343,7 @@ def main(argv=None):
     parser.add_argument('--analyze', action='store_true',
                         help='只打印感知描述子（不做优化、不写文件）')
     args = parser.parse_args(argv)
-    names = [n.strip() for n in args.only.split(',') if n.strip()] or UI_NAMES
+    names = [n.strip() for n in args.only.split(',') if n.strip()] or list(BUILDERS)
     unknown = [n for n in names if n not in BUILDERS]
     if unknown:
         parser.error('unknown sfx: ' + ', '.join(unknown))

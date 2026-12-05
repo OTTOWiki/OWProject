@@ -16,23 +16,12 @@
 > 禁止事项中包含「スクリーンショット、プレイ動画以外のゲーム素材を使用、公開する行為」（使用 / 公开截图与游玩视频以外的游戏素材）。
 > 原作 BGM 属于「截图、游玩视频以外的游戏素材」。若对外发布本游戏，**建议**将 BGM 替换为同人编曲、已获授权的音源，或就原作音乐使用方式单独联系上海爱丽丝幻乐团；不要将本目录内的原作音乐文件再用于其他项目。
 
-## 音效（`assets/sfx/*.flac`）
+## 界面音效（`assets/sfx/*.flac`）
 
-- **UI 四音**（confirm/cancel/select/pause）：由 `tools/sfx-assets/build-sfx.py`
-  以纯 Python + numpy/scipy 程序化合成（物理模态/FDN/感知反解 + 内置 FLAC 编码），
-  **不含第三方采样**，为本项目原创程序产物，随代码以 **GPL-3.0-or-later** 授权。
-  `pause.flac` 的旋律引用网络梗「114514」主题动机（1 1 4 5 1 4），以程序化
-  钢片琴/音乐盒音色演奏，不含第三方录音/采样。
-- **战斗六音**（graze/shot-a/shot-b/enemy-a/enemy-b/enemy-c）：参考并加工自
-  **东方 Project 原作游戏 TH20 的 SE**（版权归上海爱丽丝幻乐团 / ZUN）。
-  加工脚本 `tools/sfx-assets/from-th20-refs.py` 只做裁剪、重采样、去直流、
-  淡入淡出、立体声化与电平归一；原作 WAV 源文件**不随仓库分发**。
-  这些音效**不随代码 GPL 授权**，仅作为同人二次创作使用；对外发布/再利用时
-  请自行确认授权边界，或换回 `build-sfx.py` 的合成实现/自有素材。
-  （与 `assets/bgm/` 中东方原作 BGM 的处理方式一致。）
-- 生成/加工可复现：`python3 tools/sfx-assets/build-sfx.py`（UI 四音）、
-  `python3 tools/sfx-assets/from-th20-refs.py --ref-dir <dir>`（战斗六音）；
-  声学依据、规格与自检见 `tools/sfx-assets/README.md`。
+- 来源：`tools/sfx-assets/build-sfx.py` 以**纯 Python 标准库**程序化合成（加法/减法合成 + 滤波噪声 + 内置 FLAC 编码），**不含任何第三方采样**，不是从东方原作提取的游戏素材。
+- 授权：这些音效为本项目原创程序产物，随代码以 **GPL-3.0-or-later** 授权（全文见仓库根目录 `LICENSE`）。
+- `pause.flac` 的旋律引用网络梗「114514」主题动机（1 1 4 5 1 4 = do do fa sol do' fa），以程序化钢片琴/音乐盒音色演奏（整数谐波列，无金属非谐分音），不含第三方录音/采样。
+- 生成可复现：`python3 tools/sfx-assets/build-sfx.py`；声学依据、规格与自检说明见 `tools/sfx-assets/README.md`。
 
 ## 立绘 / 背景 / 其余图像
 
