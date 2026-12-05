@@ -15,7 +15,7 @@
 - 最终截图与对比报告放 `.local-evidence/`（gitignored，不属于运行时产物），用户看过后再清理；工作副本只放 `.worktrees/`。
 - 交付时提供已验证的 active preview URL 与入口路由。
 - TH20 原始资源解包只保留在 `.local-evidence/th20-original/`，产品图用独立参数绘制，不复制原像素。
-- 视觉验收中的本机 WebView / 实机数字（见 [`ponytail-audit-2026-11-28.md`](./ponytail-audit-2026-11-28.md)）只代表该设备。
+- 视觉验收中的本机 WebView / 实机数字（见 [`archive/quality-audit-2026-11-28.md`](./archive/quality-audit-2026-11-28.md)）只代表该设备。
 
 ## 3. TH20 调研环境（⚠️ 原 `.scratch/README.md` 内容）
 

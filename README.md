@@ -2,7 +2,8 @@
 
 基于 HTML5 Canvas 的东方风弹幕 STG（纯前端，无打包步骤）。
 
-> **开发 / 贡献**：流程与红线见 [`CONTRIBUTING.md`](./CONTRIBUTING.md)，架构与 Agent 约定见 [`AGENTS.md`](./AGENTS.md)，文档与任务状态索引见 [`docs/README.md`](./docs/README.md)。  
+> **开发 / 贡献**：贡献流程与红线见 [`CONTRIBUTING.md`](./CONTRIBUTING.md)，Agent 入口与文档路由见 [`AGENTS.md`](./AGENTS.md)，文档索引见 [`docs/README.md`](./docs/README.md)。
+>
 > **禁止直推 `main`**：一律功能分支 + Pull Request。
 
 ## 运行

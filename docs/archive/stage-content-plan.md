@@ -1,6 +1,6 @@
 # 关卡内容系统 — 改进方案（波次脚本 runner + 敌机原型表）
 
-> **状态：已归档（2026-11-28）** — B1 黄金哈希已完成；B0 的 `installWaveScript` 落地后因运行时零调用被清理；B2 完成 53/62 后停；B3–B5 未做。现行章节写法见 `AGENTS.md` 与 `js/stages/_shared.js`（`installMidWave` 等）。 ⚠️ 本文含仅本机可复现的调研/实测信息，非仓库可复现（见 docs/local-environment.md）。
+> **状态：已归档（2026-11-28）** — B1 黄金哈希已完成；B0 的 `installWaveScript` 落地后因运行时零调用被清理；B2 完成 53/62 后停；B3–B5 未做。现行章节写法见 [`../architecture.md`](../architecture.md) 与 `js/stages/_shared.js`（`installMidWave` 等）。 ⚠️ 本文含仅本机可复现的调研/实测信息，非仓库可复现（见 docs/local-environment.md）。
 
 > 日期: 2026-10-05
 > ⚠️ 参考: `~/Touhou20` 的 `gameplay/`（EnemyController / 实体 opcode）、`ecl_vm/`（通用指令 VM）、`scripts/recovered/ecl/`（**真实关卡内容**）、`audit/ecl_opcode_coverage.md`。参考仓库**全程只读**。
@@ -233,11 +233,11 @@ export function chapter_a4_mid_1(g) {
 > 状态（2026-11-28 核对）：B0/B1 已完成，B0 的 runner 后因运行时零调用被清理；B2 完成 53/62；B3–B5 未开始。EX 62 个 pattern 中 53 个已迁 `spawnArch`（0–31：29、32–61：24），其余 9 个为纯弹幕墙/激光/回场移动，按设计保留 raw script 到 `archetypes.js`。黄金哈希已覆盖 spawn 帧号、敌机 script 开火与 600 帧最终状态。
 | **B3** | `a4..b6/mid.js`（约 60 处），此时原型表已稳定 | 中等体量，逐文件提交 |
 | **B4** | `s1/s2/s3`（`s1_alice.js` 的 `installWave` 试点） | 接通 `stageContext` |
-| **B5** | 文档同步：`AGENTS.md` 的「新章节」配方、`docs/refactor-queue.md` | 文档与代码一致 |
+| **B5** | 文档同步：`AGENTS.md` 的「新章节」配方、`refactor-queue.md` | 文档与代码一致 |
 
 **明确不动**：
 - **Boss / Letter 的 `pushBossRef` + `timer` 内联脚本**（`ex_shared.js`、各 `letters.js`）——它们本质是 per-frame 状态机，`timer` 已经是正确抽象；
-- **`continuous` 逃生口**——`docs/refactor-queue.md` 的 T06 修过「wave 早 return 卡住次级系统」，迁移时若把 `continuous` 塞进 `onWave` 门控就会**复发**；
+- **`continuous` 逃生口**——`refactor-queue.md` 的 T06 修过「wave 早 return 卡住次级系统」，迁移时若把 `continuous` 塞进 `onWave` 门控就会**复发**；
 - **两处 `Math.random()` 的合并**（见 §5.1）。
 
 ---
@@ -264,7 +264,7 @@ export function chapter_a4_mid_1(g) {
 3. **`spawnAimed` / `spawnRingAt` 的次数口径**：按 `name(` 计 169/101，按标识符计 260/120（含 `spawnAimedLaser` 前缀）。本文用「带 `(` 的调用」口径，结论不受影响。
 4. **TH20 侧结论只到"存了什么数据/代码怎么写"**，不到"原版某关实际跑起来逐帧如何"——`README.md:11` 明确整局 1:1 验收仍在进行，`ecl_opcode_coverage.md:47-51` 明确静态覆盖不等于语义或整局一致。
 5. **`common.ecl` 是否真死**：能证明（a）1010–1013 在原版分发表指向默认返回、（b）已恢复 C++ 全仓无引用；**未恢复的加载路径无法排除**。
-6. 未评估本方案与 `docs/refactor-queue.md` 已完成项（T14 / E03 / E07）的**正交性**——迁移前应先确认没有半途的 `installWave` 试点会被覆盖。
+6. 未评估本方案与 `refactor-queue.md` 已完成项（T14 / E03 / E07）的**正交性**——迁移前应先确认没有半途的 `installWave` 试点会被覆盖。
 
 ---
 

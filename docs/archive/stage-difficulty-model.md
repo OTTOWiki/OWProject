@@ -1,6 +1,6 @@
 # 每面难度与体量对比模型（TH20 ↔ 本作）
 
-> ⚠️ **状态：已归档（2026-11-28）** — 2026-10-05 一次性对比模型与数据快照；外部参考 `~/Touhou20` 只读且可能缺失，复算方法见 [`.scratch/README.md`](../../.scratch/README.md)。 ⚠️ 本文含仅本机可复现的调研/实测信息，非仓库可复现（见 docs/local-environment.md）。
+> ⚠️ **状态：已归档（2026-11-28）** — 2026-10-05 一次性对比模型与数据快照；外部参考 `~/Touhou20` 只读且可能缺失，复算方法见 [`../local-environment.md`](../local-environment.md) §3。 ⚠️ 本文含仅本机可复现的调研/实测信息，非仓库可复现（见 docs/local-environment.md）。
 
 > 日期: 2026-10-05
 > ⚠️ 参考: `~/Touhou20`（**只读**）的 `scripts/recovered/ecl/`（真实关卡内容）、`bullet_system/style_data.cpp`（弹种半径）、`ecl_vm/`、`player_entity/collision.cpp`。

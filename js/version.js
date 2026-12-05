@@ -5,11 +5,11 @@
  * - GIT_HASH：来自 js/git-hash.js（仓库为空；CF 部署构建时注入短哈希）
  * - VERSION_LABEL：有合法 hash → `v{NAME}.{hash}`，否则 `v{NAME}`
  *
- * 见 AGENTS.md「版本号与发版流程」与 tools/inject-deploy-hash.mjs
+ * 见 docs/architecture.md（版本与发版）与 tools/inject-deploy-hash.mjs
  */
 import { DEPLOY_GIT_HASH } from './git-hash.js';
 
-export const VERSION = 327;
+export const VERSION = 328;
 
 /** 展示用语义版本段（无 v 前缀），以本文件常量值为准 */
 export const VERSION_NAME = '0.5.0';

@@ -1,0 +1,91 @@
+# 测试与调试（Testing）
+
+> 状态：现行测试与 CI 约定（随代码更新）
+
+范围：本地运行、Debug、自动测试、CI、手测与文档漂移复核。改动类型 → 最小验证/文档更新动作的映射表由 [`AGENTS.md`](../AGENTS.md) 维护，本文不重复。架构/状态机见 [architecture.md](./architecture.md)，玩法契约见 [gameplay.md](./gameplay.md)。
+
+## 本地运行
+
+- 必须经 HTTP 服务打开（ES Module + Three.js CDN）：`npx --yes serve .` 或 `python -m http.server 8080`；不要双击 `index.html`。
+- 无打包步骤、无 npm 运行时依赖；改 JS/CSS/HTML 后刷新即可。Node 20+（CI 用 26），Node 仅测试与 hooks 需要。
+
+## 首次克隆（Git hooks）
+
+| 项 | 行为 |
+|----|------|
+| 安装 | `npm run hooks:install` → 设置 `core.hooksPath=.githooks`（本机配置，每个工作副本跑一次） |
+| 普通 commit | pre-commit 将 `js/version.js` 的 `VERSION` +1 并入**同一次**提交 |
+| 跳过 | `git commit --no-verify` |
+| 不 +1 | `amend` / `rebase` / `merge` / `cherry-pick` / `revert` 过程中 |
+| amend 识别 | pre-commit 读父进程命令行（`/proc` 或 `ps`）识别；两者都不可用时按普通提交 +1 |
+
+## Debug
+
+| 入口 | 说明 |
+|------|------|
+| `owDebug()` / `owDebug(false)` | 开/关调试面板（首次开启才加载 Tweakpane CDN，不写 localStorage） |
+| `owDebug.help()` | 控制台用法 |
+| `owDebug.set({ invincible, lockLives, lockBombs, timeScale, skipDialogue })` | 改调试选项 |
+| `owDebug.softJump(129)` | 软跳章节 id（保留分数资源；EX 起 id 129） |
+| `owDebug.showcase()` | 弹种调试台：9 种弹陈列 + 真实判定可视化（调试章节 9001） |
+| `owDebug.hitstop(0.5)` | 强制停帧（≤1s，回归自测） |
+| `owDebug.kill()` | 清敌 + 清弹 + 本章成功 |
+| 热键 | `F8` 面板、`F9` 循环加速 |
+| URL 参数 | `?bulletdebug=1` 直接进弹种调试台；`?bulletart=0` 强制程序化弹幕外观；`?bulletartdir=<dir>` 覆盖弹幕贴图目录（本地预览素材） |
+
+实现：`js/debug.js`、`js/debugBullets.js`；完整 API 另含 `jump/next/clear/life/bomb/edit/route/state`，以 `owDebug.help()` 为准。
+
+## 自动测试
+
+| 命令 | 作用 |
+|------|------|
+| `npm test` | 分发入口 `test/run-tests.mjs`：优先 `bun test`（`test/run-bun.test.mjs`）；无 bun 退 Node：`check-syntax` + `run-node` |
+| `npm run test:unit` | Node 单测/冒烟（`test/run-node.mjs`，经 `test/assert.js` 桥接 `node:test`） |
+| `npm run test:syntax` | `node --check` 覆盖 `js/` `test/` `functions/` `tools/`，并校验相对 import 目标文件存在 |
+| `npm run test:bun` | 强制 `bun test test/run-bun.test.mjs` |
+| `npm run test:e2e` | Playwright e2e（`playwright.config.mjs` + `test/e2e/*.spec.js`；devDependency 仅 `@playwright/test`，不进浏览器产物） |
+| 浏览器 | serve 后打开 `/test/`：`test/index.html` → `run.js` + `cases.js`，并读取 `test-results/e2e.json` 展示 e2e 结果（`test/e2e-results.js`） |
+
+- 分文件：`test/cases-*.js` 为用例模块，`test/cases.js` 统一 import；当前 **32 个用例模块**（以 `test/cases.js` 的 import 为准），覆盖配置/弹幕/碰撞/章节/存档/录像/触控/背景/音频/性能绘制等。
+- CLI 不 import Three；`cases-load.js` 仅浏览器动态 import 主模块；`cases-functions.js` / `cases-syntax.js` 仅 Node（浏览器不加载 `functions/` 与 `check-syntax.mjs`）。
+- E2E：`playwright.config.mjs` 单 worker、webServer `npx --yes serve . -l 3000`（`reuseExistingServer`，复用已有 3000 端口）、JSON reporter 写 `test-results/e2e.json`；spec：`test/e2e/` 下 boot / smoke / menu / game / hud / touch / mobile-landscape / replay / settings / ranking-nomiss / loading-petals（公共助手 `helpers.js`）。
+- E2E 就绪助手：可恢复资源失败时点击真实「继续进入」并等待初始化与菜单入场；核心程序失败直接抛出真实加载状态——两分支由 `boot.spec.js` 覆盖。本地首次跑 e2e 需 `npx playwright install chromium`。
+
+## CI
+
+| 项 | 契约 |
+|----|------|
+| 工作流 | `.github/workflows/test.yml`：两个 job — `Test`（`npm test` 逻辑，Node 26，每次 push/PR 都跑）+ `E2E`（`npm ci` + Playwright Chromium，上传 `test-results` Artifact） |
+| E2E 范围 | 普通 PR 跑必过子集 `test/e2e/boot.spec.js` + `test/e2e/game.spec.js`（约数分钟）；PR 加 `run-e2e` 标签或 `workflow_dispatch` 跑全量（约 14–16 分钟） |
+| 合并门禁 | 见 [`CONTRIBUTING.md`](../CONTRIBUTING.md)（required checks：`Test` + `E2E` + `CodeRabbit`）；逻辑加测进 `Test` job，浏览器加测进 E2E |
+| 合入 | 一律功能分支 + PR（见 [`CONTRIBUTING.md`](../CONTRIBUTING.md)），required checks 全绿才合并 |
+
+## 新增测试约定
+
+1. 逻辑测试新建 `test/cases-<name>.js`，并在 `test/cases.js` 加一行 import；参考 `test/assert.js`、`cases-stages.js`（章节 id / dialogue 键 / letterTime）与 `cases-storage-spawn.js`（spawn API / 难度缩放）。
+2. 纯函数/契约优先；不启主循环、不依赖 DOM（页面级行为放 `test/e2e/*.spec.js`）。
+3. CLI 用例不得 import Three；按现有 `cases-load.js`（仅浏览器）、`cases-functions.js` / `cases-syntax.js`（仅 Node）的 `isBrowser` 分支处理平台差异。
+4. 新增相对 import 由 `npm run test:syntax` 自动校验；新增 e2e 交互须能在 `playwright.config.mjs` 的 webServer 下重跑。
+
+## 手测清单（改动涉及玩法/UI 时）
+
+- 开局 → 第一章 → 暂停/继续/回标题；Story 换章与路线触发。
+- Bomb / Miss / 决死 Bomb；击破掉落、擦弹 Edit、中弹与结算与改前一致。
+- 换面：过渡等待/冻结、章标题与结算条、对话衔接；改弹幕则打相关章（A4/A5 Letter、EX 道中 → 中 Boss → van 符卡）。
+- 练习结束 → 重试/回菜单；Story Game Over → 续关/重试/入榜；Nomiss 被弹重开当前章、进度续接。
+- 各菜单键盘焦点与 Esc/返回只触发一次音效；设置/键位、排行榜、录像保存/回放/导入导出。
+- 触屏横屏：全屏拖动、低速、Item/Bomb/暂停；失焦/切后台后不粘键；关闭移动端限速后标记「作弊」。
+- 与原作手感对照：射击、Bomb、擦弹 Edit、Item 消弹得分与改前一致（体感 + 同操作得分大致相同）。
+- 结果写进 PR 手测要点；自动测试绿不等于可合并结束。
+
+## 文档漂移复核（Agent Review）
+
+改完代码、用户确认任务完成后，派 Review Subagent 对照本次 diff 检查：
+
+1. 目录树与模块职责：新路径是否补、死路径是否删（[architecture.md](./architecture.md) 模块表）；根 `README.md` 只在项目简介/运行/授权变化时更新。
+2. 状态机 / `Game.mode` / 难度 / 菜单是否与 `index.html` + `js` 一致（[architecture.md](./architecture.md)、`js/startMode.js`、`js/ui.js`）。
+3. 数值与流程是否仍写死了已变更的常量：应写「见 `js/config.js`」或改成现值（[gameplay.md](./gameplay.md)、[architecture.md](./architecture.md)）。
+4. `AGENTS.md` 的「变更路径 → 最小验证 / 文档动作」映射表是否仍准确（路径、验证命令、对应文档指针）。
+5. 贡献红线/流程若有变，同步 [`CONTRIBUTING.md`](../CONTRIBUTING.md)；测试入口/CI 变化检查本文件。
+6. 有漂移则就地改文档，不另开「以后再写」的 TODO；不相关的长篇历史说明直接删，保持文档可扫读。
+7. 文档只写当前状态：不写修改过程、历史对比、Agent 痕迹；文档维护规则见 [docs/README.md](./README.md)。
