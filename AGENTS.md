@@ -58,7 +58,7 @@ npm run test:e2e     # Playwright（改 E2E 或关键流程时）
 ## Agent 交付基线
 
 - 一次一件事：一个 PR 一个目标，原子提交；不把无关重构混进同一 PR。
-- 需求口径有歧义（`#N` 编号、`×N` 量词、时长口径等）时，先用一次 `ask_user_question` 问清再动手；不要靠翻仓库/历史猜需求。
+- 需求口径有歧义（`#N` 编号、`×N` 量词、时长口径等）时，先问清再动手；不要靠翻仓库/历史猜需求。
 - 行为变化（难度/弹幕/流程/UI 可见变化）在 PR 说明里写清，并附手测要点。
 - 提交/推送前按上表完成验证；合并 required checks 见 [`CONTRIBUTING.md`](CONTRIBUTING.md)（作者可自合）。
 - 玩家可见玩法说明以游戏内 Manual 为准（`js/config.js` 的 `MANUAL_CHAPTERS`）；玩家可见文案规则见 `docs/ui-visual.md`。
