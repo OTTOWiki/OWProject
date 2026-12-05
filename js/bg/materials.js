@@ -6,7 +6,7 @@
  * - 透明 strip：灰度 + alpha 的剪影/雾/云/浪/枝，染色保留 alpha 形状。
  *
  * 素材文件由 tools/bg-assets/build-assets.sh 处理并记录来源（assets/NOTICE.md）。
- * 设计说明：docs/level-background-redesign.md §5。
+ * 设计说明：docs/level-backgrounds.md。
  */
 
 /** @type {Record<string, {path: string, tile: boolean}>} */

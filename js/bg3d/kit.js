@@ -11,7 +11,7 @@
  * - 材质纹理为程序化生成（Canvas → sRGB/线性），不新增外部素材依赖；
  * - 现有素材（绘制绘卷 plate / 材质 strip）继续作为「真实表面上的绘卷/壁毯/招牌」使用。
  *
- * 设计说明：docs/level-background-redesign.md §8。
+ * 设计说明：docs/level-backgrounds.md。
  */
 import { THREE } from '../backgrounds/threeLoader.js';
 import { makeTextTexture } from '../backgrounds/textTexture.js';

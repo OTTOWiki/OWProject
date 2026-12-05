@@ -2,7 +2,7 @@
  * 外围舞台底材切换（`#stage-bg` + `#stage-bg-next` 双层交叉淡入）。
  * 每面一张 1600×1000 暗色印刷底材；加载失败时保持 `.game-backdrop` 的 battle-print 兜底。
  * 与版面 3D 场景的过渡（stage3d present pass）同时发生，但两者独立降级。
- * 设计说明：docs/level-background-redesign.md §3.4 / §9。
+ * 设计说明：docs/level-backgrounds.md。
  */
 import { backdropFor } from '../bgModes.js';
 

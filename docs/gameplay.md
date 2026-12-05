@@ -1,0 +1,65 @@
+# 玩法与操作（Gameplay）
+
+> 状态：现行玩法契约（随代码更新）
+
+范围：玩法机制与输入。状态机、`Game.mode`、菜单入口与存档见 [architecture.md](./architecture.md)；弹幕、背景、HUD、界面的视觉与音频表现见 [ui-visual.md](./ui-visual.md)。数值/文案以 `js/config.js` 为准，本文只固定契约与落点。
+
+## 核心机制
+
+| 机制 | 现行契约 | 实现 |
+|------|----------|------|
+| 章节 Perfect | 章节成功且无 Miss/Bomb、非脚本异常 → 章分结算 ×`BALANCE.chapterPerfectMul`（1.05）；Letter 超时/限时失败不发（`success=false`） | `chapterFlow.js finishChapter`、`chapterEnd.js` |
+| 擦弹 → Edit | 擦弹 `+BALANCE.editPerGraze×grazeMul`；Boss/midboss 战再 ×`BALANCE.editPerGrazeBossMul`（2），`bossRef` 死亡立即回落；满 `BALANCE.editMax`（100）且不在被弹审核中（`arbitration<=0`）按 Item → 以自机为圆心 `BALANCE.editClearRadius`（150）消弹掉道具 | `gameCombat.js`、`patterns.js clearBulletsToItems` |
+| 消弹与道具 | 每 `BALANCE.clearDropEvery`（3）颗被消敌弹掉 1 个道具（15% 升级 `scoreL`），每颗仍结算 `BALANCE.score.clearBullet`；场上道具 ≥`BALANCE.itemLiveCap`（480）时 `spawnItem` 静默丢弃 | `patterns.js`、`gameCombat.js spawnItem` |
+| 决死窗 | 被弹进入 `BALANCE.deathBombWindow`（0.28s）审核窗，窗内可 Bomb 救回，否则判 Miss；决死 Bomb 计入 `stats.deathbombs` | `gameCombat.js hitPlayer/miss` |
+| 屏外剔除 | 敌弹出生 `cullGrace=0.08s` 内不剔除；速度仍指向场内时保留（回场弹/雨弹第一帧不消失）；敌方激光未传 `life` 时不按时间销毁，只靠出屏 | `entities.js Bullet.update/_cullAllowed` |
+| Unstable | 章节 `unstable: true` 时从 `UNSTABLE_POOL` 不放回抽取并合并：后三面（A/B 4–6 面）与 EX 叠 2–3 个，其余 1 个；实时生效 `atkMul/scoreMul/fog/noBomb/bombCost`，负面效果在章 NMNB 结算按 `compMul` 补偿 | `config.js`、`chapterFlow.js startChapter` |
+| Combo | 击破 +1、窗口 `BALANCE.combo.window`（3s）；实时得分 ×(1+`BALANCE.combo.perPercent`×combo)（每连击 +1%），只乘实时得分、不计入 `baseScore`；版面与 HUD 同显连击/倍率/剩余窗口 | `gameCombat.js addScore`、`gameDraw.js`、`hud.js` |
+| 续关 | 每次 Game Over 先过成绩排行；`continuesLeft=BALANCE.continue.max`（2，练习/Nomiss 除外）时可「继续」：残机/Bomb=`BALANCE.continue.lives/bombs`（2/2）、`score/baseScore` 清零（hiscore 保留）、排行榜标「续」、`game.recording=false` 不再录像 | `chapterFlow.js finalizeGameOver`、`gameOverlay.js` |
+| 默认资源 | 开局 4 残 4 Bomb（`BALANCE.startLives/startBombs`，上限 `maxLives/maxBombs`=8）；Stage Select 全开放不锁关 | `config.js`、`game.js` |
+| Nomiss | `miss()` 被 `nomissRestart` 劫持：不扣残机、不 Game Over，回滚进章快照（分数/资源/combo/edit/Unstable）并回带 BGM，重开当前章；生命道具禁用；进度写 `gunwei_nomiss_progress`；不录像、不入榜 | `gameCombat.js nomissRestart`、`chapterFlow.js startChapter` |
+| 排行榜条目 | 条目含 `score`、`duration`（秒）、`furthestChapterId`、`stageReached`（`chapterLabel.js` 从章节数据生成）、`continued`、`cheat`；练习/Nomiss 不入榜 | `chapterFlow.js submitRanking`、`ranking.js` |
+
+## 自机 / 难度
+
+| 项 | 契约 |
+|----|------|
+| 自机 | `PLAYER_DEFS`：`yinquan` 饮泉思源、`shama` 誓约沙玛；操作与火力机制同源，剧情与 5 面对手随自机切换（`js/stages/a5/letters.js`） |
+| 常规难度 | `easy` / `normal` / `hard` / `lunatic`；中文名（这么菜啊 / 白银 / S6第一个王者 / 职业选手）与参数均以 `DIFFICULTIES` 为准 |
+| Extra 难度 | `DIFFICULTIES.extra`：参数复制 `lunatic`、文案独立；仅 `mode==='extra'`（Extra Start / Stage Select EX）可选（`startMode.js extraDifficultyIds`） |
+| 缩放字段 | 难度只缩 `bulletSpeed` / `fireInterval` / `spawnMul` / `bulletCount` / `grazeMul` / `scoreMul`；残机/Bomb/决死窗/资源掉落全难度共用 `BALANCE` |
+| 资源与敌血 | Extend/掉落见 `BALANCE.resource`；敌血写在 `js/stages/*`，经 `spawnScale.applyEnemyDifficulty(e, enemyHpMul)` 缩放，当前全难度 `enemyHpMul=1`（`game.js`） |
+
+## 弹种
+
+| 类型 | 判定半径 `r` | 绘制尺寸 `w×h` | 备注 |
+|------|--------------|----------------|------|
+| `dot` | 3 | 8×8 | 基础弹 |
+| `rice` | 2 | 12×6 | 常态固定黑白/银白金属外观，强制不使用弹色 tint；擦弹紫光提示保留 |
+| `talisman` | 4 | 16×8 | 朱印层不 tint |
+| `medium` | 6 | 16×16 | |
+| `large` | 12 | 32×32 | |
+| `laser` | 5 | 10×80 | 敌激光未显式传 `life` 时不按时间销毁，只靠出屏 |
+
+- 判定半径在 `entities.js hitR()`，绘制尺寸在 `visualSize()`；视觉尺寸可大于判定，判定以 `entities.js` / `collision.js` 为准。
+- 视觉：`js/draw/bulletArt.js` 把 `assets/bullets/` 灰度 body/hi 按弹色合成（halo×弹色 → body×弹色 multiply → seal → hi screen）并缓存 sprite；贴图未载入或 `?bulletart=0` 时回退程序化绘制。视觉细节见 [ui-visual.md](./ui-visual.md)。
+- 运动修饰符：`spin` / `accel` / `gravity` / `homing` 为持续性；可传 `tSpin` / `tAccel` / `tGravity` / `tHoming`（秒）限定时长，不传 = 永久，到期自动清除（`entities.js _tickMods`）。
+
+## 操作
+
+| 动作 | 桌面默认 | 触屏 |
+|------|----------|------|
+| 移动 | 方向键 / WASD（对角归一化） | 版面全屏相对拖动：位移 ×`TOUCH_DRAG_SCALE`（0.5 硬约束），按绝对目标跟随 |
+| 低速 | Shift | 按住「低速」操作条 |
+| Shot / Bomb / Item | `Z` / `X` / `C`（`DEFAULT_KEYS`） | 自动射击；Item/Bomb 单次指针按下 |
+| 暂停 | `Esc` | 「暂停」按钮 |
+
+- 触屏移动事件面是 `#screen-game` 全屏（按钮/叠加层/面板控件除外）；首个触点独占手势，附加触点不重置；相对按下点拖动 ×0.5 生成绝对目标，自机按桌面同速平滑追平，抬手/取消/失焦立即停止并释放移动/射击；取消或拖动不产生轻点（Item/Bomb/Pause 为单次指针动作，低速键按住/释放成对）；无死区、方向连续，不做 8 向离散映射；低速只由低速键触发。关闭移动端限速后拖动仍生效，但写入作弊标记（回放/排行标「作弊」）。（`input.js`、`entities.js Player.update`）
+- 键位重绑：拒绝保留键（方向键、WASD、Enter、Esc、Space）与其它动作已占用的键，设置页提示行反馈；对局暂停中打开设置不可改键（回主菜单再改）；保存后 `main.js onSettingsChange` 调 `Input.reloadKeys()` 立即同步（`ui.js keyBindError`）。
+- 单击发射：录制中切换本局不生效（设置仍持久化、下一局生效），回放中不应用，保证录像头 `shotToggleMode` 与全程帧一致（`game.js applySettings`）。
+- 坐标系/视口硬约束（`450×600`、移动端 0.5 viewport、仅横屏、触控映射）见 [architecture.md](./architecture.md)。
+
+## 相关文档
+
+- 状态机 / `Game.mode` / 菜单入口 / 存档：[architecture.md](./architecture.md)
+- 弹幕、背景、HUD、界面的视觉与音频：[ui-visual.md](./ui-visual.md)

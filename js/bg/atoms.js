@@ -8,7 +8,7 @@
  * - 坐标为逻辑像素（450×600），不读写 DOM。
  *
  * 场景专属原子放在 `js/bg/scenes/<stage>.js`，本文件只放可复用部件。
- * 设计说明：docs/level-background-redesign.md。
+ * 设计说明：docs/level-backgrounds.md。
  */
 import { createRng } from '../rng.js';
 

@@ -1,6 +1,6 @@
-# Ponytail 全仓审计报告 — OWProject
+# 全仓质量审计报告（2026-11-28）— 已归档
 
-> **状态：待处理（2026-11-28）** — 一次性审计，49 项发现未排期；基线 `main` @ `aa3228c`，其后 23 个提交已修复部分项（音频按需解码、回放校验、WebGL 资源、E2E 门禁等），开工前先按当前 `main` 复核。分诊后的任务写入 [`refactor-queue.md`](./refactor-queue.md) 或另立阶段。 ⚠️ 本文含仅本机可复现的调研/实测信息，非仓库可复现（见 docs/local-environment.md）。
+> **状态：已归档（2026-12-05）** — 一次性审计报告，49 项发现未排期，**不是现行规格**；基线 `main` @ `aa3228c`（VERSION 295 / VERSION_NAME `0.5.0`），审计后 `main` 已前进多个提交，开工前须按当前 `main` 复核。分诊后的任务按 [`../README.md`](../README.md) 维护规则落到现行文档或新方案。 ⚠️ 本文含仅本机可复现的调研/实测信息，非仓库可复现（见 [`../local-environment.md`](../local-environment.md)）。
 
 - 日期：2026-11-28
 - 基线：`main` @ `aa3228c`（VERSION 295 / VERSION_NAME `0.5.0`）

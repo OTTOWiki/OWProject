@@ -3,7 +3,7 @@
  * 剧情：van♂ 的键政灌入数据洪流；OTTOWiki 词条被批量覆写，强度收敛但覆写仍在继续。
  * mid：被覆写的巨大「词条门」+ 漂浮页面碎片 + 二进制雨 + 数据漩涡。
  * boss：漩涡加速、全屏覆写文字闪烁、门崩解。
- * 设计说明：docs/level-background-redesign.md §4。
+ * 设计说明：docs/level-backgrounds.md。
  */
 import { sceneDefaults } from '../schema.js';
 import { STAGE_PALETTES } from './_stub.js';

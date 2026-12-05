@@ -1,6 +1,6 @@
 # 道具 / 得分 / 进度 / 排行 / 存档 — 改进方案
 
-> **状态：已归档（2026-11-28）** — A1–A8 已完成（A5/A6 于 2026-11-28 收尾，A7 只落了 `duration`、`slowPercent` 未做）；A9 用户决定不做；M2 可选未做。现行数值与行为以 `js/config.js` 和 `AGENTS.md` 为准。 ⚠️ 本文含仅本机可复现的调研/实测信息，非仓库可复现（见 docs/local-environment.md）。
+> **状态：已归档（2026-11-28）** — A1–A8 已完成（A5/A6 于 2026-11-28 收尾，A7 只落了 `duration`、`slowPercent` 未做）；A9 用户决定不做；M2 可选未做。现行数值与行为以 `js/config.js` 与 [`../gameplay.md`](../gameplay.md) 为准。 ⚠️ 本文含仅本机可复现的调研/实测信息，非仓库可复现（见 docs/local-environment.md）。
 
 > 日期: 2026-10-05
 > ⚠️ 参考: `~/Touhou20`（TH20 的独立 C++ 源码重建，**只读**）的 `item_system/`、`small_score/`、`damage_regions/`、`hud_system/`、`progress_state/`、`stage_clear/`、`stage_completion/`。

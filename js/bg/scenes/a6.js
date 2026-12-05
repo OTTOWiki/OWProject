@@ -3,7 +3,7 @@
  * 剧情：糖果外衣剥落，乐园露出锈迹；苦口婆心的言语深处藏着独占维基的野心。
  * mid：破损摩天轮 + 旋转木马顶棚 + 糖果拱门 + 剥落海报；糖粉与锈屑。
  * boss：摩天轮转动/倾斜、糖衣剥落露黑铁、气球爆裂、灯光故障。
- * 设计说明：docs/level-background-redesign.md §4。
+ * 设计说明：docs/level-backgrounds.md。
  */
 import { sceneDefaults } from '../schema.js';
 import { STAGE_PALETTES } from './_stub.js';

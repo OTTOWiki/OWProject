@@ -3,7 +3,7 @@
  * 剧情：日志翻涌成潮，防火墙亮起冷光。
  * mid：冰封审核关卡——巨型六角防火墙格栅、悬浮审核之眼、冻结鸟居与冰晶柱、雪与冷雾。
  * boss：审核之眼睁开凝视——眼瞳张合、格栅裂缝发光、雷光脉冲、数据流加速。
- * 设计说明：docs/level-background-redesign.md §4。
+ * 设计说明：docs/level-backgrounds.md。
  */
 import { sceneDefaults } from '../schema.js';
 import { STAGE_PALETTES } from './_stub.js';

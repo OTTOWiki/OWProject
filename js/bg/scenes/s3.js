@@ -4,7 +4,7 @@
  * mid：左铬蓝 / 右琥珀的分色山道——左右双鸟居（左冷右暖）、中央开裂的防火墙石门、
  *      分叉踏石、A/B 旗幡；左侧雪与落叶、右侧火花双向飘动。
  * boss：石门全开，门洞双色光柱升起，双色气流在门前对撞。
- * 设计说明：docs/level-background-redesign.md §4。
+ * 设计说明：docs/level-backgrounds.md。
  */
 import { sceneDefaults } from '../schema.js';
 import { STAGE_PALETTES } from './_stub.js';

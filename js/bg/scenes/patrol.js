@@ -3,7 +3,7 @@
  * 剧情：以抹消之名，行无差别审判。
  * 单 mode：黑红警戒荒原 + 巡查监视塔 + 旋转探照灯 + 404 路障/幢幡 + 红雨 +
  *          故障扫描带（fx.glitch 高） + 监视之眼。
- * 设计说明：docs/level-background-redesign.md §4。
+ * 设计说明：docs/level-backgrounds.md。
  */
 import { sceneDefaults } from '../schema.js';
 import { STAGE_PALETTES } from './_stub.js';

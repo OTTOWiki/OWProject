@@ -4,7 +4,7 @@
  * mid：暗金/朱色金箔集市长廊——铜钱月、金箔方尖碑大道、推销拱门（特惠/VIP/买!/清仓）、
  *      悬挂价签、金币与票据雨、促销光柱、摊棚框景与收据。
  * boss：方尖碑齐亮、巨型 VIP 金匾、票券风暴、促销光柱全开、收据铺地。
- * 设计说明：docs/level-background-redesign.md §4。
+ * 设计说明：docs/level-backgrounds.md。
  */
 import { sceneDefaults } from '../schema.js';
 import { STAGE_PALETTES } from './_stub.js';

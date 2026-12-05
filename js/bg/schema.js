@@ -4,7 +4,7 @@
  *
  * 场景数据由 `js/bg/scenes/<stage>.js` 导出（mid/boss 两份）+ 专属原子表；
  * 共享原子与渲染器分别见 `atoms.js` / `renderer.js`。
- * 设计说明：docs/level-background-redesign.md。
+ * 设计说明：docs/level-backgrounds.md。
  */
 import { PARTICLE_KINDS } from './particles.js';
 

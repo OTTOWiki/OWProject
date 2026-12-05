@@ -1,9 +1,9 @@
 # 背景系统重作方案（参考 TH20 STD 数据驱动背景引擎）
 
-> **状态：已归档（2026-11-28）** — 历史方案与证据，**不是现行规格**。P0/P1/P3 已完成；P2（左侧场景数据化）未做并被 3D 方案取代；P6 观感重作由 [`level-background-redesign.md`](../level-background-redesign.md) 接替。现行实现见 `js/bg3d/`（主）与 `js/bg/`（2D 兜底）。 ⚠️ 本文含仅本机可复现的调研/实测信息，非仓库可复现（见 docs/local-environment.md）。
+> **状态：已归档（2026-11-28）** — 历史方案与证据，**不是现行规格**。P0/P1/P3 已完成；P2（左侧场景数据化）未做并被 3D 方案取代；P6 观感重作由 [`level-backgrounds.md`](../level-backgrounds.md) 接替。现行实现见 `js/bg3d/`（主）与 `js/bg/`（2D 兜底）。 ⚠️ 本文含仅本机可复现的调研/实测信息，非仓库可复现（见 docs/local-environment.md）。
 
 > **2026-11-22 方向修正**：用户要求关卡背景改为「不断深入的 3D 场景 + Billboard + 真 3D 物体混合 + 超现实手法」。
-> 本文 P6 观感重作部分由 [`level-background-redesign.md`](../level-background-redesign.md) §8 接替；
+> 本文 P6 观感重作部分由 [`level-backgrounds.md`](../level-backgrounds.md) 接替；
 > Canvas 2D 绘卷（本文推荐路线 b）保留为 WebGL 不可用时的兜底。两者共享 `bgModes.js` 资产登记与公有领域素材。
 
 > 日期: 2026-10-05

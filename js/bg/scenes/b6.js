@@ -3,7 +3,7 @@
  * 剧情：虾油色的雾气升起，宝瓶碎裂无声；防御塔的黑影自雾中浮现。
  * mid：毒绿迷雾、宝塔防御塔、倾斜宝瓶、王座台阶。
  * boss：宝瓶碎裂、毒雾翻涌、塔尖齐亮。
- * 设计说明：docs/level-background-redesign.md §4。
+ * 设计说明：docs/level-backgrounds.md。
  */
 import { sceneDefaults } from '../schema.js';
 import { STAGE_PALETTES } from './_stub.js';
