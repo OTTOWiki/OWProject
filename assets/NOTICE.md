@@ -36,7 +36,7 @@
 - `ui/loading-bg.avif`：以项目内既有 AI 生成素材 `bg/difficulty-cathedral.avif` 为底，压暗、加暗角与颗粒后导出的 1440×900 开屏背景；不是从东方原作提取的游戏素材，不包含原作素材像素。
 - `ui/loading.avif`：项目内既有的 128×128 暗色纹理，仅作加载界面黑带与氛围层的材质叠加；不是从东方原作提取的运行时素材。
 - `ui/petals-scroll.avif`：落花纹理。由 [FreeGameSprites — Cherry Blossom Petals](https://freegamesprites.com/en/assets/cherry-blossom-petals)（页面标注 CC0 1.0 / [Creative Commons Zero](https://creativecommons.org/publicdomain/zero/1.0/)）的 256×256 透明水彩素材裁出三片独立花瓣，重排为 512×1024 无缝纵铺纹理；源图与处理脚本不进入运行时，不是从东方原作提取的素材。
-- `ui/player-placeholder.svg`：按用户要求以代码绘制的临时空白人形轮廓，不使用原作角色图像；此SVG随代码以GPL-3.0-or-later授权，选择页用CSS分别着淡青／淡紫。
+- `ui/player-placeholder.svg`：以代码绘制的占位空白人形轮廓，不使用原作角色图像；此SVG随代码以GPL-3.0-or-later授权，选择页用CSS分别着淡青／淡紫。
 
 - `bg/menu-washi.avif`：主菜单满幅纸墨底材。以 **《Chrysanthemums by a Stream》**（尾形光琳／乾山传，约 1715–30，克利夫兰艺术博物馆 1958.206.2，**CC0**，https://clevelandart.org/art/1958.206.2 ）为源，裁切取景后做暖金／和纸色阶映射、左侧和纸淡化与局部虚化（保证奶油色描边菜单文字可读）、纤维颗粒与暗角，导出 1600×1000 AVIF；不是从东方原作提取的素材。
 - `bg/settings-ink.avif`：设置页暗色底材。以 **《God of Thunder (Raijin)》**（俵屋宗达工作室，17 世纪中，克利夫兰艺术博物馆 2004.86，**CC0**，https://clevelandart.org/art/2004.86 ）为源，做金→靛紫色彩矩阵、中心压暗、暗角与颗粒，导出 1600×1000 AVIF；与 `bg/difficulty-cathedral.avif` 同属暗色幻想底材族，不是从东方原作提取的素材。
@@ -44,7 +44,7 @@
 - `ui/scene-wipe-mask.avif`：本项目原创程序绘制的 256×256 周期基础 alpha 遮罩，不复制或逐点描摹原作纹理；白色 RGB 与上缘渐变 alpha 仅用于控制场景过渡透明度，图像下部为 alpha 255 实心区，左右边界在周期接缝处连续。该素材不是可见过渡背景，过渡期间实际可见图像始终来自下一场景背景。AVIF 使用 `Color` 与 `Alpha` 两路；透明外部为 alpha 0，渐变边缘保留 0–255 中间 alpha。
 
 
-### 关卡背景素材（P6 绘卷 3D 舞台，2026-11-22）
+### 关卡背景素材（绘卷 3D 舞台）
 
 - `bg/scene/*.avif`（11 张，900×1200）：版面 3D 舞台的 Billboard 绘卷贴图；`bg/backdrop/*.avif`（11 张，1600×1000）：战斗外围舞台底材；`bg/mat/*.avif`（8 张）：3D 场景材质（gold/ink/washi/wave/mist/cloud/grass/plum）。
 - 全部由下列**公有领域 / CC0** 博物馆开放获取藏品经裁切、取景、双色调/主色映射、压暗、暗角与颗粒处理；不是从东方原作提取的游戏素材，也不含 AI 生成图。
@@ -63,11 +63,11 @@
 - 逐文件映射与处理参数见各 stage 的 `usedIn` 字段；scene 与 backdrop 为同一 master 的竖/横取景，boss 观感差异由运行时调色而非另存素材。
 - 授权合规：以上均为博物馆明确标注的 CC0 / Public Domain（Met Open Access、CMA Open Access、Wikimedia Commons PD 复刻）；素材随仓库分发不等于 GPL 授权，复用时请自行核对原始来源与许可。
 
-### 弹幕贴图（写实贴图管线，2026-11-28）
+### 弹幕贴图（写实贴图管线）
 
 - `bullets/*.avif`（20 张）：`dot` 96²、`rice` 128×256、`talisman` 160×288（+`talisman-seal`）、`medium` 128²、`large` 224²、`laser` 160×640、`shot` 128×288、`option` 96²、`bomb` 320²、`halo` 256²；每种含灰度 `body` + 灰度高光 `hi` 两层，运行时由 `js/draw/bulletArt.js` 按弹色合成（halo×弹色 → body×弹色 multiply → talisman 朱印不 tint → hi screen）。`talisman-seal.avif` 是唯一保留彩色的叠加层（朱印）。
 - 全部由下列**公有领域 / CC0** 素材经 numpy+PIL 处理（球透镜折射映射、玻璃壳菲涅尔/焦散、纸纤维与毛笔笔画提取、长曝光光带与火花叠加、金箔/金块微距的金属拉丝与各向异性反射、AVIF 编码）；**不含**从东方原作提取的游戏素材，也不含 AI 生成图。
-- `bullets/rice.avif` / `rice-hi.avif`（2026-11-29 v3）：按用户反馈从「玻璃/琥珀米粒」重做为**抛光黄金/金属米粒**——真实金箔（Met《Rough Waves》）纵向箔纹拉丝 + USGS 金块微距碎晶亮面 + 散景灯光环境反射；锐利细长镜面高光由 hi 层承担，无中缝暗线。
+- `bullets/rice.avif` / `rice-hi.avif`：**抛光黄金/金属米粒**——真实金箔（Met《Rough Waves》）纵向箔纹拉丝 + USGS 金块微距碎晶亮面 + 散景灯光环境反射；锐利细长镜面高光由 hi 层承担，无中缝暗线。
 - 处理可复现：`tools/bullet-assets/fetch-sources.sh`（下载 + 许可证核验）与 `tools/bullet-assets/build-bullets.py`（numpy+PIL → avifenc）、素材清单 `tools/bullet-assets/sources.json`；源图与许可证证据不随仓库分发（`.scratch/` 已 gitignore）。
 - 来源清单（`tools/bullet-assets/sources.json` 为机器可读权威）：
   - **James Webb Space Telescope NIRCam Image of the "Cosmic Cliffs" in Carina Nebula** / NASA, ESA, CSA, STScI / Public Domain（NASA Media Usage Guidelines; NASA 内容一般不受版权保护）/ https://images.nasa.gov/details/carina_nebula / 球体内部折射星云

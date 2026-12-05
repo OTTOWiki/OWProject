@@ -30,7 +30,7 @@ python3 -m pip install -r tools/sfx-assets/requirements.txt
 `AudioBufferSourceNode` 播放。`sfx('shot')` 内部轮换 `shot-a/shot-b`；
 `AudioEngine.enemyShot(type)` 按弹种映射 A/B/C 并在 110 ms 内只响一次；
 其余战斗音效（bomb/hit/dead/…）仍走原有振荡器合成。运行时 SFX 总线增益
-`sfxGain = 0.9`（旧版 0.4，约 +7 dB；压缩器与 master 兜峰值）。样本播放失败
+`sfxGain = 0.9`（约 +7 dB；压缩器与 master 兜峰值）。样本播放失败
 只告警一次并保持静音，不阻塞输入。
 
 ## 1. 声学依据（设计规则从哪来）
@@ -72,7 +72,7 @@ python3 -m pip install -r tools/sfx-assets/requirements.txt
   听觉反馈比视觉更早诱发反馈相关电位 **[established]** —
   [Biol Psychol 2020](https://doi.org/10.1016/j.biopsycho.2020.107907)。
   → 四个音效是"耳标"（结构化动机），但用写实起音/呼吸噪声承载触感。
-- **产品动机（网络梗，非声学理论）**：暂停音按需求使用「114514」主题
+- **产品动机（网络梗，非声学理论）**：暂停音使用「114514」主题
   1 1 4 5 1 4（do do fa sol do' fa），时长 **0.50 s**（约 73 ms/音）。
   音色取中音区（C4–C5）钢片琴/音乐盒：只用整数谐波列（1–7 次），去掉
   2.76×/5.4× 等金属非谐分音；叠一层高八度闪光与极软的 3 ms 带通音头，
@@ -81,7 +81,7 @@ python3 -m pip install -r tools/sfx-assets/requirements.txt
   力度与衰减抖动；每个分音随机初相并成对轻微失谐（0.10–0.18%，慢拍频）；
   再由 4 线 FDN 给 0.45 s 的小空间尾音。不使用持续低音/长尾，避免糊化动机。
   末音停在 fa（下属音）不落回主音，语义上对应"暂时中断、尚未结束"的
-  悬置感。设计初版用的 Shepard–Risset 永续下行簇已弃用。
+   悬置感。
 - **响度与真峰值**：ITU-R BS.1770-5 / EBU R 128 定义 K 加权节目响度与真峰值
   **[established]** — [ITU-R BS.1770](https://www.itu.int/rec/R-REC-BS.1770/en)、
   [EBU R 128](https://tech.ebu.ch/publications/r128)；短音（<400 ms）的
@@ -107,28 +107,28 @@ python3 -m pip install -r tools/sfx-assets/requirements.txt
   **离散音高阶梯**代替滑音，尾音用**硬门限**代替平滑混响拖尾；起音压到
   0.3–0.6 ms，靠瞬态与非线性给力量感。
 - **中/侧立体声化**：合成/塑形得到的中置信号 mid 直接进 L/R；侧信号由级联
-  全通（去相关）+ 250 Hz 低切得到，按音效给不同 width。L+R=2×mid，单声道
-  折叠精确还原旧单声道听感（手机单扬声器/居中播放不抵消），同时左右声道在
-  中高频与房间尾音上产生差异（宽而不糊）。FLAC 用双声道独立子帧编码。
+  全通（去相关）+ 250 Hz 低切得到，按音效给不同 width。L+R=2×mid，单声道折叠
+  不抵消（手机单扬声器/居中播放可用），同时左右声道在中高频与房间尾音上产生差异
+  （宽而不糊）。FLAC 用双声道独立子帧编码。
 - **感知目标反解（analysis-by-synthesis）**：为每个音效定义描述子目标区间
   （见 §2.1），用 `scipy.optimize`（Powell，带参数界）反解后处理塑形参数
   （2 kHz 分频 tilt、3.5 kHz presence、onset 瞬态强调）；目标未达或越界时生成
   失败。这样音色/基频不动，只由感知包络约束“调亮/调暗/加瞬态”，避免手调参数
   漂移；`--analyze` 可只打印描述子、不写文件。
 - 不做：每音效 integrated-LUFS 门限归一、ReplayGain、24-bit/96 kHz、抖动、
-  <150 Hz 基频（小扬声器放不出，只浪费峰值裕量）——这些对本期的收益低于
-  复杂度；空间感只做轻量 FDN，不做整段房间模拟。
+  <150 Hz 基频（小扬声器放不出，只浪费峰值裕量）——收益低于复杂度；空间感只做
+  轻量 FDN，不做整段房间模拟。
 
 ## 2. 四个音效的规格（生成后实测）
 
 48 kHz / stereo / 16-bit PCM；真峰值 / K 加权短时 RMS / 频谱重心 / ERB 粗糙度
-由脚本自检打印（描述子与响度按中置 mid 度量，与旧单声道口径一致；L+R=2×mid，
+由脚本自检打印（描述子与响度按中置 mid 度量；L+R=2×mid，
 mono 折叠即原信号）。立体声宽度：confirm 0.16、cancel 0.10、select 0.10、
 pause 0.22（侧信号 = 级联全通去相关 + 250 Hz 低切，只扩散中高频）。
 
 | 音效 | 时长 | 设计 | 真峰值 dBTP | K 短时 RMS | FLAC |
 |------|------|------|-------------|------------|------|
-| confirm | 0.360 s | C5→G5→C6 上行物理模态钟（每模态独立 T60 + velocity 映射），另加低八度体感层 + 174.6 Hz thump + 金属点击瞬态（无气流），比旧版响 2 dB（更有力）；+1.2% 微分音高上滑 + FDN 小房间；立体声宽 0.16 | -4.2 | -19.5 | 29,145 B |
+| confirm | 0.360 s | C5→G5→C6 上行物理模态钟（每模态独立 T60 + velocity 映射），另加低八度体感层 + 174.6 Hz thump + 金属点击瞬态（无气流）；+1.2% 微分音高上滑 + FDN 小房间；立体声宽 0.16 | -4.2 | -19.5 | 29,145 B |
 | cancel | 0.340 s | G4→D4 下行物理模态软木槌 + 2.5 ms 轻击触感（无气流噪声层），-1.2%~-1.8% 轻微下滑 + FDN 小房间；立体声宽 0.10 | -9.0 | -22.5 | 14,130 B |
 | select | 0.060 s | 3 kHz + 12% 6 kHz，高斯包络（σ=11 ms），2 ms 起音；不加混响（避免连续触发糊化）；立体声宽 0.10 | -20.0 | -28.5 | 6,077 B |
 | pause | 0.500 s | 网络梗「114514」主题动机 1 1 4 5 1 4（do do fa sol do' fa），中音区钢片琴/音乐盒（整数谐波列 1–7 次，无金属非谐分音 + 高八度闪光 + 极短金属音头，无气流）；物理模态 + velocity 映射 + 渐慢 rubato + 轻微失谐拍频 + 0.45 s FDN 小空间；40 ms 尾部收束；末音 fa 未解决；立体声宽 0.22 | -5.3 | -23.0 | 32,256 B |
@@ -159,7 +159,7 @@ ERB 粗糙度 rough）。任何一项越界即 generation 失败。
 | enemy-c | 1300–1900 | 400–900 | 0.02 | — | 8e-4 | cAtk 1317、cLate 715、loss 0 |
 
 **无气流噪声**：所有瞬态/砂砾都由短模态点击或位压缩后的音调瞬态构成，
-不再使用 breath/air 噪声层。flatness 只统计相对峰值 -60 dB 以上的有效谱峰，
+不包含 breath/air 噪声层。flatness 只统计相对峰值 -60 dB 以上的有效谱峰，
 避免 16-bit 量化噪底让稀疏短音虚高。目标区间用于**回归门禁**，不追求把声音
 “优化”到某个单一值。高频类的响度整体上调（graze -24.9、shot -24.4/-24.8、
 enemy -26.7/-25.7/-23.8），靠 45/110 ms 节流与 A/B 轮换控制密度，而不是靠
@@ -174,12 +174,12 @@ presence、onset 瞬态强调；参数界限制在保守范围，偏离中性值
 
 电平校准：仓库内 BGM 实测约 **-14.1 LUFS**；经 `musicGain × master`（-11.6 dB）
 后在总线约 -25.7。界面音效目标压在其下：confirm 提到 **-19.5**（确认需要更“有力”，
-比旧版 +2 dB）、cancel -22.5、select -28.5（连续触发不抢耳）、pause -23.0。
+cancel -22.5、select -28.5（连续触发不抢耳）、pause -23.0。
 
 ## 3. 生成与自检
 
 ```bash
-python3 tools/sfx-assets/build-sfx.py                    # 重建全部 4 个 FLAC
+python3 tools/sfx-assets/build-sfx.py                    # 重建全部 FLAC 样本
 python3 tools/sfx-assets/build-sfx.py --only select,pause # 只重建子集
 ```
 
@@ -209,13 +209,13 @@ Rice 分区 0，不是通用编码器（不写 LPC、多声道、变块）。如
 - 生成脚本自检（10 个文件）+ 抽检 `ffprobe`（codec=flac / 48000 Hz / **2ch** /
   16-bit）+ `ffmpeg -ac 2` 解码交错样本与生成 PCM 一致（MD5 相同）；感知描述子/
   真峰值/响度由脚本自检打印，感知目标 loss > 0.5 即生成失败（**感知回归门禁**）。
-- 单声道兼容：L+R = 2×mid，折叠后与上一版单声道逐样本一致（立体声化是后处理，
+- 单声道兼容：L+R = 2×mid，折叠后等于原始中置信号（立体声化是后处理，
   不改合成/塑形/归一化链路）。
 - 高频触发类运行时接线：擦弹沿用 `gameCombat` 的 45 ms 节流；自机弹由
   `audio.sfx('shot')` 内部轮换 A/B；敌机弹 `game.spawnBullet` → `audio.enemyShot(type)`
   按弹种分 A/B/C 并 110 ms 节流。音频纯装饰，不影响逻辑、随机流或录像。
-- **未做**：浏览器实机 `decodeAudioData` 播放与主观听感验收（本期禁止调用浏览器）。
+- **未验证**：浏览器实机 `decodeAudioData` 播放与主观听感验收。
   Chrome / Firefox / Safari 均支持原生 FLAC 的 `decodeAudioData`；若实机发现
-  旧版 Safari 不支持，可把脚本输出改为 WAV 并同步 `SFX_FILE_MAP` 后缀。
+  不支持原生 FLAC 的浏览器需把脚本输出改为 WAV 并同步 `SFX_FILE_MAP` 后缀。
 - `select` 是唯一允许高频重复触发的音效：60 ms、单帧、低电平；若实机仍嫌吵，
   优先降 `TARGET_LUFS['select']`，不要改菜单节流逻辑。

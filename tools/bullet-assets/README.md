@@ -6,7 +6,7 @@
 
 ## 1. 运行时契约
 
-合成链路由 [`js/draw/bulletArt.js`](../../js/draw/bulletArt.js) 实现（当前 P0 版本）：
+合成链路由 [`js/draw/bulletArt.js`](../../js/draw/bulletArt.js) 实现：
 
 ```
 halo × 弹色（lighter 加色，globalAlpha 0.85，画在弹体后面）
@@ -25,15 +25,14 @@ halo × 弹色（lighter 加色，globalAlpha 0.85，画在弹体后面）
 | `talisman` | 0.80 | 0.90 | 0.18 | 纸面为主，底衬托亮纸纤维 |
 ```
 
-> 这条链路会随渲染端迭代（例如 emissive 底衬/加色 halo 就是实机联调后加的）。
-> `build-bullets.py` 的 `render_sprite()` / `render_laser()` 是它的 numpy 复刻，
+> 这条链路会随渲染端迭代。`build-bullets.py` 的 `render_sprite()` / `render_laser()` 是它的 numpy 复刻，
 > 用于生成审查图（`contact-sheet.png`）；**改渲染链路时两者要同步改**，
 > 否则审查图与实机观感会漂移。资产本身只依赖 `body` / `hi` / `seal` / `halo`
 > 的语义（灰度明暗层 + 高光层 + 彩色朱印 + 光晕），不依赖具体合成权重。
 
 因此：
 
-- `rice` 由渲染端强制固定黑白（白色 tint），**不再随弹色变化**（用户要求取消多色变种）；擦弹态仍保留紫光反馈。资产本身仍是灰度材质，无需改动。
+- `rice` 由渲染端强制固定黑白（白色 tint），不随弹色变化；擦弹态仍保留紫光反馈。资产本身仍是灰度材质，无需改动。
 - `body` / `hi` 的 RGB **必须是灰度**（R=G=B），alpha 是弹体轮廓；
 - `talisman-seal.avif` 是唯一保留彩色的叠加层（朱印），与 body/hi 同尺寸、像素配准；
 - 全部 **straight alpha**（无白底、无色边）；
@@ -42,7 +41,7 @@ halo × 弹色（lighter 加色，globalAlpha 0.85，画在弹体后面）
 | 文件 | 画布 | 游戏内显示尺寸（逻辑 px） | 说明 |
 |------|------|--------------------------|------|
 | `dot.avif` / `dot-hi.avif` | 96×96 | 12 | 点弹，玻璃珠 |
-| `rice.avif` / `rice-hi.avif` | 128×256 | 9×18（长轴=Y） | 抛光金属米粒（v3，金箔/金块材质） |
+| `rice.avif` / `rice-hi.avif` | 128×256 | 9×18（长轴=Y） | 抛光金属米粒（金箔/金块材质） |
 | `talisman.avif` / `talisman-hi.avif` | 160×288 | 13×24（长轴=Y） | 和纸符 + 墨书 |
 | `talisman-seal.avif` | 160×288 | 同上 | 朱印（唯一彩色层） |
 | `medium.avif` / `medium-hi.avif` | 128×128 | 22 | 玻璃球 |
@@ -54,7 +53,7 @@ halo × 弹色（lighter 加色，globalAlpha 0.85，画在弹体后面）
 | `halo.avif` | 256×256 | 各弹 30–96 | 通用散景光晕 |
 
 预算：单文件 ≤120KB，全部 ≤1.6MB（当前整包约 137KB）。
-`body` 平均亮度按 lead 实机反馈控制在 **0.55–0.8**（过低会在深色 3D 背景上呈"暗星球"）。
+`body` 平均亮度控制在 **0.55–0.8**（过低会在深色 3D 背景上呈"暗星球"）。
 
 ## 2. 素材（只用 Public Domain / CC0）
 
@@ -110,7 +109,7 @@ python3 tools/bullet-assets/build-bullets.py --preview
 
 - `assets/bullets/*.avif`（运行时资产，入库）
 - `.scratch/bullet-assets/work/`（中间层 PNG，不入库）
-- `.local-evidence/bullet-art/contact-sheet.png`（本地审查图，不入库）
+- 本地审查图 `contact-sheet.png`（路径见 `docs/local-environment.md`，不入库）
 
 `build-bullets.py` 内置契约自检（尺寸、灰度、alpha 边距、亮度、体积），失败即退出码 1。
 
@@ -123,10 +122,9 @@ python3 tools/bullet-assets/build-bullets.py --preview
   不是同心花纹）；再叠玻璃壳三件套：内侧暗环 + 菲涅尔亮边（右下新月形全反射，光从
   左上来）、柔和光箱反射 + 锐利太阳高光 + 轻微镜头泛光、底部透射焦散；内部微气泡与
   星点取自真实照片。最后做 filmic 肩部压缩并按弹种归一到目标明度。
-- **rice（v3 抛光金属米粒）**：纺锤轮廓（两端收尖）；真实金箔纵向箔纹 + USGS 金块微距
+- **rice（抛光金属米粒）**：纺锤轮廓（两端收尖）；真实金箔纵向箔纹 + USGS 金块微距
   碎晶做沿长轴的各向异性拉丝/碎晶高光；单侧宽反射亮瓣覆盖中轴 + 一条锐利细长白热镜面芯
-  （hi 层）+ 亮 Fresnel 刃口 + 暗金侧腹 + 两端反光。**无中缝暗线/两瓣结构**（v2 咖啡豆感
-  的来源已移除）；环境反射复用现有 CC0 散景素材。
+  （hi 层）+ 亮 Fresnel 刃口 + 暗金侧腹 + 两端反光。**无中缝暗线/两瓣结构**；环境反射复用现有 CC0 散景素材。
 - **talisman**：Met《Splashed-Ink Landscape》纸本空白区做和纸基底（纤维/霉斑/皱褶 +
   程序化折痕），墨书取自月山道宗行草的真实毛笔笔画（提取墨迹浓度、干笔飞白），
   朱印取自伴信友藏书印的真实印泥纹理；纸边有手工裁切抖动与边缘透光。
@@ -135,20 +133,19 @@ python3 tools/bullet-assets/build-bullets.py --preview
 - **halo**：解析式径向衰减（中心峰值、边缘精确归零、无环形硬边）+ 低幅真实散景调制，
   alpha 加抖动抑制 8-bit 色带。
 
-审查图 `.local-evidence/bullet-art/contact-sheet.png` 按 renderer 同一条链路在
+本地审查图 `contact-sheet.png` 按 renderer 同一条链路在
 Canvas 语义下模拟（premultiplied 合成、emissive 底衬、lighter halo、screen hi），
 深色底展示每类 3 色 tint × 实际显示尺寸(1x) + 4x 放大；
 `rice` 行展示灰度材质本体（金属米粒的 tint 变体以实机截图为准，审查图不重复铺 3 色）。
 
-## 5. 已知不足 / 下一步
+## 5. 已知限制
 
-- 球体内部（尤其 `bomb` 50px）在 emissive 底衬 + screen 叠加后仍偏"亮而柔"；已通过更暗
-  内壁、更白热核心、额外锐高光、bomb 环状能量弧提升对比，但受合成链路底衬亮度限制，
-  再暗会拉低整体明度。若后续渲染端调整底衬权重，可再加深内部暗部。
-- `laser` 已按实机反馈改为「细白热芯 + ≤0.25 alpha 的雾状外沿」，纵向火花按 Y 拉丝；
+- 球体内部（尤其 `bomb` 50px）在 emissive 底衬 + screen 叠加后仍偏"亮而柔"；更暗
+  内壁、更白热核心、额外锐高光、bomb 环状能量弧可提升对比，但受合成链路底衬亮度限制，
+  再暗会拉低整体明度。
+- `laser`：「细白热芯 + ≤0.25 alpha 的雾状外沿」，纵向火花按 Y 拉丝；
   它的 body 平均明度按"光束核心白热"特例放宽到 0.5–0.95（校验里有说明）。
-- `shot` 尾部剪影在 4x 下缘有等离子拉丝的抖动，属于有意为之，若实机显得脏可收敛。
+- `shot` 尾部剪影在 4x 下缘有等离子拉丝抖动，属有意为之。
 - 未做 HDR/晕影等后处理；tint 只靠 body 明度承载，极端亮色（如纯白弹）可能偏白。
 - 所有源图/证据不入库：在新机器上需先跑 `fetch-sources.sh`（需要网络）。
-- `rice` 已按用户反馈改为金属米粒（v3）；若实机仍嫌「不够金」，下一步可再压暗侧腹/加宽
-  镜面白热芯（受 body 平均亮度 0.5–0.78 约束，需与渲染端 emissive 底衬亮度一起权衡）。
+- `rice` 的暗金侧腹/镜面白热芯受 body 平均亮度 0.5–0.78 与渲染端 emissive 底衬亮度共同约束。
