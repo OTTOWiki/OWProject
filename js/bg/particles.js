@@ -2,7 +2,7 @@
  * 背景粒子系统：草稿纸 / 雪 / 花瓣 / 火星 / 金币 / 雨 / 气泡 / 二进制 / 糖纸 / 落叶 / 孢子 / 光点 / 卷轴。
  *
  * 只做装饰，不参与碰撞/判定，也不消费玩法随机流：场景配置时用固定 seed 生成。
- * 设计说明：docs/level-background-redesign.md §3.2。
+ * 设计说明：docs/level-backgrounds.md。
  */
 import { createRng } from '../rng.js';
 

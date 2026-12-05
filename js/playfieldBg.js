@@ -7,7 +7,7 @@
  * 本文件保留原有公开 API（game.js / chapterFlow.js / 测试 / 启动预载均依赖）：
  *   PlayfieldBackground、preloadPlayfieldBg、getPlayfieldBgModes、getPlayfieldBgPaths。
  *
- * 设计说明：docs/level-background-redesign.md。
+ * 设计说明：docs/level-backgrounds.md。
  */
 import { BackgroundRenderer, loadScenePlate } from './bg/renderer.js';
 import { getThree } from './backgrounds/threeLoader.js';

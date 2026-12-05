@@ -2,7 +2,7 @@
  * 场景 stub 工厂 + 11 面调色板（供正式场景实现/回退共用）。
  * 正式场景由 `js/bg/scenes/<stage>.js` 覆盖；本文件只保证「系统未完成/素材缺失」时
  * 每个 mode 仍有合法场景、可渲染、有该面主色身份。
- * 设计说明：docs/level-background-redesign.md §4。
+ * 设计说明：docs/level-backgrounds.md。
  */
 import { sceneDefaults } from '../schema.js';
 

@@ -6,7 +6,7 @@
  * - 外围舞台底材路径：`assets/bg/backdrop/<stage>.avif`
  * - 已知 mode 列表（测试 / playfield 校验）
  *
- * 新增一面的操作：本文件补 mode 与两张路径 + `js/bg/scenes/` 补场景数据。
+ * 新增一面的操作：本文件补 mode 与两张路径 + `js/bg3d/scenes/<stage>.js`（主路径）与 `js/bg/scenes/`（2D 兜底）补场景数据。
  */
 
 /** stageKey → [midMode, bossMode] */
@@ -25,7 +25,7 @@ export const BG_MODE_BY_STAGE = {
   EX: ['ex_mid', 'ex_boss'],
 };
 
-/** stage → 版面绘卷 plate（900×1200 AVIF，见 docs/level-background-redesign.md §5） */
+/** stage → 版面绘卷 plate（900×1200 AVIF，见 docs/level-backgrounds.md） */
 const SCENE_PLATE = {
   s1: 'assets/bg/scene/s1.avif',
   s2: 'assets/bg/scene/s2.avif',

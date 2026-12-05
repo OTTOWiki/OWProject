@@ -1,7 +1,7 @@
 /**
  * 3D 舞台场景聚合：21 mode → builder。
  * 每 stage 模块导出 { mid, boss }（patrol 只有 mid）。
- * 场景细节见各 stage 文件；设计说明 docs/level-background-redesign.md §3D。
+ * 场景细节见各 stage 文件；设计说明 docs/level-backgrounds.md。
  */
 import * as s1 from './s1.js';
 import * as s2 from './s2.js';

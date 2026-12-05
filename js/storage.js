@@ -199,7 +199,7 @@ export function saveHiscore(score) {
   return false;
 }
 
-/** 进度记录（Stage Select 不门禁；见 AGENTS.md）。主键坏 → 回落 `<key>_bak` → 默认 */
+/** 进度记录（Stage Select 不门禁；见 docs/architecture.md 存档）。主键坏 → 回落 `<key>_bak` → 默认 */
 export function loadUnlocked() {
   const fallback = { stage: 1, routes: { A: false, B: false } };
   for (const key of [STORAGE_KEYS.unlocked, STORAGE_KEYS.unlocked + BACKUP_SUFFIX]) {

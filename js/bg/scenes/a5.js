@@ -3,7 +3,7 @@
  * 剧情：蓝白与粉红在涡旋中对撞；昔日并肩的署名，如今成为战场。
  * mid：左右镜像神社/浮岛（蓝/粉）、中央撕裂的署名卷轴、双向涡旋与印章。
  * boss：双涡合并、巨大署名封印、镜面碎裂。
- * 设计说明：docs/level-background-redesign.md §4。
+ * 设计说明：docs/level-backgrounds.md。
  */
 import { sceneDefaults } from '../schema.js';
 import { STAGE_PALETTES } from './_stub.js';

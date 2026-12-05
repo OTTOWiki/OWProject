@@ -1,7 +1,7 @@
 /**
  * 场景聚合：11 个 stage 模块 × mid/boss。
  * 每模块导出 { mid, boss, atoms }；SCENES2D 供渲染器按 mode 取用。
- * 设计说明：docs/level-background-redesign.md §3.2。
+ * 设计说明：docs/level-backgrounds.md。
  */
 import * as s1 from './s1.js';
 import * as s2 from './s2.js';

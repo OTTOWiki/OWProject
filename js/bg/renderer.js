@@ -8,7 +8,7 @@
  * - 不消费玩法随机流：原子随机走 env.rand(seed)（依 mode 的确定性哈希）。
  *
  * 兼容入口：js/playfieldBg.js 的 `PlayfieldBackground`。
- * 设计说明：docs/level-background-redesign.md。
+ * 设计说明：docs/level-backgrounds.md。
  */
 import { LOGICAL_W, LOGICAL_H } from '../config.js';
 import { PLAYFIELD_BG_TEX, resolveBgMode } from '../bgModes.js';

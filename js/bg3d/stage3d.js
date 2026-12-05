@@ -6,7 +6,7 @@
  * 场景设计：持续深入的 3D 空间 + Billboard 绘卷 + 真 3D 物体 + 超现实构图。
  * 失败兜底：Three/WebGL/后处理任一失败 → 直出渲染；整体构造失败由工厂回退 2D 绘卷。
  *
- * 设计说明：docs/level-background-redesign.md §8。
+ * 设计说明：docs/level-backgrounds.md。
  */
 import { getThree } from '../backgrounds/threeLoader.js';
 import { resolveBgMode } from '../bgModes.js';

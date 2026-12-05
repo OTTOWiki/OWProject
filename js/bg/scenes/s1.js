@@ -3,7 +3,7 @@
  * 剧情：草稿如落雪，在审核的边缘漂泊；未竟的词条低语，试探来者的执念。
  * mid：月下荒野 + 远处维基聚落（藏经塔/服务器天线）+ 破损鸟居 + 草稿纸雪。
  * boss：爱丽丝「全域草稿」战——赤月、旋转草稿齿轮、纸片风暴。
- * 设计说明：docs/level-background-redesign.md §4。
+ * 设计说明：docs/level-backgrounds.md。
  */
 import { sceneDefaults } from '../schema.js';
 import { STAGE_PALETTES } from './_stub.js';

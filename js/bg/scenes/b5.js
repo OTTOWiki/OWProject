@@ -3,7 +3,7 @@
  * 剧情：暗巷霓虹一明一灭，破皮鞋叩地有声；推诿、反问与甩锅谱成一曲傲娇的戏谑。
  * mid：雨夜暗巷、木楼剪影、灯笼与霓虹招牌（中单/推/退/锅）、积水反光。
  * boss：招牌全亮、雨势加大、霓虹故障闪。
- * 设计说明：docs/level-background-redesign.md §4。
+ * 设计说明：docs/level-backgrounds.md。
  */
 import { sceneDefaults } from '../schema.js';
 import { STAGE_PALETTES } from './_stub.js';

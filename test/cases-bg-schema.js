@@ -8,7 +8,7 @@
  * - 粒子配置确定性（同 seed 同结果）；
  * - 材质注册表路径合法。
  *
- * 设计说明：docs/level-background-redesign.md。
+ * 设计说明：docs/level-backgrounds.md。
  */
 import { getAllBgModes, PLAYFIELD_BG_TEX, STAGE_BACKDROP, backdropFor } from '../js/bgModes.js';
 import { getPlayfieldBgPaths, getPlayfieldBgModes } from '../js/playfieldBg.js';

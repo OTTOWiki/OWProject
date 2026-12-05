@@ -3,7 +3,7 @@
  * 剧情：独轮碾过螺旋的街巷；狂妄的哲思与「创」字诀如潮水漫过脚踝。
  * mid：血色螺旋街、巨型棘轮/独轮、荆棘与「创」字幡。
  * boss：巨轮加速、荆棘暴长、血色光柱。
- * 设计说明：docs/level-background-redesign.md §4。
+ * 设计说明：docs/level-backgrounds.md。
  */
 import { sceneDefaults } from '../schema.js';
 import { STAGE_PALETTES } from './_stub.js';
