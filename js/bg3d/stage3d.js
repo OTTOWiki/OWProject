@@ -618,6 +618,8 @@ export class PlayfieldStage3D {
       const builder = SCENES3D[next];
       if (typeof builder !== 'function') throw new Error(`missing 3D scene: ${next}`);
       builder(this._makeCtx());
+      // 真实 PBR 贴图尚未就绪：标记缺素材，预载完成后由 refresh() 重建一次
+      if (K.materialTexturesPending?.()) this._plateMissing = true;
       // IBL 环境 + 可见天空（PMREM 失败则回退纯色）
       try {
         const env = K.environment(this.renderer, next, this.palette);

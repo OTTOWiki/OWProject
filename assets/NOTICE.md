@@ -63,6 +63,27 @@
 - 逐文件映射与处理参数见各 stage 的 `usedIn` 字段；scene 与 backdrop 为同一 master 的竖/横取景，boss 观感差异由运行时调色而非另存素材。
 - 授权合规：以上均为博物馆明确标注的 CC0 / Public Domain（Met Open Access、CMA Open Access、Wikimedia Commons PD 复刻）；素材随仓库分发不等于 GPL 授权，复用时请自行核对原始来源与许可。
 
+### 关卡 3D 材质贴图
+
+- `bg/tex/*.avif`（36 张，512×512）：版面 3D 舞台 12 类材质的真实照片 PBR 贴图，每类含 `albedo`（sRGB 灰度）、`normal`（NormalGL，非颜色）、`rough`（灰度，非颜色）三张；运行时优先使用照片贴图，缺失或加载失败时回退到程序化材质。
+- 全部来自 [ambientCG](https://ambientcg.com) 的 **CC0 1.0** 素材（授权依据：https://ambientcg.com/license ）；不是从东方原作提取的素材，也不含 AI 生成图。
+- 处理：`albedo` 由真实照片转灰度后归一化到该 kind 的亮度区间；`normal` 取 ambientCG `NormalGL` 缩放至 512×512 并轻微降噪；`rough` 由真实 `Roughness` 灰度重映射到该 kind 的粗糙度区间；统一以 `avifenc -q <按通道> -s 6 -y 420 --ignore-icc` 编码。
+- 预算：单文件 ≤80KB，36 文件合计 ≤2.5MiB。
+- 来源清单（`tools/bg3d-textures/sources.json` 为机器可读权威）：
+  - **Wood 051** / ambientCG / CC0 1.0 / https://ambientcg.com/a/Wood051 / 用于 wood
+  - **Painted Wood 007 C** / ambientCG / CC0 1.0 / https://ambientcg.com/a/PaintedWood007C / 用于 lacquer
+  - **Rock 030** / ambientCG / CC0 1.0 / https://ambientcg.com/a/Rock030 / 用于 stone
+  - **Granite 002 A** / ambientCG / CC0 1.0 / https://ambientcg.com/a/Granite002A / 用于 granite
+  - **Metal 009** / ambientCG / CC0 1.0 / https://ambientcg.com/a/Metal009 / 用于 metal
+  - **Rust 009** / ambientCG / CC0 1.0 / https://ambientcg.com/a/Rust009 / 用于 rust
+  - **Foil 002** / ambientCG / CC0 1.0 / https://ambientcg.com/a/Foil002 / 用于 gold
+  - **Asphalt 031** / ambientCG / CC0 1.0 / https://ambientcg.com/a/Asphalt031 / 用于 asphalt
+  - **Paper 001** / ambientCG / CC0 1.0 / https://ambientcg.com/a/Paper001 / 用于 paper
+  - **Porcelain 001** / ambientCG / CC0 1.0 / https://ambientcg.com/a/Porcelain001 / 用于 ceramic
+  - **Surface Imperfections 014** / ambientCG / CC0 1.0 / https://ambientcg.com/a/SurfaceImperfections014 / 用于 glass
+  - **Fabric 030** / ambientCG / CC0 1.0 / https://ambientcg.com/a/Fabric030 / 用于 fabric
+- 处理可复现：`bash tools/bg3d-textures/fetch-sources.sh`（下载 CC0 源包与许可证证据）与 `bash tools/bg3d-textures/build-textures.sh`（ImageMagick/avifenc 全量命令）；源包与许可证证据不随仓库分发（`.scratch/` 已 gitignore）。
+
 ### 弹幕贴图（写实贴图管线）
 
 - `bullets/*.avif`（20 张）：`dot` 96²、`rice` 128×256、`talisman` 160×288（+`talisman-seal`）、`medium` 128²、`large` 224²、`laser` 160×640、`shot` 128×288、`option` 96²、`bomb` 320²、`halo` 256²；每种含灰度 `body` + 灰度高光 `hi` 两层，运行时由 `js/draw/bulletArt.js` 按弹色合成（halo×弹色 → body×弹色 multiply → talisman 朱印不 tint → hi screen）。`talisman-seal.avif` 是唯一保留彩色的叠加层（朱印）。

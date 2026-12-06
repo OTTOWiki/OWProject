@@ -46,3 +46,7 @@ test-results/
 
 # 弹幕贴图素材源与处理中间件（本地，见 tools/bullet-assets/README.md）
 /.scratch/bullet-assets/
+
+# 3D 材质贴图素材源与处理中间件（本地，见 tools/bg3d-textures/README.md）
+/.scratch/tex-src/
+/.scratch/bg3d-tex/

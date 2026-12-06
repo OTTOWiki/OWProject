@@ -12,6 +12,7 @@
 import { BackgroundRenderer, loadScenePlate } from './bg/renderer.js';
 import { getThree } from './backgrounds/threeLoader.js';
 import { PlayfieldStage3D } from './bg3d/stage3d.js';
+import { preloadMaterialTextures } from './bg3d/kit.js';
 import { PLAYFIELD_BG_TEX, getAllBgModes } from './bgModes.js';
 import { preloadMaterials } from './bg/materials.js';
 
@@ -25,14 +26,14 @@ export function getPlayfieldBgModes() {
   return getAllBgModes();
 }
 
-/** 预载全部版面 plate + 材质（启动期一次；失败项 resolve null，不阻塞启动） */
+/** 预载全部版面 plate + 材质 + 真实 PBR 贴图（启动期一次；失败项 resolve null，不阻塞启动） */
 export function preloadPlayfieldBg() {
   const paths = getPlayfieldBgPaths();
-  return Promise.all(paths.map((p) => loadScenePlate(p)))
-    .then(async (imgs) => {
-      await preloadMaterials();
-      return imgs;
-    });
+  return Promise.all([
+    Promise.all(paths.map((p) => loadScenePlate(p))),
+    preloadMaterials(),
+    preloadMaterialTextures(),
+  ]).then(([imgs]) => imgs);
 }
 
 /** 关卡版面背景（Canvas 2D 绘卷，450×600；3D 失败时兜底） */
