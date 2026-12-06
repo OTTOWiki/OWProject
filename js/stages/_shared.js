@@ -146,7 +146,8 @@ export function letterChapter(face, row) {
  */
 export function installMidWave(g, opts) {
   const { interval = 1, maxWaves = 0, onWave, continuous } = opts;
-  const hasWaves = typeof onWave === 'function' && maxWaves > 0;
+  const waveCap = Math.round(maxWaves * (g.chapterTimeMul ?? 1));
+  const hasWaves = typeof onWave === 'function' && waveCap > 0;
   g.waveTimer = 0;
   g.waveCount = 0;
   g.waveFn = (dt) => {
@@ -156,7 +157,7 @@ export function installMidWave(g, opts) {
     if (g.waveTimer < interval) return;
     g.waveTimer = 0;
     g.waveCount = (g.waveCount || 0) + 1;
-    if (g.waveCount > maxWaves) return;
+    if (g.waveCount > waveCap) return;
     onWave(g, g.waveCount);
   };
 }

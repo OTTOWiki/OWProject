@@ -223,6 +223,66 @@ test('installMidWave：仅 continuous 不推进 waveCount（E03a）', () => {
   assertEqual(g.waveCount, 0); // 勿误触发 wrapWaveFn → wavesExhausted
 });
 
+test('installMidWave：chapterTimeMul 按比例放大波次上限', () => {
+  const g = { waveTimer: 0, waveCount: 0, chapterTimeMul: 1.5 };
+  let waves = 0;
+  installMidWave(g, { interval: 0.1, maxWaves: 2, onWave: () => { waves += 1; } });
+  for (let i = 0; i < 5; i += 1) g.waveFn(0.11);
+  assertEqual(waves, 3); // round(2 * 1.5)
+});
+
+test('章节调参：EX #129/#130 弹量×30 发弹频率×2.5 敌弹速度×1.5 章时×1.5，#131 弹量×10，#132 发弹频率×1.5 敌弹速度×0.75', () => {
+  const byId = new Map(buildChapterList().map((c) => [c.id, c]));
+  for (const id of [129, 130]) {
+    assertEqual(byId.get(id)?.bulletMul, 30, `#${id} bulletMul`);
+    assertEqual(byId.get(id)?.fireRateMul, 2.5, `#${id} fireRateMul`);
+    assertEqual(byId.get(id)?.bulletSpeedMul, 1.5, `#${id} bulletSpeedMul`);
+    assertEqual(byId.get(id)?.timeMul, 1.5, `#${id} timeMul`);
+  }
+  assertEqual(byId.get(131)?.bulletMul, 10, '#131 bulletMul');
+  assertEqual(byId.get(131)?.fireRateMul, undefined, '#131 未调发弹频率');
+  assertEqual(byId.get(131)?.bulletSpeedMul, undefined, '#131 未调敌弹速度');
+  assertEqual(byId.get(131)?.timeMul, undefined, '#131 未调章时');
+  assertEqual(byId.get(132)?.fireRateMul, 1.5, '#132 fireRateMul');
+  assertEqual(byId.get(132)?.bulletSpeedMul, 0.75, '#132 bulletSpeedMul');
+  assertEqual(byId.get(132)?.duration, 24, '#132 时长×2（仅上限）');
+});
+
+test('#132：仅一波 10 只同屏、2行×5列布置上半版、不可击破', () => {
+  const ch = buildChapterList().find((c) => c.id === 132);
+  const g = createMockGame();
+  ch.build(g);
+  g.tickWaves(110); // 首波 interval = 1.35 * 1.25 ≈ 1.69s
+  assertEqual(g.enemies.length, 10);
+  g.tickWaves(400); // 越过原 4 波间隔，确认不再追加波次
+  assertEqual(g.enemies.length, 10);
+  for (const e of g.enemies) {
+    assertEqual(e.entering, false, '直接布置在版面上，不从顶部飞入');
+    assert(e.y <= 300, `y=${e.y} 应在上半部分`);
+    assertEqual(e.hurt(9999), false, '不可击破');
+    assertEqual(e.dead, false, '不可击破后仍存活');
+  }
+  assertEqual(new Set(g.enemies.map((e) => e.y)).size, 2, '两行');
+  assertEqual(new Set(g.enemies.map((e) => e.x)).size, 5, '五列');
+});
+
+test('#133：小怪无敌，无法击破', () => {
+  const ch = buildChapterList().find((c) => c.id === 133);
+  const g = createMockGame();
+  ch.build(g);
+  g.tickWaves(110); // 首波 interval = 1.2 * 1.25 = 1.5s
+  assert(g.enemies.length > 0, '首波已刷出小怪');
+  for (const e of g.enemies) {
+    assertEqual(e.hurt(9999), false, '无敌');
+    assertEqual(e.dead, false, '无法击破');
+  }
+});
+
+test('chapterEndSnapFromGame：timeMul 放大 duration 上限', () => {
+  const snap = chapterEndSnapFromGame(createMockGame(), { duration: 12, timeMul: 1.5, kind: 'mid' });
+  assertEqual(snap.duration, 18);
+});
+
 test('第1–3面章节表经工厂后字段完整（T14）', () => {
   const faces = [
     { key: '1', n: 6, firstId: 1, musicMid: 's1_mid', firstBossIdx: 4, letterTime: 40, lastId: 6 },
@@ -488,6 +548,31 @@ function makeStartChapterGame(ch) {
   g._letterProgressInStage = () => ({ idx: 0, total: 0, remain: 0 });
   return g;
 }
+
+test('startChapter：章节倍率叠加难度（发数/频率/弹速/章时）', () => {
+  const ch = {
+    id: 129, stage: 'EX', stageKey: 'EX', kind: 'mid', name: '调参章',
+    music: null, bg: null, build() {},
+    bulletMul: 30, fireRateMul: 2.5, bulletSpeedMul: 1.5, timeMul: 1.5,
+  };
+  const g = makeStartChapterGame(ch);
+  g.diff = { bulletCount: 1, fireInterval: 1, bulletSpeed: 1 };
+  startChapter(g);
+  assertEqual(g.bulletCountMul, 30);
+  assertEqual(g.fireIntervalMul, 0.4); // 1 / 2.5
+  assertEqual(g.bulletSpeedMul, 1.5);
+  assertEqual(g.chapterTimeMul, 1.5);
+});
+
+test('startChapter：timeMul 同步放大 Letter 时限', () => {
+  const ch = {
+    id: 3, stage: '1', stageKey: '1', kind: 'boss', name: 'Letter章',
+    music: null, bg: null, letter: 'L', letterTime: 40, timeMul: 1.5, build() {},
+  };
+  const g = makeStartChapterGame(ch);
+  startChapter(g);
+  assertEqual(g.letterTimeMax, 60);
+});
 
 test('章节脚本异常：build 抛错不按 wavesClear 假成功，改为失败推进且不作废其它章节', () => {
   const ch = {

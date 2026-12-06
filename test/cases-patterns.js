@@ -2,11 +2,12 @@
  * 弹幕工具 / 瞄准几何
  */
 import {
-  scaleBulletCount, aimAngle, oddAim, evenAim, ring, fan,
+  scaleBulletCount, aimAngle, oddAim, evenAim, ring, fan, spawnCrossFall,
 } from '../js/patterns.js';
 import { Bullet } from '../js/entities.js';
 import { clearBulletsToItems } from '../js/patterns.js';
-import { BALANCE } from '../js/config.js';
+import { BALANCE, LOGICAL_W } from '../js/config.js';
+import { withSeededRng, createRng } from '../js/rng.js';
 import { test, assert, assertEqual, assertClose } from './assert.js';
 
 test('scaleBulletCount：mul=1 原样', () => {
@@ -137,4 +138,25 @@ test('A6 消弹配额：每 3 颗掉 1 个道具，得分仍按每颗结算', ()
   game.enemyBullets = [{ x: 0, y: 0, dead: false }];
   clearBulletsToItems(game, 0, 0, 10);
   assertEqual(items.length, 3);
+});
+test('spawnCrossFall：phase 整体平移、jitter 打散固定列', () => {
+  const makeG = () => ({ bullets: [], bulletCountMul: 1, spawnBullet(b) { this.bullets.push(b); } });
+  const laneStep = LOGICAL_W / 7;
+  const base = makeG();
+  spawnCrossFall(base, { lanes: 6 });
+  const baseX = base.bullets.map((b) => b.x);
+
+  const shifted = makeG();
+  spawnCrossFall(shifted, { lanes: 6, phase: 0.5 });
+  shifted.bullets.forEach((b, i) => assertClose(b.x, baseX[i] + laneStep * 0.5));
+
+  const jittered = makeG();
+  withSeededRng(
+    () => spawnCrossFall(jittered, { lanes: 6, jitter: 0.35 }),
+    createRng(12345),
+  );
+  assert(
+    jittered.bullets.some((b, i) => Math.abs(b.x - baseX[i]) > 0.01),
+    'jitter 应打散原固定列',
+  );
 });

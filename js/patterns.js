@@ -138,11 +138,15 @@ export function spawnCrossFall(game, opts = {}) {
     color = '#a78bfa',
     lanes = 6,
     evenOffset = true,
+    phase = 0, // 整体横向相位（单位：lane 间距）
+    jitter = 0, // 每道额外随机横向抖动（单位：lane 间距）
   } = opts;
   const nn = Math.max(3, scaleBulletCount(game, lanes));
   const step = LOGICAL_W / (nn + 1);
   for (let i = 1; i <= nn; i++) {
-    const x = step * i + (evenOffset && i % 2 === 0 ? step * 0.25 : 0);
+    const x = step * (i + phase)
+      + (evenOffset && i % 2 === 0 ? step * 0.25 : 0)
+      + (jitter ? (Math.random() * 2 - 1) * step * jitter : 0);
     game.spawnBullet(acquireBullet({
       x, y,
       vx: (i % 2 === 0 ? 0.4 : -0.4),
