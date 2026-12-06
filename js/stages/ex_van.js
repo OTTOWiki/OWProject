@@ -42,16 +42,26 @@ const LETTER_DEFS = [
 const MID_COUNT = 62;
 const COLS = [C.red, C.gold, C.violet, C.cyan, C.blue, C.orange, C.pink, C.white, C.green];
 
+/** 章节调参：bulletMul 叠加难度发数，fireRateMul 叠加开火频率，bulletSpeedMul 叠加敌弹速度，timeMul 拉长章时与波次数（按章节 id） */
+const MID_TUNING = {
+  129: { bulletMul: 30, fireRateMul: 2.5, bulletSpeedMul: 1.5, timeMul: 1.5 },
+  130: { bulletMul: 30, fireRateMul: 2.5, bulletSpeedMul: 1.5, timeMul: 1.5 },
+  131: { bulletMul: 10 },
+  132: { fireRateMul: 1.5, bulletSpeedMul: 0.75, duration: exDur(24) * 2 },
+};
+
 const mids = [];
 for (let i = 0; i < MID_COUNT; i++) {
   const id = 129 + i;
+  const tune = MID_TUNING[id] ?? {};
   mids.push({
     id,
     name: `EX-${i + 1} ${MID_NAMES[i] || `道中 ${i + 1}`}`,
     ...MID,
+    ...tune,
     kind: 'mid',
     unstable: true,
-    duration: exDur(24),
+    duration: tune.duration ?? exDur(24),
     dialogue: i === 0 ? 'ex_open' : undefined,
     build: ((idx) => (g) => buildExMid(g, idx))(i),
   });

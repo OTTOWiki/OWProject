@@ -46,6 +46,11 @@ export function hashChapter(ch) {
       return spawnBullet(b);
     };
 
+    // 与 startChapter 对齐章节级倍率，让基线覆盖章节调参
+    g.bulletCountMul = ch.bulletMul ?? 1;
+    g.fireIntervalMul = 1 / (ch.fireRateMul ?? 1);
+    g.bulletSpeedMul = ch.bulletSpeedMul ?? 1;
+    g.chapterTimeMul = ch.timeMul ?? 1;
     ch.build(g);
     for (let i = 0; i < GOLDEN_FRAMES; i += 1) {
       g.chapterTime += 1 / 60;

@@ -52,10 +52,20 @@ export function mid_dualFlank(g) {
 export function mid_hoverRing(g) {
   installMidWave(g, {
     interval: SI(1.35),
-    maxWaves: 4,
+    maxWaves: 1,
     onWave: (g) => {
-      const x = 90 + ((g.waveCount - 1) % 3) * 130;
-      spawnArch(g, 'ringGold', { x });
+      // 每波 10 只同屏：2 行×5 列直接布置在版面上半部分
+      for (let row = 0; row < 2; row += 1) {
+        for (let col = 0; col < 5; col += 1) {
+          const e = spawnArch(g, 'ringGold', {
+            x: 45 + col * 90,
+            y: 90 + row * 90,
+            vy: 0,
+            skipEnter: true,
+          });
+          e.invuln = Infinity; // 小怪不可击破
+        }
+      }
     },
   });
 }
@@ -72,7 +82,7 @@ export function mid_rainSparse(g) {
       }
     },
     onWave: (g, wave) => {
-      spawnArch(g, 'aimCyan', {
+      const e = spawnArch(g, 'aimCyan', {
         x: 60 + Math.random() * (LOGICAL_W - 120), hp: exHp(34), color: C.violet, vy: 1.0,
         fires: [{
           key: 's',
@@ -83,6 +93,7 @@ export function mid_rainSparse(g) {
           }),
         }],
       });
+      e.invuln = Infinity; // 小怪无敌
     },
   });
 }
@@ -102,6 +113,9 @@ export function mid_crossLanes(g) {
         color: game.waveCount % 2 ? C.cyan : C.blue,
         lanes: 6,
         evenOffset: true,
+        // 每波随机横向相位 + 逐道抖动，消除可永久站桩的固定缝隙
+        phase: Math.random(),
+        jitter: 0.35,
       });
     },
   });

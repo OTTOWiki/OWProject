@@ -66,6 +66,11 @@ export function startChapter(game) {
     gameClear(game);
     return;
   }
+  // 章节级调参：bulletMul 叠加难度发数；fireRateMul 叠加开火频率（间隔 ÷ 倍率）；bulletSpeedMul 叠加敌弹速度；timeMul 拉长章时与道中波次数
+  game.bulletCountMul = (game.diff?.bulletCount ?? 1) * (ch.bulletMul ?? 1);
+  game.fireIntervalMul = (game.diff?.fireInterval ?? 1) / (ch.fireRateMul ?? 1);
+  game.bulletSpeedMul = (game.diff?.bulletSpeed ?? 1) * (ch.bulletSpeedMul ?? 1);
+  game.chapterTimeMul = ch.timeMul ?? 1;
   // A8：显式维护「本局到达过的最远章节 id」，不依赖结算时的 DOM 文本
   game.furthestChapterId = Math.max(game.furthestChapterId || 0, ch.id);
 
@@ -133,7 +138,7 @@ export function startChapter(game) {
     saveNomissProgress(ch.id);
   }
 
-  game.letterTimeMax = ch.letterTime || 0;
+  game.letterTimeMax = ch.letterTime ? Math.round(ch.letterTime * game.chapterTimeMul) : 0;
   game.letterTimeLeft = game.letterTimeMax;
   if (game.letterTimeMax > 0 && !game.replaying) {
     recordLetterTry(ch.id);

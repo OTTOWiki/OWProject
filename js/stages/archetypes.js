@@ -107,7 +107,9 @@ export const ARCHETYPES = {
       interval: () => exFire(1.5),
       pattern: 'ringAt',
       options: (game, en) => ({
-        n: exN(12), speed: exSp(1.85), type: 'talisman', color: en.color, angle: en.age,
+        // 环弹起始角随机 ±0.8rad，避免全场环弹同步
+        n: exN(12), speed: exSp(1.85), type: 'talisman', color: en.color,
+        angle: en.age + (Math.random() * 2 - 1) * 0.8,
       }),
     },
   },
@@ -696,7 +698,7 @@ export const ARCHETYPES = {
  * @param {{ x: number, y?: number }} opts
  */
 export function spawnArch(g, id, {
-  x, y = -18, color, hp, vx, vy, data, fires: firesOverride, tick: tickOverride,
+  x, y = -18, color, hp, vx, vy, data, fires: firesOverride, tick: tickOverride, skipEnter = false,
 } = {}) {
   const a = ARCHETYPES[id];
   if (!a) throw new Error(`unknown archetype: ${id}`);
@@ -710,6 +712,13 @@ export function spawnArch(g, id, {
   const e = made;
   e.vx = vx ?? a.vx ?? 0;
   e.vy = vy ?? a.vy;
+  if (skipEnter) {
+    e.entering = false;
+    e.x = x;
+    e.y = y;
+    e.enterY = y;
+    e.invuln = 0;
+  }
   if (data) e.data = { ...e.data, ...data };
   const fires = firesOverride || a.fires || [a.fire];
   const tick = tickOverride ?? a.tick;
