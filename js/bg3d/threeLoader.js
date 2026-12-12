@@ -1,7 +1,7 @@
 /**
  * Three.js 多 CDN 回退动态加载（无 vendor / 无构建步骤）。
  *
- * 背景：用户设备拉取 jsdelivr 的 three 模块失败 → 左侧印象场景不显示且无可见提示。
+ * 背景：用户设备拉取 jsdelivr 的 three 模块失败 → 3D 舞台无法构建且无可见提示。
  * 方案：顺序尝试 jsdelivr → unpkg → esm.sh，先可中止预检下载再 import，首个成功即固化；
  * 全部失败抛聚合错误，由 main.js 显示可重试占位并展示原因（无需控制台）。
  *

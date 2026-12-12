@@ -68,30 +68,71 @@ const SPRITE_PATHS = {
 };
 
 const cache = new Map();
+/** 已确认加载失败（onerror）的路径；绘制期据此 throw，不静默回退几何 */
+const failedPaths = new Set();
 
 export function loadSprite(key) {
   if (!key) return null;
   const path = SPRITE_PATHS[key] || key;
   if (cache.has(path)) return cache.get(path);
+  if (typeof Image === 'undefined') return null;
   const img = new Image();
+  img.onerror = () => { failedPaths.add(path); };
   img.src = path;
   cache.set(path, img);
   return img;
 }
 
+/**
+ * 取已加载完成的精灵贴图；有 key 但贴图失败/未就绪直接 throw（启动预载必须成功）。
+ * key 为 null 的设计内几何由调用方自行分支，不走本函数。
+ */
+export function requireSprite(key) {
+  if (!key) throw new Error('requireSprite: 精灵 key 为空');
+  const path = SPRITE_PATHS[key] || key;
+  const img = loadSprite(key);
+  if (!img) throw new Error(`精灵贴图不可用（无 Image 环境）: ${path}`);
+  if (failedPaths.has(path)) throw new Error(`精灵贴图加载失败: ${path}`);
+  if (!img.complete || !img.naturalWidth) {
+    throw new Error(`精灵贴图未就绪: ${path}；启动预载必须成功`);
+  }
+  return img;
+}
+
+let preloadPromise = null;
+
+/**
+ * 预载全部精灵贴图；任一失败即 reject（错误信息含失败路径），失败后重置状态可重试。
+ * @returns {Promise<void>}
+ */
 export function preloadSprites() {
-  return Promise.all(Object.keys(SPRITE_PATHS).map((k) => new Promise((res) => {
-    const img = loadSprite(k);
+  if (preloadPromise) return preloadPromise;
+  const paths = [...new Set(Object.values(SPRITE_PATHS))];
+  const jobs = paths.map((path) => new Promise((resolve) => {
+    const img = loadSprite(path);
     if (!img) {
-      res(null);
+      resolve(path);
       return;
     }
-    if (img.complete && img.naturalWidth) res(img);
-    else {
-      img.onload = () => res(img);
-      img.onerror = () => res(null);
+    if (img.complete) {
+      resolve(img.naturalWidth ? null : path);
+      return;
     }
-  })));
+    img.addEventListener('load', () => resolve(img.naturalWidth ? null : path));
+    img.addEventListener('error', () => resolve(path));
+  }));
+  preloadPromise = Promise.all(jobs).then((results) => {
+    const failed = [...new Set(results.filter(Boolean))];
+    if (failed.length) {
+      throw new Error(`精灵贴图预载失败（${failed.length} 项）：${failed.join('、')}`);
+    }
+  }).catch((error) => {
+    preloadPromise = null;
+    cache.clear();
+    failedPaths.clear();
+    throw error;
+  });
+  return preloadPromise;
 }
 
 /**

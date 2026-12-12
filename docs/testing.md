@@ -31,7 +31,7 @@
 | `owDebug.hitstop(0.5)` | 强制停帧（≤1s，回归自测） |
 | `owDebug.kill()` | 清敌 + 清弹 + 本章成功 |
 | 热键 | `F8` 面板、`F9` 循环加速 |
-| URL 参数 | `?bulletdebug=1` 直接进弹种调试台；`?bulletart=0` 强制程序化弹幕外观；`?bulletartdir=<dir>` 覆盖弹幕贴图目录（本地预览素材） |
+| URL 参数 | `?bulletdebug=1` 直接进弹种调试台；`?bulletartdir=<dir>` 覆盖弹幕贴图目录（本地预览素材）；`?bgrender=0` 跳过 3D 舞台出画（仅测试/诊断） |
 
 实现：`js/debug.js`、`js/debugBullets.js`；完整 API 另含 `jump/next/clear/life/bomb/edit/route/state`，以 `owDebug.help()` 为准。
 
@@ -49,7 +49,7 @@
 - 分文件：`test/cases-*.js` 为用例模块，`test/cases.js` 统一 import；模块清单与覆盖范围以该文件为准。
 - CLI 不 import Three；`cases-load.js` 仅浏览器动态 import 主模块；`cases-functions.js` / `cases-syntax.js` 仅 Node（浏览器不加载 `functions/` 与 `check-syntax.mjs`）。
 - E2E：`playwright.config.mjs` 单 worker、webServer `npx --yes serve . -l 3000`（`reuseExistingServer`，复用已有 3000 端口）、JSON reporter 写 `test-results/e2e.json`；spec：`test/e2e/` 下 boot / smoke / menu / game / hud / touch / mobile-landscape / replay / settings / ranking-nomiss / loading-petals（公共助手 `helpers.js`）。
-- E2E 就绪助手：可恢复资源失败时点击真实「继续进入」并等待初始化与菜单入场；核心程序失败直接抛出真实加载状态——两分支由 `boot.spec.js` 覆盖。跑 e2e 需要可用的桌面浏览器环境（首次需 `npx playwright install chromium`）；本地不具备时以 `npm test` 为验证下限，完整 E2E 以 CI 为准。
+- E2E 就绪助手：启动期任一必需资源失败（图片/Three/舞台构建）都会停在加载层并可「重新加载」，helper 直接抛出真实状态；运行期画面失败会显示 `#fatal-screen` 并停住游戏。无 GPU 的 CI 用 `?bgrender=0` 跑实时推进类用例。跑 e2e 需要可用的桌面浏览器环境（首次需 `npx playwright install chromium`）；本地不具备时以 `npm test` 为验证下限，完整 E2E 以 CI 为准。
 
 ## CI
 
@@ -72,6 +72,7 @@
 - 开局 → 第一章 → 暂停/继续/回标题；Story 换章与路线触发。
 - Bomb / Miss / 决死 Bomb；击破掉落、擦弹 Edit、中弹与结算与改前一致。
 - 换面：过渡等待/冻结、章标题与结算条、对话衔接；改弹幕则打相关章（A4/A5 Letter、EX 道中 → 中 Boss → van 符卡）。
+- 视觉资源失败：删除/拦截任一背景、弹幕或 UI 图片请求 → 启动失败页只提供「重新加载」；对局中触发 WebGL context lost 超时 → 错误面板停住游戏。
 - 练习结束 → 重试/回菜单；Story Game Over → 续关/重试/入榜；Nomiss 被弹重开当前章、进度续接。
 - 各菜单键盘焦点与 Esc/返回只触发一次音效；设置/键位、排行榜、录像保存/回放/导入导出。
 - 触屏横屏：全屏拖动、低速、Item/Bomb/暂停；失焦/切后台后不粘键；关闭移动端限速后标记「作弊」。

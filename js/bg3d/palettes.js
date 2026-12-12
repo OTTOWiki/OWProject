@@ -1,12 +1,7 @@
 /**
- * 场景 stub 工厂 + 11 面调色板（供正式场景实现/回退共用）。
- * 正式场景由 `js/bg/scenes/<stage>.js` 覆盖；本文件只保证「系统未完成/素材缺失」时
- * 每个 mode 仍有合法场景、可渲染、有该面主色身份。
- * 设计说明：docs/level-backgrounds.md。
+ * 每面 3D 舞台调色板（mid；boss 用 boss 覆盖），纯数据、无 import，Node 可直接加载。
+ * 3D 场景与 `paletteForMode` 读取；素材规范见 docs/level-backgrounds.md。
  */
-import { sceneDefaults } from '../schema.js';
-
-/** 每面主色（mid；boss 用 boss 覆盖）。字段供原子与场景自由取用。 */
 export const STAGE_PALETTES = {
   s1: {
     sky: ['#06120c', '#122a1c'],
@@ -188,32 +183,3 @@ export const STAGE_PALETTES = {
     },
   },
 };
-
-/**
- * stub 场景：合法、可渲染、有该面主色；正式场景实现前占位。
- * @param {string} stage
- * @param {string} mode
- * @param {object} [overrides]
- */
-export function stubScene(stage, mode, overrides = {}) {
-  const base = STAGE_PALETTES[stage];
-  const boss = /_boss$/.test(mode);
-  const palette = boss ? { ...base, ...(base.boss || {}) } : base;
-  return sceneDefaults({
-    mode,
-    stage,
-    palette,
-    plate: {},
-    layers: [
-      { atom: 'glow', params: { x: 0.5, y: 0.24, r: 0.68, color: palette.glow, alpha: 0.12 } },
-      { atom: 'fogBank', params: { y: 0.62, h: 0.18, color: palette.fog, alpha: 0.16, speed: 5 } },
-      { atom: 'frameBranches', params: { side: 'left', color: palette.ink, alpha: 0.5 } },
-      { atom: 'grassReeds', params: { color: palette.ink, alpha: 0.6 } },
-    ],
-    particles: [
-      { kind: 'spark', count: 10, colors: [palette.accent, palette.accent2] },
-    ],
-    fx: { vignette: 0.46, bottomFade: 0.55, topFade: 0.3 },
-    ...overrides,
-  });
-}

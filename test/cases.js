@@ -1,6 +1,6 @@
 /**
  * 用例聚合入口（浏览器 / Node 均 import 本文件注册全部用例）
- * 分文件：config / patterns / collision / feedback / pools / stages / boss-dps / storage-spawn / letterrate / runstats / continue / assets / ranking / replay / three / nomiss / smoke / load / loadanim / edges / golden / bg-rng / bg-easing / bg-schema / menu-repeat / services / functions / syntax / mobile / audio / perf-draw
+ * 分文件：config / patterns / collision / feedback / pools / stages / boss-dps / storage-spawn / letterrate / runstats / continue / assets / ranking / replay / three / nomiss / smoke / load / loadanim / edges / golden / bg-schema / bg3d / menu-repeat / services / functions / syntax / mobile / audio / perf-draw
  */
 import './cases-config.js';
 import './cases-patterns.js';
@@ -23,8 +23,6 @@ import './cases-load.js'; // 浏览器：动态 import 主模块；Node 跳过
 import './cases-loadanim.js';
 import './cases-edges.js';
 import './cases-golden.js';
-import './cases-bg-rng.js';
-import './cases-bg-easing.js';
 import './cases-bg-schema.js';
 import './cases-bg3d.js';
 import './cases-menu-repeat.js';

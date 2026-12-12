@@ -42,7 +42,7 @@
 | `laser` | 5 | 10×80 | 敌激光未显式传 `life` 时不按时间销毁，只靠出屏 |
 
 - 判定半径在 `entities.js hitR()`，绘制尺寸在 `visualSize()`；视觉尺寸可大于判定，判定以 `entities.js` / `collision.js` 为准。
-- 视觉：`js/draw/bulletArt.js` 把 `assets/bullets/` 灰度 body/hi 按弹色合成（halo×弹色 → body×弹色 multiply → seal → hi screen）并缓存 sprite；贴图未载入或 `?bulletart=0` 时回退程序化绘制。视觉细节见 [ui-visual.md](./ui-visual.md)。
+- 视觉：`js/draw/bulletArt.js` 把 `assets/bullets/` 灰度 body/hi 按弹色合成（halo×弹色 → body×弹色 multiply → seal → hi screen）并缓存 sprite。20 张弹幕贴图是启动必需素材：任一预载失败即启动失败（报错 + 重新加载），无程序化回退。视觉细节见 [ui-visual.md](./ui-visual.md)。
 - 运动修饰符：`spin` / `accel` / `gravity` / `homing` 为持续性；可传 `tSpin` / `tAccel` / `tGravity` / `tHoming`（秒）限定时长，不传 = 永久，到期自动清除（`entities.js _tickMods`）。
 
 ## 操作

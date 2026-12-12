@@ -64,18 +64,16 @@ test('加载落花：减少动态效果时不创建 WAAPI 动画，静态纹理�
   release();
 });
 
-test('加载落花：可恢复失败时暂停，继续按钮仍可用', async ({ page }) => {
+test('加载落花：图片失败进入致命态时暂停', async ({ page }) => {
   await page.route('**/assets/bg/scene/**', (route) => route.abort());
   await page.goto('/', { waitUntil: 'domcontentloaded' });
-  await page.locator('#load-continue').waitFor({ state: 'visible', timeout: 60000 });
+  await page.locator('#load-reload').waitFor({ state: 'visible', timeout: 60000 });
+  await expect(page.locator('#load-status')).toContainText(/启动失败|加载失败/);
 
   const state = await page.evaluate(() => (
     document.querySelector('.load-petals-track').getAnimations()[0]?.playState ?? 'none'
   ));
   expect(state).toBe('paused');
-
-  await page.locator('#load-continue').click();
-  await expect(page.locator('#load-screen')).toHaveCount(0);
 });
 
 test('加载落花：矮屏 / 手机横屏仍保持黑带居中、少女祈祷中在右下', async ({ page }) => {

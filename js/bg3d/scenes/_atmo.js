@@ -1,7 +1,7 @@
 /**
  * 3D 舞台通用氛围 Billboard：雾/云/浪花/地面反光/前景草木。
  * 均为 Billboard（Sprite/朝向面片）+ 公有领域材质，供各 stage builder 复用。
- * 素材缺失时整段跳过，不抛错。
+ * 材质必须已预载：缺失时 kit 直接 throw（场景构建失败），本文件不做静默跳过。
  */
 export function addFogBillboards(ctx, {
   color = '#9fb4b0', alpha = 0.18, count = 5,
@@ -9,7 +9,6 @@ export function addFogBillboards(ctx, {
 } = {}) {
   const K = ctx.K;
   const tex = ctx.matTexture('mist', color);
-  if (!tex) return [];
   const out = [];
   for (let i = 0; i < count; i++) {
     const s = K.sprite(tex, {
@@ -35,7 +34,6 @@ export function addCloudBillboards(ctx, {
 } = {}) {
   const K = ctx.K;
   const tex = ctx.matTexture('cloud', color);
-  if (!tex) return [];
   const out = [];
   for (let i = 0; i < count; i++) {
     const s = K.sprite(tex, {
@@ -60,7 +58,6 @@ export function addFloorArt(ctx, {
 } = {}) {
   const K = ctx.K;
   const tex = ctx.matTexture(texture, color);
-  if (!tex) return [];
   const out = [];
   for (let i = 0; i < count; i++) {
     const p = K.panel(tex, {
@@ -87,23 +84,19 @@ export function addEdgeFlora(ctx, {
   const K = ctx.K;
   const grass = ctx.matTexture('grass', grassColor);
   const plum = ctx.matTexture('plum', plumColor);
-  if (grass) {
-    for (const side of [-1, 1]) {
-      ctx.add(K.sprite(grass, {
-        x: side * 10.5, y, z: -9, w: 26, h: 11,
-        opacity: alpha * 0.55, color: 0xbfd0b8, fog: true,
-      }));
-    }
+  for (const side of [-1, 1]) {
+    ctx.add(K.sprite(grass, {
+      x: side * 10.5, y, z: -9, w: 26, h: 11,
+      opacity: alpha * 0.55, color: 0xbfd0b8, fog: true,
+    }));
   }
-  if (plum) {
-    for (const side of [-1, 1]) {
-      const s = K.sprite(plum, {
-        x: side * 11, y: 6, z: -14, w: 20, h: 18,
-        opacity: alpha * 0.8, color: 0xd8c8d0, fog: true,
-      });
-      s.material.rotation = side * 0.2;
-      ctx.add(s);
-    }
+  for (const side of [-1, 1]) {
+    const s = K.sprite(plum, {
+      x: side * 11, y: 6, z: -14, w: 20, h: 18,
+      opacity: alpha * 0.8, color: 0xd8c8d0, fog: true,
+    });
+    s.material.rotation = side * 0.2;
+    ctx.add(s);
   }
 }
 

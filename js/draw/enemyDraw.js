@@ -1,5 +1,5 @@
 import { withAlpha } from './drawUtils.js';
-import { spriteKeyForEnemy, loadSprite, drawSpriteCirc } from '../sprites.js';
+import { spriteKeyForEnemy, requireSprite, drawSpriteCirc } from '../sprites.js';
 
 /** 底层光环 sprite 缓存（#49：径向渐变每帧创建 → 按 size/颜色预渲染，圆旋转无视觉影响） */
 const _auraSprites = new Map();
@@ -45,8 +45,9 @@ function enemyAuraSprite(size, color) {
 
 export function drawEnemy(ctx, e) {
   const key = spriteKeyForEnemy(e);
-  // key 为 null：占位策略为几何绘制（无专用/显式无图 Boss）
-  const img = key ? loadSprite(key) : null;
+  // key 为 null：占位策略为几何绘制（无专用/显式无图 Boss，设计内路径）
+  // key 非 null：贴图必须可用，缺失直接 throw（不回退几何）
+  const img = key ? requireSprite(key) : null;
   const isBoss = e.type === 'boss' || e.kind === 'boss';
   const isElite = e.type === 'elite' || e.kind === 'mid' || e.kind === 'mid1' || e.kind === 'mid2' || e.kind === 'mid3';
   const size = isBoss ? 78 : isElite ? 48 : 32;
@@ -99,6 +100,7 @@ export function drawEnemy(ctx, e) {
   });
 
   if (!drawn) {
+    if (key) throw new Error(`敌机贴图绘制失败: ${key}；启动预载必须成功`);
     ctx.save();
     ctx.translate(e.x, e.y);
     if (isBoss) drawBossShape(ctx, e);
@@ -453,4 +455,3 @@ function drawPoly(ctx, n, r, color) {
   ctx.fill();
   ctx.stroke();
 }
-

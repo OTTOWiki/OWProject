@@ -36,7 +36,7 @@
 | `assets/bg/menu-washi.avif` | 主菜单满幅纸墨底材 |
 | `assets/bg/difficulty-cathedral.avif` | 难度选择屏底材（自机页复用） |
 | `assets/bg/settings-ink.avif` | 设置页与次级界面底材 |
-| `assets/bg/battle-print.avif` | 战斗外围印刷底材与兜底 |
+| `assets/bg/battle-print.avif` | 战斗外围印刷底材 |
 | `assets/ui/loading-bg.avif` | 开屏暗色幻想底 |
 | `assets/ui/loading.avif` | 加载黑带与氛围层材质 |
 | `assets/ui/petals-scroll.avif` | 加载落花无缝纹理 |
@@ -46,7 +46,7 @@
 | `assets/ui/player-placeholder.svg` | 自机选择占位剪影（CSS 分别着色） |
 | `assets/bg/backdrop/<stage>.avif` | 每面战斗外围舞台底材（见 [level-backgrounds.md](./level-backgrounds.md)） |
 
-底材 CSS 加载失败时回退纸色／深紫纯色，装饰与倾向条未就绪时回退纯色，均不阻塞游戏。
+UI／底材／倾向条图片全部在启动期作为必需资源预载；任一失败 = 启动失败（错误 + 重新加载），不提供纯色/矩形后备，也不允许带病进入。
 
 ## 3. 主菜单 / 开屏加载
 
@@ -89,8 +89,8 @@
 - `hud.js` 消费真实状态并按变化更新：Lives／Bomb 资源格上限以 `BALANCE.maxLives/maxBombs` 为准，完整数量及超出部分另显；Edit 为真实 0–100；Combo 在版面内显示连击数、倍率、剩余窗口秒数与进度条，HUD 同步主读数；前三面底部绘制 A/B 倾向条。
 - 难度与 Replay／Nomiss／Practice／Stage 标识分开；分数显示滚动缓动 `stepScoreRoll` 仅对局中，暂停时对齐真值，数据层始终用 `game.score`。
 - 版面画布无边框、Letter 卡版面内右上叠加、Boss ENEMY 标记贴底、HUD 详情横屏始终展开等布局硬约束见 [architecture.md](./architecture.md)；HUD 内部尺寸可按层级调整，但须实拍检查溢出、裁切与移动操作。
-- 战斗外围使用 `battle-print.avif`，由 `.game-backdrop` CSS 加载，不叠加 SVG 噪声或纹章；背景加载失败用深紫纯色兜底，不阻塞游戏。每面外围底材见 [level-backgrounds.md](./level-backgrounds.md)。
-- 倾向条底衬 `tendency-plate.avif` 由 `js/gameDraw.js` 绘制，未就绪时回退纯色圆角板，不阻塞绘制。
+- 战斗外围使用 `battle-print.avif`，由 `.game-backdrop` CSS 加载，不叠加 SVG 噪声或纹章；每面外围底材见 [level-backgrounds.md](./level-backgrounds.md)。
+- 倾向条底衬 `tendency-plate.avif` 由 `js/gameDraw.js` 绘制，是启动期必需资源；缺图即报错，不做纯色后备。
 - Boss 环形血条显示值按逻辑帧缓动（掉血即时、回血/换阶段平滑），仅影响绘制，不改真实 HP（`gameCombat.js stepBossHpShow`、`draw/enemyDraw.js`）。
 - 战斗 HUD 与暂停/结算界面以当前视觉为基线：后续优先边界验证、回归与审查，改动走 PR，不主动重开整体风格迭代。
 - 立绘／Boss 的显示与占位策略见 §2；HUD 与版面绘制实现为 `js/hud.js`、`js/gameDraw.js`。
@@ -108,7 +108,7 @@
 
 - 先把下一场景的实际目标背景固定为覆盖层，再播放转场；四个面片复用原创 `scene-wipe-mask.avif` 合成 Alpha。遮罩只控制透明度、不是可见过渡背景，过渡期间实际可见图像始终来自下一场景背景。
 - 契约：面片按 3×12 比例，无额外尖头裁剪或宽度补偿；每片 30 帧，0/5/10/15 帧错峰，以 `t²` 插值，各阶段 750ms。
-- 图片在 UI 初始化时预载，转场不等待；未载入时用同轨迹矩形后备保证可用。
+- `scene-wipe-mask.avif` 为启动期必需资源；转场不等待、无矩形后备。
 - 主页返回以 `T-t` 反向采样；选择页往返无 hold／祈祷提示；只有进入 game 保留 1500ms 停留。
 - `Game.start(opts, { deferLoop: true })` 准备首帧后冻结计时，揭示完成才启动循环；减少动态效果直接切换。
 - 采样依据（TH20 逆向，⚠️ 原提交者机器/未入库）见 [local-environment.md](./local-environment.md)；素材来源见 [`assets/NOTICE.md`](../assets/NOTICE.md)。
@@ -129,7 +129,7 @@
 
 ## 11. 关卡版面背景
 
-版面背景以 3D 深入舞台为主路径（PBR 材质、程序化 IBL、实时阴影、体积光／雾、HDR 后处理与每关独立镜头导演），2D 绘卷为回退；平面画布与 3D 层的叠放、场景数据、外围底材、调试入口与设计分面见 [level-backgrounds.md](./level-backgrounds.md)；素材来源与授权见 [`assets/NOTICE.md`](../assets/NOTICE.md)。
+版面背景是唯一的 3D 深入舞台（PBR 材质、程序化 IBL、实时阴影、体积光／雾、HDR 后处理与每关独立镜头导演），没有 2D/简化回退；失败只报错并可重新加载。平面画布与 3D 层的叠放、场景数据、外围底材、调试入口与设计分面见 [level-backgrounds.md](./level-backgrounds.md)；素材来源与授权见 [`assets/NOTICE.md`](../assets/NOTICE.md)。
 
 ## 12. 常见改动落点
 

@@ -32,7 +32,6 @@
         <p class="load-status" id="load-status" role="status" aria-live="polite">正在加载游戏资源</p>
         <div class="load-actions">
           <button type="button" class="load-action" id="load-reload" hidden>重新加载</button>
-          <button type="button" class="load-action load-action-secondary" id="load-continue" hidden>继续进入</button>
         </div>
       </aside>
     </div>
@@ -347,14 +346,8 @@
       <div class="game-backdrop" id="game-backdrop">
         <div id="stage-bg" class="stage-bg" aria-hidden="true"></div>
         <div id="stage-bg-next" class="stage-bg stage-bg-next" aria-hidden="true"></div>
-        <canvas id="bg3d"></canvas>
         <div class="overlay-fx" id="bg-overlay"></div>
       </div>
-                <div id="bg3d-fallback" class="hidden">
-                  <p>印象场景加载失败</p>
-                  <p id="bg3d-fallback-err"></p>
-                  <button type="button" id="bg3d-fallback-retry">点击重试</button>
-                </div>
 
       <div class="game-layout">
         <aside class="panel-left" id="stage-impression">
@@ -509,6 +502,15 @@
       </div>
     </div>
 
+  </div>
+
+  <!-- 运行期画面失败：不静默降级，停住并让玩家重新加载 -->
+  <div id="fatal-screen" class="hidden" role="alertdialog" aria-modal="true" aria-labelledby="fatal-title">
+    <div class="fatal-panel">
+      <h2 id="fatal-title">画面渲染失败</h2>
+      <p id="fatal-message"></p>
+      <button type="button" id="fatal-reload">重新加载</button>
+    </div>
   </div>
 
   <!-- 移动端竖屏引导：本作仅支持横屏 -->

@@ -24,7 +24,7 @@
 | [`gameplay.md`](./gameplay.md) | 核心机制、自机/难度、弹种、操作与输入契约 |
 | [`testing.md`](./testing.md) | 运行、Debug、测试矩阵、E2E/CI、手测与文档漂移复核 |
 | [`ui-visual.md`](./ui-visual.md) | UI 视觉基线、截图验收流程、素材/音频规则、玩家可见文案 |
-| [`level-backgrounds.md`](./level-backgrounds.md) | 版面背景系统（3D 主路径 + 2D 兜底）、分面 brief、素材规范 |
+| [`level-backgrounds.md`](./level-backgrounds.md) | 版面背景系统（3D 唯一舞台、预载与失败策略）、分面 brief、素材规范 |
 | [`local-environment.md`](./local-environment.md) | ⚠️ 原提交者机器专属信息与仓库外引用登记（未入库、clone 后不存在；非规格） |
 
 ## 归档（非现行）

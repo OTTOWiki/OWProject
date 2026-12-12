@@ -38,11 +38,8 @@ js/
   historyScreen.js / historyVersions.js
   ranking.js / rankingScreen.js / scoreRanking.js / replay.js / replayCodec.js / replayStore.js / replayScreen.js / rng.js
   input.js / audio.js / storage.js / debug.js / debugBullets.js
-  backgrounds.js            # re-export → backgrounds/*
-  backgrounds/              # 左侧 Three 印象场景（StageBackground、builders、scenes、textTexture、threeLoader、easing）
-  bg3d/                     # 版面 3D 舞台：kit、stage3d、cameraDirectors、scenes/<stage>
-  bg/                       # 版面 2D 绘卷兜底：schema/materials/particles/atoms/renderer/scenes/backdrops
-  bgModes.js / playfieldBg.js
+  bg3d/                     # 版面 3D 舞台：kit、stage3d、cameraDirectors、scenes/<stage>、threeLoader、textTexture、assets、palettes
+  bgModes.js / playfieldBg.js / stageBackdrop.js
   sprites.js / assets.js
   pool.js                   # 泛型对象池（bullet/item/particle 共用）
   bulletPool.js / itemPool.js / particlePool.js
@@ -75,18 +72,17 @@ docs/                       # 文档索引、现行契约、归档（非运行�
 | `stages/archetypes.js` | 道中敌机原型表 + `spawnArch` 开火脚本 | 章流程 / 通用弹幕公式 |
 | `patterns.js` | 弹幕工具 | UI / 存档 |
 | `entities.js` | 实体 update（含判定半径 `hitR`） | 绘制（在 `draw/`） |
-| `draw/bulletArt.js` | 写实弹幕贴图：preload、`assets/bullets/*.avif` 按弹色合成运行时 sprite、laser strip；缓存；每帧每弹 1 次 `drawImage`；`?bulletart=0` 回退旧程序化 | 弹幕运动 / 判定 / 关卡数据 |
+| `draw/bulletArt.js` | 写实弹幕贴图：启动期预载（失败=启动失败）、`assets/bullets/*.avif` 按弹色合成运行时 sprite、laser strip；缓存；每帧每弹 1 次 `drawImage` | 弹幕运动 / 判定 / 关卡数据 |
 | `debugBullets.js` | 弹种调试台：运行时章节 9001、9 种弹静态陈列、按 `collision.js` 同源几何画真实判定 | 正常关卡列表 / 玩家可见流程 |
 | `pool.js` | 泛型对象池（`acquire`/`release`/`releaseList`/`purgeDead`） | 实体语义 |
 | `spawnScale.js` | 敌机/敌弹难度缩放 | 关卡编排 |
 | `ui.js` + `settingsForm.js` | 菜单 / 设置表单 | 碰撞得分 |
-| `bg3d/stage3d.js` | 版面主背景：450×600 WebGL 舞台；镜头导演、HDR 后处理、场景过渡、雾/粒子；Three/WebGL 失败回退 2D | 章节流程 / 弹幕 |
+| `bg3d/stage3d.js` | 版面唯一背景：450×600 WebGL 舞台；镜头导演、HDR 后处理、场景过渡、雾/粒子；构造/后处理/贴图/运行期失败上报，不降级出画 | 章节流程 / 弹幕 |
 | `bg3d/cameraDirectors.js` | 21 mode 的独立镜头导演，确定性、不进玩法随机流 | 渲染管线 / 场景几何 |
 | `bg3d/kit.js` | 3D 部件与 Billboard：绘卷裁片/材质、鸟居/宝塔/方尖碑/棘轮/摩天轮/灯笼/格栅/眼/宝瓶/门/地面/粒子 | 场景叙事编排 |
-| `bg/renderer.js` | 2D 绘卷兜底渲染（静态层烘缓存 + 动画层 + 粒子 + fx） | 3D 主路径 / 章流程 |
 | `bgModes.js` | stageKey→mode 唯一登记；`PLAYFIELD_BG_TEX`（scene plate）/`STAGE_BACKDROP`（外围底材）路径 | 几何绘制 / 文件路径 |
-| `bg/backdrops.js` | 外围 `.stage-bg` 每面底材切换（淡入、失败保持 battle-print 兜底） | 版面 Canvas |
-| `backgrounds/*` | 左侧共享舞台 Three 印象场景（`#bg3d`，低透明度；版面 3D 启用时不渲染） | 版面 Canvas / 新背景 |
+| `playfieldBg.js` | 版面 3D 包装：`createPlayfieldBackground`、`setMode/update/draw`、失败一次性上报；`preloadPlayfieldBg` 失败即启动失败 | 场景内容 / 渲染管线 |
+| `stageBackdrop.js` | 外围 `.stage-bg` 每面底材切换（淡入）；底材为启动期必需资源，缺图报错 | 版面 Canvas |
 | `rng.js` | 种子 PRNG（mulberry32）+ `withSeededRng` | 业务逻辑 |
 | `ranking.js` | 排行榜纯函数 + localStorage（按难度 top10） | UI / 录像 |
 | `rankingScreen.js` / `scoreRanking.js` | 排行榜屏（难度切换 + 列表）/ 成绩排行结算弹层（名次高亮 + 机签 + 保存/取消） | 游戏逻辑 |
@@ -95,7 +91,7 @@ docs/                       # 文档索引、现行契约、归档（非运行�
 | `replayStore.js` | 录像帧数据 IndexedDB + localStorage 索引 | 游戏逻辑 |
 | `replayScreen.js` | 录像列表屏（播放/删除/导出/导入） | 游戏逻辑 |
 | `historyScreen.js` / `historyVersions.js` | History 屏与 `/api/versions` 数据拉取/格式化 | 游戏逻辑 |
-| `js/bg3d/`、`js/bg/` 细节 | 见 [level-backgrounds.md](./level-backgrounds.md) | — |
+| `js/bg3d/` 细节 | 见 [level-backgrounds.md](./level-backgrounds.md) | — |
 
 出怪/出弹必须走 **`game.spawnEnemy` / `game.spawnBullet`**，勿直接 push `enemies` / `playerBullets` / `enemyBullets`（后两者为权威分表）。
 

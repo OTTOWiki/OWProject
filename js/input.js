@@ -198,7 +198,7 @@ export class Input {
     /** 控件自身要处理点击/按住，不能被全屏移动手势吞掉。 */
     const isControlTarget = (targetEl) => !!targetEl?.closest?.(
       'button, a, input, select, textarea, summary, [role="button"], '
-      + '.touch-controls, .game-overlay, .score-ranking, #bg3d-fallback',
+      + '.touch-controls, .game-overlay, .score-ranking',
     );
     const clearTouch = (emitTap) => {
       if (emitTap && this._touchStart && !this._touchDragged) {

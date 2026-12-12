@@ -11,13 +11,17 @@ import { loadImage } from './assets.js';
 import { drawChapterBanner } from './hud.js';
 import { drawShowcaseOverlay } from './debugBullets.js';
 
-/** 倾向条底衬（漆板质感，AVIF；未载入时用纯色圆角板兜底） */
+/** 倾向条底衬（漆板质感，AVIF；启动预载必须成功，未就绪即 throw） */
 const TENDENCY_PLATE_SRC = 'assets/ui/tendency-plate.avif';
 let tendencyPlate = null;
 
 function getTendencyPlate() {
   if (!tendencyPlate) tendencyPlate = loadImage(TENDENCY_PLATE_SRC);
-  return tendencyPlate;
+  const plate = tendencyPlate;
+  if (!plate || !plate.complete || !plate.naturalWidth) {
+    throw new Error(`倾向条底衬未就绪: ${TENDENCY_PLATE_SRC}；启动预载必须成功`);
+  }
+  return plate;
 }
 
 /** 版面左上角：描画帧率（rAF/设置上限；与固定 60 逻辑步进无关） */
@@ -153,24 +157,12 @@ export function drawTendencyGauge(game, ctx) {
 
   ctx.save();
 
-  // 底衬：暗漆板 + 金线；图片未就绪时退回纯色板，保证首帧可用。
+  // 底衬：暗漆板 + 金线；图片未就绪直接 throw（启动预载必须成功）
   const plateW = barW + 64;
   const plateH = 46;
   const plateX = centerX - plateW / 2;
   const plateY = barY + barH / 2 - plateH / 2 + 2;
-  const plate = getTendencyPlate();
-  if (plate && plate.complete && plate.naturalWidth) {
-    ctx.drawImage(plate, plateX, plateY, plateW, plateH);
-  } else {
-    ctx.fillStyle = 'rgba(8, 11, 16, 0.58)';
-    ctx.beginPath();
-    if (ctx.roundRect) ctx.roundRect(plateX, plateY, plateW, plateH, 6);
-    else ctx.rect(plateX, plateY, plateW, plateH);
-    ctx.fill();
-    ctx.strokeStyle = 'rgba(196, 152, 64, 0.4)';
-    ctx.lineWidth = 1;
-    ctx.stroke();
-  }
+  ctx.drawImage(getTendencyPlate(), plateX, plateY, plateW, plateH);
 
   ctx.globalAlpha = 0.9;
 

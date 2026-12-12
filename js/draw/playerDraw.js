@@ -1,6 +1,5 @@
-import { BALANCE } from '../config.js';
 import { frameNow, withAlpha, softGlowAt } from './drawUtils.js';
-import { spriteKeyForPlayer, loadSprite, drawSpriteCirc } from '../sprites.js';
+import { spriteKeyForPlayer, requireSprite, drawSpriteCirc } from '../sprites.js';
 
 export function drawPlayer(ctx, p) {
   const inv = p.invuln > 0 && Math.floor(p.invuln * 20) % 2 === 0;
@@ -22,7 +21,7 @@ export function drawPlayer(ctx, p) {
 
   // 贴图 + 光晕
   const key = spriteKeyForPlayer(p);
-  const img = loadSprite(key);
+  const img = requireSprite(key);
   const size = 36;
   const g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, size);
   g.addColorStop(0, withAlpha(p.def.color2, 0.55));
@@ -40,8 +39,7 @@ export function drawPlayer(ctx, p) {
     rot: Math.sin(t * 2) * 0.04,
   });
   if (!ok) {
-    // 回退几何
-    softGlowAt(ctx, p.x, p.y, BALANCE.playerDrawRadius, p.def.color, p.def.color2);
+    throw new Error(`自机贴图绘制失败: ${key}；启动预载必须成功`);
   }
 
   // 判定点
@@ -65,4 +63,3 @@ export function drawPlayer(ctx, p) {
     ctx.stroke();
   }
 }
-

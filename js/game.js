@@ -3,7 +3,6 @@ import {
   getDifficulty,
 } from './config.js';
 import { Player } from './entities.js';
-import { drawPlayer } from './draw/index.js';
 import { drawGameFrame, drawFps } from './gameDraw.js';
 import {
   bindOverlayClicks, hideOverlay, openPause, openResult, showOverlay,
@@ -49,13 +48,14 @@ import { createCombatEdges, captureCombatEdges, clearCombatEdges } from './comba
  * 章节与战斗逻辑在 chapterFlow / gameCombat；debug 与 main 仍可经本类薄入口调用。
  */
 export class Game {
-  constructor({ canvas, input, audio, background, ui }) {
+  constructor({ canvas, input, audio, ui, onFatal }) {
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d');
     this.input = input;
     this.audio = audio;
-    this.background = background;
     this.ui = ui;
+    /** 运行期不可恢复的画面错误：停循环并交给入口显示错误面板（不画降级帧） */
+    this.onFatal = onFatal || null;
 
     this.chapters = buildChapterList();
     /** @type {Map<number, number>} chapter id → chapters 下标 */
@@ -79,7 +79,7 @@ export class Game {
     this.mode = 'story'; // story | practice | stage | extra | nomiss
     this.raf = 0;
     this.lastT = 0;
-    this.playBg = createPlayfieldBackground(this.canvas, document.getElementById('playfield-bg3d'));
+    this.playBg = createPlayfieldBackground(document.getElementById('playfield-bg3d'));
     this._lastBgMode = null;
     const initSettings = loadSettings();
     this.playerBulletOpacity = initSettings.playerBulletOpacity;
@@ -375,8 +375,6 @@ export class Game {
       () => ({ x: this.player.x, y: this.player.y }),
       this.replaying ? this.canvas : this.el.screenGame,
     );
-    // 左侧印象场景在隐藏时构造，只有窗口 resize 才校正尺寸；进入对局时补一次测量
-    this.background?.resize?.();
     this.audio.ensure();
     withSeededRng(() => startChapter(this), this._rngNext);
     this.lastT = performance.now();
@@ -554,17 +552,7 @@ export class Game {
         }
       }
       if (shouldDraw) {
-        // 左侧 Three 印象场景在版面 3D 启用时不渲染（opacity 0.025 且被战斗底材覆盖，省 GPU）
-        try {
-          if (!this.playBg?.is3D) this.background?.update();
-        } catch (err) {
-          console.error('[game bg]', err);
-        }
-        try {
-          drawGameFrame(this);
-        } catch (err) {
-          console.error('[game draw]', err);
-        }
+        drawGameFrame(this);
         if (this._fpsLastDrawT != null) {
           const rawDt = Math.max(1e-4, (t - this._fpsLastDrawT) / 1000);
           this._fpsFrames += 1;
@@ -580,15 +568,11 @@ export class Game {
       }
     } catch (err) {
       console.error('[game loop]', err);
-      try {
-        if (this.ctx) {
-          this.ctx.fillStyle = '#0c1018';
-          this.ctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
-          if (this.player) drawPlayer(this.ctx, this.player);
-          drawFps(this, this.ctx);
-        }
-      } catch (_) { /* ignore */ }
+      // 不画降级帧：一次性停循环并上报，由入口显示错误+重新加载
+      this.running = false;
+      cancelAnimationFrame(this.raf);
       try { this.input.endFrame(); } catch (_) { /* ignore */ }
+      this.onFatal?.(err);
     }
   }
 

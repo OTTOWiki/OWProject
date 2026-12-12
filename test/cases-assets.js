@@ -11,7 +11,7 @@ import {
 import { getDialogues } from '../js/dialogue.js';
 import { SPEAKER_COLORS } from '../js/config.js';
 import {
-  BULLET_VISUAL, BULLET_ART_TYPES, getBulletArtPaths, bulletArtEnabled,
+  BULLET_VISUAL, BULLET_ART_TYPES, getBulletArtPaths, preloadBulletArt,
 } from '../js/draw/bulletArt.js';
 import { test, assert, assertEqual } from './assert.js';
 
@@ -123,6 +123,21 @@ test('写实弹幕贴图路径与显示尺寸契约', () => {
     const d = BULLET_VISUAL[t];
     assert(d && d.w > 0 && d.h > 0, `${t} display size`);
   }
-  // Node 无 DOM/Image：不得假装已载入（调用方必须走旧绘制回退）
-  assertEqual(bulletArtEnabled(), false, 'node 环境无贴图时应回退');
 });
+
+// Node 无 Image：预载必须 reject（启动按失败处理），且失败后可重试。
+// 浏览器 /test/ 页有真实 Image（此项跳过）；Node 用例注册顺序在 cases-perf-draw 之前，
+// 因此此处模块尚未被假 Image 预载成功。
+if (typeof Image === 'undefined') {
+  test('弹幕贴图预载：Node 无 Image 时 reject（不静默回退）', async () => {
+    let error = null;
+    try {
+      await preloadBulletArt();
+    } catch (e) {
+      error = e;
+    }
+    assert(error instanceof Error, 'preloadBulletArt 应 reject');
+    assert(/弹幕贴图预载失败/.test(error.message), `错误信息应说明失败：${error?.message}`);
+    assert(/assets\/bullets\//.test(error.message), '错误信息应含失败路径');
+  });
+}

@@ -188,7 +188,6 @@ function tornScroll(ctx, { boss = false } = {}) {
   for (let i = 0; i < halves.length; i++) {
     const h = halves[i];
     const tex = ctx.plateCrop(...h.crop);
-    if (!tex) continue;
     const p = K.artPanel(tex, {
       x: h.x, y, z, w: 9.2, h: 13.2,
       rotationY: i ? -0.06 : 0.06, rotationZ: h.rot,
@@ -413,7 +412,6 @@ function buildScene(ctx, boss) {
   const crops = [[0.04, 0.08, 0.4, 0.46], [0.52, 0.1, 0.42, 0.5], [0.1, 0.52, 0.44, 0.42], [0.58, 0.54, 0.38, 0.4]];
   for (let i = 0; i < (boss ? 5 : 4); i++) {
     const tex = ctx.plateCrop(...crops[i % crops.length]);
-    if (!tex) continue;
     const side = i % 2 ? 1 : -1;
     const p = K.artPanel(tex, {
       x: side * (8.5 + K.hash01(i * 31) * 7), y: 4 + K.hash01(i * 37) * 10,

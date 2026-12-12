@@ -32,6 +32,7 @@ import { HistoryScreen } from './historyScreen.js';
 import { SettingsForm } from './settingsForm.js';
 import { RankingScreen } from './rankingScreen.js';
 import { ReplayScreen } from './replayScreen.js';
+import { loadImage } from './assets.js';
 
 function isCoarsePointer() {
   return typeof window !== 'undefined'
@@ -200,11 +201,9 @@ export class UI {
     this._playerBackTarget = 'difficulty';
     this._selectionTransition = null;
     this._sceneMaskSerial = 0;
-    this._sceneMaskUrl = new URL('../assets/ui/scene-wipe-mask.avif', import.meta.url).href;
-    this._sceneMaskImage = new Image();
-    this._sceneMaskImage.decoding = 'async';
-    this._sceneMaskImage.src = this._sceneMaskUrl;
-     this._playerConfirmTransition = null;
+    /** 与 assets.preloadArtAssets 共享缓存（启动预载必须成功；未就绪即 throw） */
+    this._sceneMaskImage = loadImage('assets/ui/scene-wipe-mask.avif');
+    this._playerConfirmTransition = null;
     /** 练习：所选章节 id（默认第 1 章） */
     this.practiceChapterId = 1;
     /** 练习：所选难度 id（DIFFICULTIES，默认 normal） */
@@ -895,12 +894,59 @@ export class UI {
     else void this._transitionScene('game', begin);
   }
 
+  /**
+   * 取场景转场遮罩 sprite。遮罩图由 assets.loadImage 缓存、boot 已 await preloadArtAssets；
+   * 未就绪/合成失败直接 throw（不回退白色矩形）。
+   * @returns {string} 128×128 PNG dataURL
+   */
+  _ensureSceneMaskSprite() {
+    const path = 'assets/ui/scene-wipe-mask.avif';
+    const maskImage = this._sceneMaskImage || loadImage(path);
+    if (!maskImage || !maskImage.complete || !maskImage.naturalWidth || !maskImage.naturalHeight) {
+      throw new Error(`场景转场遮罩未就绪: ${path}；启动预载必须成功`);
+    }
+    if (this._sceneMaskSpriteUrl) return this._sceneMaskSpriteUrl;
+    const tileCanvas = document.createElement('canvas');
+    tileCanvas.width = 64;
+    tileCanvas.height = 64;
+    const tileContext = tileCanvas.getContext('2d', { willReadFrequently: true });
+    if (!tileContext) throw new Error(`场景转场遮罩合成失败: ${path}（canvas 2d 不可用）`);
+    tileContext.drawImage(maskImage, 0, -1, 64, 64);
+    const tilePixels = tileContext.getImageData(0, 0, 64, 64);
+    for (let y = 0; y < 64; y += 1) {
+      const first = (y * 64) * 4 + 3;
+      const last = (y * 64 + 63) * 4 + 3;
+      const edgeAlpha = Math.round((tilePixels.data[first] + tilePixels.data[last]) / 2);
+      tilePixels.data[first] = edgeAlpha;
+      tilePixels.data[last] = edgeAlpha;
+    }
+    tileContext.putImageData(tilePixels, 0, 0);
+
+    const spriteCanvas = document.createElement('canvas');
+    spriteCanvas.width = 128;
+    spriteCanvas.height = 128;
+    const spriteContext = spriteCanvas.getContext('2d');
+    if (!spriteContext) throw new Error(`场景转场遮罩合成失败: ${path}（canvas 2d 不可用）`);
+    spriteContext.drawImage(tileCanvas, 0, 0);
+    spriteContext.drawImage(tileCanvas, 64, 0);
+    spriteContext.drawImage(
+      maskImage,
+      0, maskImage.naturalHeight - 1, maskImage.naturalWidth, 1,
+      0, 63, 128, 65,
+    );
+    this._sceneMaskSpriteUrl = spriteCanvas.toDataURL('image/png');
+    return this._sceneMaskSpriteUrl;
+  }
+
   async _transitionScene(targetName, onReady) {
     if (this._sceneTransition) return;
     const sourceName = this._activeScreenName();
     const source = this.screens[sourceName];
     const target = this.screens[targetName];
     if (!source || !target || source === target) return;
+    // 遮罩是转场主视觉素材：未就绪/合成失败直接报错（boot 预载必须成功），
+    // 不回退白色矩形；校验放在任何 DOM 变更之前，避免留下半成品转场层。
+    const maskSpriteUrl = this._ensureSceneMaskSprite();
 
     const app = document.getElementById('app');
     const returning = targetName === 'menu';
@@ -922,39 +968,7 @@ export class UI {
     app?.classList.add('scene-transitioning');
 
     const svgNs = 'http://www.w3.org/2000/svg';
-    const maskImage = this._sceneMaskImage;
-    const maskAvailable = !!(maskImage?.complete && maskImage.naturalWidth && maskImage.naturalHeight);
     const maskId = `scene-wipe-mask-${++this._sceneMaskSerial}`;
-    if (maskAvailable && !this._sceneMaskSpriteUrl) {
-      const tileCanvas = document.createElement('canvas');
-      tileCanvas.width = 64;
-      tileCanvas.height = 64;
-      const tileContext = tileCanvas.getContext('2d', { willReadFrequently: true });
-      tileContext.drawImage(maskImage, 0, -1, 64, 64);
-      const tilePixels = tileContext.getImageData(0, 0, 64, 64);
-      for (let y = 0; y < 64; y += 1) {
-        const first = (y * 64) * 4 + 3;
-        const last = (y * 64 + 63) * 4 + 3;
-        const edgeAlpha = Math.round((tilePixels.data[first] + tilePixels.data[last]) / 2);
-        tilePixels.data[first] = edgeAlpha;
-        tilePixels.data[last] = edgeAlpha;
-      }
-      tileContext.putImageData(tilePixels, 0, 0);
-
-      const spriteCanvas = document.createElement('canvas');
-      spriteCanvas.width = 128;
-      spriteCanvas.height = 128;
-      const spriteContext = spriteCanvas.getContext('2d');
-      spriteContext.drawImage(tileCanvas, 0, 0);
-      spriteContext.drawImage(tileCanvas, 64, 0);
-      spriteContext.drawImage(
-        maskImage,
-        0, maskImage.naturalHeight - 1, maskImage.naturalWidth, 1,
-        0, 63, 128, 65,
-      );
-      this._sceneMaskSpriteUrl = spriteCanvas.toDataURL('image/png');
-    }
-    const maskSpriteUrl = this._sceneMaskSpriteUrl;
 
     const backgroundProperties = [
       'backgroundColor', 'backgroundImage', 'backgroundRepeat', 'backgroundPosition',
@@ -1060,17 +1074,13 @@ export class UI {
 
       for (let index = 0; index < 4; index += 1) {
         const group = document.createElementNS(svgNs, 'g');
-        const image = document.createElementNS(svgNs, maskSpriteUrl ? 'image' : 'rect');
+        const image = document.createElementNS(svgNs, 'image');
         image.setAttribute('x', '-64');
         image.setAttribute('y', '-64');
         image.setAttribute('width', '128');
         image.setAttribute('height', '128');
-        if (maskSpriteUrl) {
-          image.setAttribute('href', maskSpriteUrl);
-          image.setAttribute('preserveAspectRatio', 'none');
-        } else {
-          image.setAttribute('fill', 'white');
-        }
+        image.setAttribute('href', maskSpriteUrl);
+        image.setAttribute('preserveAspectRatio', 'none');
         group.appendChild(image);
         mask.appendChild(group);
         panels.push({ group, image });
