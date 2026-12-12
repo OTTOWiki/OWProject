@@ -1,6 +1,3 @@
-/**
- * 立绘 / Boss 贴图策略（T18）
- */
 import {
   PORTRAIT_PATHS, PORTRAIT_HIDDEN_OK, portraitFor, hasPortrait, isPortraitPolicyOk,
 } from '../js/assets.js';
@@ -75,7 +72,6 @@ test('Boss kind：专用 / 占位 / 几何 互斥且无静默爱丽丝回落', (
   assert(isPlaceholderBossKind('menbailiang'));
   assert(!isPlaceholderBossKind('alice'));
 
-  // EX van：显式几何
   assertEqual(spriteKeyForEnemy({ type: 'boss', kind: 'van' }), null);
   assert(isGeometryBossKind('van'));
   assertEqual(spriteKeyForEnemy({ type: 'boss', kind: 'ex_mid' }), null);
@@ -84,7 +80,6 @@ test('Boss kind：专用 / 占位 / 几何 互斥且无静默爱丽丝回落', (
   assertEqual(spriteKeyForEnemy({ type: 'boss', kind: 'unknown_future' }), null);
   assert(isGeometryBossKind('unknown_future'));
 
-  // 专用与占位表不交叉
   for (const k of Object.keys(DEDICATED_BOSS_BY_KIND)) {
     assert(
       !Object.prototype.hasOwnProperty.call(PLACEHOLDER_BOSS_SPRITES, k),
@@ -92,7 +87,6 @@ test('Boss kind：专用 / 占位 / 几何 互斥且无静默爱丽丝回落', (
     );
   }
 
-  // 杂兵
   assertEqual(spriteKeyForEnemy({ type: 'mob', kind: 'generic' }), 'enemy_mob');
   assertEqual(spriteKeyForEnemy({ type: 'elite', kind: 'mid1' }), 'enemy_mid1');
 });
@@ -104,8 +98,6 @@ test('PLACEHOLDER 路径复用有注释可查的 key', () => {
     assertEqual(spriteKeyForEnemy({ type: 'boss', kind }), key);
   }
 });
-
-/* ========== 写实弹幕贴图契约 ========== */
 
 test('写实弹幕贴图路径与显示尺寸契约', () => {
   const paths = getBulletArtPaths();

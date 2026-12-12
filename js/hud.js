@@ -1,5 +1,5 @@
 /**
- * HUD DOM 更新 + 章标题/结算 Canvas 绘制（从 game.js 拆出）
+ * HUD DOM 更新 + 章标题/结算 Canvas 绘制
  * DOM 仅在脏字段变化时写入，避免每帧 innerHTML
  */
 import { BALANCE, LOGICAL_W, LOGICAL_H, calcLetterBonus } from './config.js';
@@ -162,7 +162,6 @@ export function stepScoreRoll(shown, speed, target, animate = true) {
 }
 
 /**
- * 刷新右侧分数板等（脏更新）
  * @param {import('./game.js').Game} game
  */
 export function updateGameHud(game) {
@@ -182,7 +181,7 @@ export function updateGameHud(game) {
   game._scoreSpeed = roll.speed;
   const shownScore = Math.floor(roll.shown);
 
-  // 分数文本按 ~30Hz 节流（#48）：滚动中隔一个逻辑帧才写；落定/非对局立即写，
+  // 分数文本按 ~30Hz 节流：滚动中隔一个逻辑帧才写；落定/非对局立即写，
   // 最终显示值不变（roll.speed === 0 即已到真值）。
   const animating = game.state === 'playing' && !game.paused;
   game._hudScoreTick = ((game._hudScoreTick || 0) + 1) % 2;
@@ -258,7 +257,6 @@ export function updateGameHud(game) {
 }
 
 /**
- * Letter 横幅（脏更新）
  * @param {import('./game.js').Game} game
  */
 export function updateLetterHud(game) {
@@ -410,7 +408,6 @@ export function drawChapterBanner(ctx, s, W, H) {
   ctx.restore();
 }
 
-/** Unstable 简短操作提示 */
 export function unstableHintFor(fx) {
   if (!fx) return '';
   const bits = [];

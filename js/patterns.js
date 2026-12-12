@@ -1,5 +1,4 @@
 /**
- * 弹幕模式工具
  * 奇数狙 / 偶数狙：奇数路数中心对准自机，偶数路数中心夹在两侧对称
  */
 import { BALANCE, LOGICAL_W, LOGICAL_H } from './config.js';
@@ -38,7 +37,6 @@ export function fan(base, n, spread) {
   return a;
 }
 
-/** 以自机为 base 的扇形狙（oddAim / evenAim 的公共实现） */
 function fanFrom(from, player, n, spread) {
   return fan(aimAngle(from, player), n, spread);
 }
@@ -54,7 +52,7 @@ export function oddAim(from, player, n, spread = 0.18) {
 /**
  * 偶数路扇形狙：与 oddAim 同一公式（默认 spread 不同）。
  * n 为偶数时 (n-1)/2 为半步，无弹正对 base，自机方向在中心两弹夹缝。
- * n 为奇数时中心路对准 base（与 oddAim 一致）。历史上曾有空 if 分支，已删除以免误导。
+ * n 为奇数时中心路对准 base（与 oddAim 一致）。
  */
 export function evenAim(from, player, n, spread = 0.2) {
   return fanFrom(from, player, n, spread);

@@ -1,7 +1,7 @@
 import { withAlpha } from './drawUtils.js';
 import { spriteKeyForEnemy, requireSprite, drawSpriteCirc } from '../sprites.js';
 
-/** 底层光环 sprite 缓存（#49：径向渐变每帧创建 → 按 size/颜色预渲染，圆旋转无视觉影响） */
+/** 底层光环 sprite 缓存：径向渐变每帧创建 → 按 size/颜色预渲染，圆旋转无视觉影响 */
 const _auraSprites = new Map();
 const AURA_CACHE_MAX = 32;
 
@@ -52,7 +52,6 @@ export function drawEnemy(ctx, e) {
   const isElite = e.type === 'elite' || e.kind === 'mid' || e.kind === 'mid1' || e.kind === 'mid2' || e.kind === 'mid3';
   const size = isBoss ? 78 : isElite ? 48 : 32;
 
-  // 特效现身：只画法阵/涟漪，本体渐显
   const fxT = e.spawnFxT || 0;
   const fxDur = e.spawnFxDur || (isBoss ? 0.7 : 0.45);
   let bodyAlpha = 1;
@@ -61,7 +60,6 @@ export function drawEnemy(ctx, e) {
     bodyAlpha = Math.max(0, (p - 0.35) / 0.65);
     drawSpawnFx(ctx, e, p, size);
     if (bodyAlpha <= 0.02) {
-      // 仍画环形血条占位（Boss）
       if (isBoss && e.maxHp > 0) {
         ctx.save();
         ctx.translate(e.x, e.y);
@@ -75,7 +73,7 @@ export function drawEnemy(ctx, e) {
   ctx.save();
   ctx.globalAlpha = bodyAlpha;
 
-  // 底层光环（#49 预渲染 sprite；无 canvas 环境回退原逐帧渐变）
+  // 底层光环预渲染 sprite；无 canvas 环境回退原逐帧渐变
   const aura = enemyAuraSprite(size, e.color);
   if (aura) {
     ctx.drawImage(aura.canvas, e.x - aura.pad, e.y - aura.pad);
@@ -127,7 +125,6 @@ export function drawEnemy(ctx, e) {
   ctx.save();
   ctx.translate(e.x, e.y);
 
-  // Boss：围绕自身的环形血条；精英：头顶短条
   if (e.type !== 'mob' && e.maxHp > 0) {
     if (isBoss) {
       drawBossRingHp(ctx, e, size);
@@ -161,8 +158,6 @@ export function drawEnemy(ctx, e) {
     ctx.globalAlpha = hurtA;
     const fr = size * 0.72;
     // 本段处于上方 translate(e.x,e.y) 后的本地坐标系：中心必须用 (0,0)。
-    // 回归：曾用绝对坐标 (e.x,e.y)，白闪画到 2×(e.x,e.y) 的偏移位置
-    // （用户实测的「白色透明球体」任意位置冒出）。
     const fg = ctx.createRadialGradient(0, 0, 0, 0, 0, fr);
     fg.addColorStop(0, 'rgba(255,255,255,0.85)');
     fg.addColorStop(0.55, 'rgba(255,255,255,0.35)');
@@ -182,14 +177,12 @@ export function drawEnemy(ctx, e) {
   ctx.restore();
 }
 
-/** Boss 环形血条（绕本体） */
 function drawBossRingHp(ctx, e, size) {
   const real = e.maxHp > 0 ? e.hp / e.maxHp : 0;
   const t = Math.max(0, Math.min(1, Number.isFinite(e._hpShown) ? e._hpShown : real));
   const radius = size * 0.58;
   const start = -Math.PI / 2;
 
-  // 底环
   ctx.strokeStyle = 'rgba(0,0,0,0.55)';
   ctx.lineWidth = 7;
   ctx.beginPath();
@@ -202,7 +195,6 @@ function drawBossRingHp(ctx, e, size) {
   ctx.arc(0, 0, radius, 0, Math.PI * 2);
   ctx.stroke();
 
-  // 血量弧
   if (t > 0.001) {
     const hurtA = e.hurtT > 0 ? Math.min(1, e.hurtT / 0.06) * 0.85 : 0;
     const grad = hurtA > 0 ? null : ctx.createLinearGradient(-radius, 0, radius, 0);
@@ -210,7 +202,6 @@ function drawBossRingHp(ctx, e, size) {
       grad.addColorStop(0, e.color2 || '#fff');
       grad.addColorStop(1, e.color);
     }
-    // 受击瞬间描边闪白
     ctx.strokeStyle = hurtA > 0 ? `rgba(255,255,255,${hurtA})` : grad;
     ctx.lineWidth = 5;
     ctx.lineCap = 'round';
@@ -245,7 +236,6 @@ function drawSpawnFx(ctx, e, p, size) {
   ctx.arc(0, 0, baseR * 0.72, 0, Math.PI * 2);
   ctx.stroke();
 
-  // 旋转符文刻度
   ctx.globalAlpha = 0.7 * a;
   ctx.rotate(e.spin * 3 + p * Math.PI);
   ctx.strokeStyle = e.color;
@@ -258,7 +248,6 @@ function drawSpawnFx(ctx, e, p, size) {
     ctx.stroke();
   }
 
-  // 中心光
   ctx.rotate(-(e.spin * 3 + p * Math.PI));
   const g = ctx.createRadialGradient(0, 0, 0, 0, 0, baseR * 0.5);
   g.addColorStop(0, withAlpha('#ffffff', 0.55 * a));
@@ -298,7 +287,6 @@ function drawBossShape(ctx, e) {
     ctx.textAlign = 'center';
     ctx.fillText('404', 0, 4);
   } else if (kind === 'menbailiang') {
-    // obelisk
     ctx.fillStyle = e.color + '88';
     ctx.strokeStyle = e.color;
     ctx.beginPath();
@@ -359,7 +347,6 @@ function drawBossShape(ctx, e) {
     drawPoly(ctx, 6, 32, e.color);
   }
 
-  // center label flash
   if (e.label) {
     ctx.rotate(-e.spin * 0.6);
     ctx.fillStyle = e.color;

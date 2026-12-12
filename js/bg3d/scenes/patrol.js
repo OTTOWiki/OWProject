@@ -1,11 +1,3 @@
-/**
- * 中立拦截「全域巡查姬 · 404」——超写实 · 超现实 3D 舞台（单 mode）。
- *
- * 雨夜荒原上的巡查监视塔：锈蚀钢架、旋转体积探照灯、404 全息幢幡、湿滑地面反射红光；
- * 天空悬着巨大的巡回之眼。超现实：倒悬的第二座塔、漂浮的 404 残片。
- * 剧情：以抹消之名，行无差别之审判。
- */
-
 function mixHex(a, b, t) {
   const ar = (a >> 16) & 255; const ag = (a >> 8) & 255; const ab = a & 255;
   const br = (b >> 16) & 255; const bg = (b >> 8) & 255; const bb = b & 255;
@@ -32,10 +24,8 @@ export function mid(ctx) {
     shadowSize: 1024,
   });
 
-  // 雨湿荒原（镜面反射红光）
   ctx.add(K.waterFloor({ y: -5.6, size: [380, 400], color: 0x0a0304, normalScale: 0.26, roughness: 0.22, metalness: 0.12, envMapIntensity: 0.45, flow: 0.4 }));
 
-  // 监视塔（锈蚀钢架 + 舱室 + 信标 + 旋转体积探照灯）
   const tower = new ctx.THREE.Group();
   for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
     const leg = K.cylinder(0.18, 0.3, 16, 0x3a2420, { kind: 'rust', seg: 8, roughness: 0.8 });
@@ -57,7 +47,6 @@ export function mid(ctx) {
   tower.scale.setScalar(0.92);
   ctx.add(tower);
   ctx.animate(beacon, { pulse: { amp: 0.35, speed: 2.4 } });
-  // 探照灯（两束，旋转）
   for (let i = 0; i < 2; i++) {
     const beam = K.volumetricBeam({
       x: 0, y: 16.5, z: 0, length: 60, radius: 7, color: 0xff6b6b,
@@ -67,7 +56,6 @@ export function mid(ctx) {
     tower.add(beam);
   }
 
-  // 重复逼近的塔群（巡更网络）
   ctx.field((i) => {
     const scale = 0.75 + K.hash01(i * 7) * 0.35;
     const g = new ctx.THREE.Group();
@@ -81,7 +69,6 @@ export function mid(ctx) {
     return g;
   }, { count: 6, zNear: -46, zFar: -150, xRange: 44, xAbsMin: 12, speedMul: 0.4, y: 0 });
 
-  // 倒悬监视塔（超现实）
   const invTower = new ctx.THREE.Group();
   const invCabin = K.box(5, 3.4, 5, 0x1a0e10, { kind: 'metal', roughness: 0.65, castShadow: false });
   const invBeam = K.volumetricBeam({ x: 0, y: 0, z: 0, length: 40, radius: 5, color: 0x9fe8ff, opacity: 0.05, tilt: 0.6, spin: 0.5 });
@@ -90,7 +77,6 @@ export function mid(ctx) {
   invTower.rotation.z = Math.PI;
   ctx.add(invTower);
 
-  // 404 全息幢幡 + 黄黑警戒条
   for (let i = 0; i < 5; i++) {
     const side = i % 2 ? 1 : -1;
     const sp = ctx.textSprite('404', {
@@ -107,7 +93,6 @@ export function mid(ctx) {
   ctx.field(() => K.box(3.6, 0.9, 0.24, 0xffd166, { kind: 'metal', emissive: 0xffd166, emissiveIntensity: 0.5, castShadow: false }),
     { count: 6, zNear: -18, zFar: -80, xRange: 38, xAbsMin: 6, speedMul: 1.2, y: 0.6 });
 
-  // 前景路障与铁丝围栏（真实材质）
   for (let i = 0; i < 6; i++) {
     const side = i % 2 ? 1 : -1;
     const post = K.cylinder(0.06, 0.08, 2.6, 0x2a2420, { kind: 'metal', seg: 6, castShadow: false });
@@ -122,11 +107,9 @@ export function mid(ctx) {
       ctx.add(tape);
     }
   }
-  // 巨眼巡天
   ctx.add(K.skyEye({ x: 0, y: 14, z: -80, r: 6.5, color: 0xe8d0d0, iris: 0xff4a5a, pupil: 0x0a0204 }));
   ctx.add(K.eye({ x: -11, y: 9, z: -40, scale: 2.2, color: 0xff8090, iris: 0xffd0d4, pupil: 0x1a0204 }));
 
-  // 体积光/红雾/雨/火星
   ctx.add(K.volumetricBeam({ x: 0, y: 16, z: -30, length: 44, radius: 9, color: 0xff5566, opacity: 0.05, tilt: 0.9, spin: 0.4 }));
   ctx.add(K.volumetricBeam({ x: -22, y: 8, z: -60, length: 36, radius: 4, color: 0xffd166, opacity: 0.04, tilt: -0.3, spin: -0.3 }));
   ctx.add(K.mistSheet({ x: -18, y: 0, z: -30, w: 130, h: 34, color: mixHex(palette.fog, palette.ink, 0.3), opacity: 0.16, seed: 5, speed: 0.025 }));

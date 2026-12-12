@@ -43,10 +43,6 @@ import { releaseParticleList, releaseParticle } from './particlePool.js';
 import { purgeDeadItems, releaseItemList } from './itemPool.js';
 import { createCombatEdges, captureCombatEdges, clearCombatEdges } from './combatEdges.js';
 
-/**
- * Game 门面：构造 / start / stop / 主循环 / spawn API。
- * 章节与战斗逻辑在 chapterFlow / gameCombat；debug 与 main 仍可经本类薄入口调用。
- */
 export class Game {
   constructor({ canvas, input, audio, ui, onFatal }) {
     this.canvas = canvas;
@@ -102,10 +98,9 @@ export class Game {
     this._fpsAccum = 0;
     this._fpsLastDrawT = null;
 
-    /** 录像/回放状态 */
     this.replaying = false;       // 回放中
     this.recording = false;       // 录制缓冲中（普通对局常开）
-    this.replay = null;           // 当前回放的录像对象
+    this.replay = null;
     this._replaySeed = null;
     this._rngNext = null;         // 种子 PRNG 的 next（null=Math.random）
     this._recordFrames = [];      // [{s, i}] 原始帧缓冲
@@ -225,7 +220,7 @@ export class Game {
     /** 本局是否在关闭移动端限速后实际触屏拖动过（作弊标记） */
     this._mobileCheat = false;
     this.realInput.resetMobileCheat();
-    /** H8：本局 Letter 记录（回放携带；回放本身不追加） */
+    /** 本局 Letter 记录（回放携带；回放本身不追加） */
     this.letterLog = [];
     this._letterLogEntry = null;
     this._replayDone = false;
@@ -282,7 +277,6 @@ export class Game {
     this.chapterTendency = 0;
     this._flashTimer = 0;
 
-    // 对局统计 / 连击 / 续关
     this.stats = {
       graze: 0, kills: 0, bombs: 0, deathbombs: 0, misses: 0,
       nmnb: 0, items: 0, maxCombo: 0, time: 0,
@@ -345,9 +339,9 @@ export class Game {
     this._rankingResult = null; // 结算入榜暂存（排行榜，与录像独立）
     this._endCleared = false;
     this.chapterBanner = null; // 非阻塞章标题/结算条
-    this._queuedStartTitle = null; // 结束条播完后显示的新章标题
+    this._queuedStartTitle = null;
     this.nextUnstableFx = null;
-    this.stageTransit = null; // 关卡（面）间过渡页
+    this.stageTransit = null;
     this._pendingChapterBegin = null;
     this._chapterScriptError = null;
     cancelAdvance(this);
@@ -365,7 +359,7 @@ export class Game {
     updateGameHud(this);
     setEndingCinematic(this, false);
     hideOverlay(this);
-    this._bossMarker = null; // 新版开局清 #48 标记缓存（stop/旧局可能已直接写过 DOM）
+    this._bossMarker = null; // 开局清标记缓存（stop/旧局可能已直接写过 DOM）
     this.el.flash.classList.add('hidden');
     this.el.dialogueBox.classList.add('hidden');
 
@@ -447,18 +441,15 @@ export class Game {
     arr.length = w;
   }
 
-  /** 子弹分表：dead → 归还对象池 */
   _purgeDeadBullets() {
     purgeDeadBullets(this.playerBullets);
     purgeDeadBullets(this.enemyBullets);
   }
 
-  /** 道具：dead → 归还对象池 */
   _purgeDeadItems() {
     purgeDeadItems(this.items);
   }
 
-  /** 粒子：dead → 归还对象池；同步擦弹粒子计数 */
   _purgeDeadParticles() {
     const arr = this.particles;
     if (!arr) return;
@@ -712,7 +703,6 @@ export class Game {
     });
   }
 
-  /** 从录像数据启动回放 */
   startReplay(replay) {
     // validateAnyReplay 已校验录像头（playerId/difficultyId/mode/startChapter）与帧契约
     if (!validateAnyReplay(replay)) return false;
@@ -802,7 +792,6 @@ export class Game {
       // 叠加层（暂停 / 结束）优先
       if (handleOverlayInput(this, wantPause)) return;
 
-      // 暂停：playing / dialogue / 关卡过渡 均可
       if (wantPause && (this.state === 'playing' || this.state === 'dialogue' || this.state === 'stageTransit')) {
         // 暂停菜单打开时对齐真实分数，避免留下滚动中间值
         this._scoreShown = this.score;
@@ -845,7 +834,6 @@ export class Game {
     }
   }
 
-  /* ========== 对外 / debug / main 薄入口：由 GAME_FACADE 表统一绑定 ========== */
 }
 
 /**

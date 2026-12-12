@@ -1,7 +1,4 @@
-/**
- * 道中敌机原型（B2 起步）：把「一只怪的开火表」从章节函数里抽出来。
- * 仅覆盖已迁移的 aim 系；特殊章仍可直接写 tracks/raw script。
- */
+/** 仅覆盖已迁移的 aim 系；特殊章仍可直接写 tracks/raw script。 */
 import { mob, elite, timer } from './_shared.js';
 import { LOGICAL_W, LOGICAL_H } from '../config.js';
 import { acquireBullet } from '../bulletPool.js';
@@ -690,7 +687,6 @@ export const ARCHETYPES = {
 };
 
 /**
- * 按原型生成一只 mob 并挂开火 script。
  * @param {object} g
  * @param {keyof typeof ARCHETYPES} id
  * @param {{ x: number, y?: number }} opts

@@ -1,6 +1,3 @@
-/**
- * 配置 / 难度 / 版本 / startMode
- */
 import {
   LOGICAL_W, LOGICAL_H, BALANCE, DIFFICULTIES, DIFFICULTY_ORDER,
   getDifficulty, calcLetterBonus, letterStageMul, nextExtendThreshold,

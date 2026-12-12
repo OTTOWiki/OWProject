@@ -1,5 +1,4 @@
 /**
- * 章节生命周期 / 对话 / 路线与结局（从 Game 抽出）
  * @param {import('./game.js').Game} game
  */
 import {
@@ -50,7 +49,6 @@ export function wrapWaveFn(game, raw) {
 
 export function softClearForNextChapter(game, { convert = true } = {}) {
   if (convert) {
-    // 敌弹变点 + 吸道具；随后清空敌弹表并归还池
     bulletsToPointsAndAttract(game);
   }
   releaseBulletList(game.enemyBullets);
@@ -66,7 +64,7 @@ export function startChapter(game) {
     gameClear(game);
     return;
   }
-  // A8：显式维护「本局到达过的最远章节 id」，不依赖结算时的 DOM 文本
+  // 显式维护「本局到达过的最远章节 id」，不依赖结算时的 DOM 文本
   game.furthestChapterId = Math.max(game.furthestChapterId || 0, ch.id);
 
   softClearForNextChapter(game, { convert: false });
@@ -137,7 +135,7 @@ export function startChapter(game) {
   game.letterTimeLeft = game.letterTimeMax;
   if (game.letterTimeMax > 0 && !game.replaying) {
     recordLetterTry(ch.id);
-    // H8：本局 Letter 记录（回放携带；Nomiss 重开同一章只累计尝试次数）
+    // 本局 Letter 记录（回放携带；Nomiss 重开同一章只累计尝试次数）
     const log = game.letterLog || (game.letterLog = []);
     let entry = log.find((e) => e.chapterId === ch.id);
     if (!entry) {
@@ -156,8 +154,7 @@ export function startChapter(game) {
   game.audio.playTrack(musicId, isBoss);
   // Nomiss：章首一次性记录 BGM「进章位置」（被弹重开回带目标）。
   // 同曲续播（currentId===musicId，playTrack early-return）→ 记录当前续播位置；
-  // 换曲/未开播 → 0（新曲从头播放）。旧版在 game.js 逐帧记录「受击时刻」位置，
-  // 回带幅度≈决死窗（0.2s）→ 听感等于没回带。
+  // 换曲/未开播 → 0（新曲从头播放）。
   if (game.mode === 'nomiss') {
     game._nomissBgmPos = game.audio.currentId === musicId
       ? (game.audio.musicPosition?.() ?? 0)
@@ -711,8 +708,6 @@ export function gameClear(game) {
   };
   openScoreRanking(game, openFinal);
 }
-
-/* ========== 本地排行榜（与录像完全独立） ========== */
 
 /**
  * 对局结束统一入榜判定。练习 / Nomiss 不入榜。

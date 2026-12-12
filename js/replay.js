@@ -103,7 +103,6 @@ export function makeReplayId() {
   return 'r' + Date.now().toString(36) + ID_RANDOM().toString(36).slice(2, 8);
 }
 
-/** 组装录像对象（含 RLE 编码后的 frames） */
 export function buildReplay({ header, frames, endState, partial }) {
   return {
     replayId: makeReplayId(),
@@ -165,7 +164,6 @@ export function validateLegacyReplay(data) {
     && Array.isArray(data.frames) && data.seed != null && hasValidReplayHeader(data))) {
     return false;
   }
-  // Validate every frame run as [count, steps, snapshot]
   for (const run of data.frames) {
     if (!Array.isArray(run) || run.length !== 3) return false;
     const [count, steps, snapshot] = run;
@@ -180,14 +178,12 @@ export function validateLegacyReplay(data) {
   return true;
 }
 
-/** 任一新旧格式均可播放 */
 export function validateAnyReplay(data) {
   return replayVersionOf(data) === REPLAY_VERSION
     ? validateReplay(data)
     : validateLegacyReplay(data);
 }
 
-/** 录像 → JSON 文本（导出） */
 export function serializeReplay(replay) {
   return JSON.stringify(replay);
 }
@@ -224,7 +220,6 @@ export function createReplayInput() {
     touchSpeedLimit: false,
     _snap: null,
 
-    /** 每帧覆盖为录像快照 */
     set(snap) {
       this._snap = snap || {};
       this.autoShot = !!this._snap.a;

@@ -65,17 +65,11 @@ require_map() { # require_map <assetId> <suffix>
   [[ -n $f ]] || { echo "ERROR: $aid 源包缺少 ${suffix}.jpg" >&2; exit 1; }
 }
 
-# ---------------------------------------------------------------------------
-# 1. 站点授权页：CC0 1.0 的唯一权威证据
-# ---------------------------------------------------------------------------
 get "https://ambientcg.com/license" "$S/licenses/ambientcg-license.html"
 grep -qi "Creative Commons CC0 1.0 Universal License" "$S/licenses/ambientcg-license.html" || {
   echo "ERROR: 授权页未出现 'Creative Commons CC0 1.0 Universal License'" >&2; exit 1; }
 echo "license ok  CC0 1.0  (https://ambientcg.com/license)"
 
-# ---------------------------------------------------------------------------
-# 2. 逐 kind：素材页面/API 证据 + 1K-JPG 源包 + 解包 + 必需贴图存在性
-# ---------------------------------------------------------------------------
 printf 'kind\tassetId\tdisplayName\tcategory\tlicense\tevidenceUrl\n' > "$S/evidence/manifest-resolved.tsv"
 : > "$S/evidence/source-hashes.txt"
 

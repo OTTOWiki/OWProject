@@ -1,6 +1,4 @@
-/**
- * 粒子对象池：acquire / release，降低擦弹/击破时 new + GC。
- */
+/** 降低擦弹/击破时 new + GC。 */
 import { Particle } from './entities.js';
 import { createPool } from './pool.js';
 
@@ -19,8 +17,6 @@ const pool = createPool({
 export const acquireParticle = (x, y, color, life = 0.4) => pool.acquire(x, y, color, life);
 /** @param {object|null|undefined} pt */
 export const releaseParticle = (pt) => pool.release(pt);
-/** 清空列表并全部归还池 */
 export const releaseParticleList = (arr) => pool.releaseList(arr);
-/** 仅移除 dead 并归还（swap-remove） */
 export const purgeDeadParticles = (arr) => pool.purgeDead(arr);
 export const particlePoolStats = () => pool.stats();

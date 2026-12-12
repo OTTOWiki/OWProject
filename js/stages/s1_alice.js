@@ -1,6 +1,3 @@
-/**
- * 第1面 · 爱丽丝（E07 试点：StageContext + installMidWave / setBoss）
- */
 import {
   mob, timer,
   faceDefaults, midChapter, letterChapter,
@@ -14,7 +11,6 @@ import { acquireBullet } from '../bulletPool.js';
 
 const FACE = faceDefaults(1);
 
-/* ========== s1 builds ========== */
 function chapter_s1_1(g) {
   const ctx = asStageContext(g);
   ctx.installWave({

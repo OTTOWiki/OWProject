@@ -1,7 +1,3 @@
-/**
- * 设置表单：音量 / 自机弹不透明度 / 单击发射 / FPS 上限
- * 从 ui.js 抽出（E06a）；键位绑定仍在 UI。
- */
 import {
   PLAYER_BULLET_OPACITY_MIN,
   FPS_LIMIT_MIN, FPS_LIMIT_CAP, FPS_SLIDER_UNLIMITED,
@@ -112,7 +108,6 @@ export class SettingsForm {
     return true;
   }
 
-  /** 从 storage 刷新控件与标签 */
   refresh() {
     this.syncLabels(loadSettings());
   }
@@ -149,7 +144,6 @@ export class SettingsForm {
     if (lab) lab.textContent = fpsLabel(limit);
   }
 
-  /** 读控件 → saveSettings → 刷新标签 → onChange */
   commit() {
     const els = this._els;
     if (!els) return null;
@@ -191,7 +185,6 @@ export class SettingsForm {
     this.commit();
   }
 
-  /** 在「有限上限」与「无限制」之间切换 */
   toggleFpsUnlimited() {
     const fps = this._els?.fps || document.getElementById('set-fps-limit');
     if (!fps) return;

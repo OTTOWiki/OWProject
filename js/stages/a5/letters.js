@@ -1,6 +1,3 @@
-/**
- * A5 Boss Letter（E06b 从 a5_rival.js 拆出，数值不变）
- */
 import {
   timer, pushBossRef,
 } from '../_shared.js';
@@ -218,4 +215,3 @@ export function chapter_rival_last(g) {
     }
   });
 }
-

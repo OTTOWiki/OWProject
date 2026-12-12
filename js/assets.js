@@ -1,7 +1,7 @@
 /**
  * 东方风格美术资源（原创立绘，非 Team Shanghai Alice 官方素材）
  *
- * 立绘策略（T18）：
+ * 立绘策略：
  * - PORTRAIT_PATHS：仅登记**已有真实立绘**的说话人；未登记 → 对话不显示立绘（隐藏，不借图）
  * - PORTRAIT_HIDDEN_OK：明确「无立绘也正常」的说话人（系统/旁白/尚无美术的 Boss 等）
  * - 禁止把 A 角色的路径挂到 B 角色名下（缺图就缺，别顶替）
@@ -11,7 +11,6 @@
  * 启动流程按「启动失败」处理；失败后重置状态可重试。不存在「缺图就纯色/隐藏」的静默兜底。
  */
 
-/** 已有立绘文件的说话人 → 路径 */
 export const PORTRAIT_PATHS = {
   饮泉思源: 'assets/portraits/yinquan.avif',
   誓约沙玛: 'assets/portraits/shama.avif',
@@ -112,7 +111,6 @@ export function hasPortrait(name) {
 }
 
 /**
- * 说话人是否在「可无立绘」白名单或已有立绘
  * @param {string} name
  */
 export function isPortraitPolicyOk(name) {

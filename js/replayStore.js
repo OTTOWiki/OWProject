@@ -64,7 +64,6 @@ function deleteFrame(replayId) {
   }));
 }
 
-/** 保存录像（帧数据入 IndexedDB + 索引入 localStorage）。返回索引 meta。 */
 export async function saveReplay(replay) {
   await putFrame(replay);
 

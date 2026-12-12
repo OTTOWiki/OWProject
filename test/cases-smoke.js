@@ -1,9 +1,3 @@
-/**
- * B：mock Game 冒烟
- * - 每章 build 不抛错
- * - boss/midboss 应挂 bossRef（或 build 后场上有 boss 型）
- * - mid 若注册 waveFn，固定步长 tick 不抛错
- */
 import { buildChapterList } from '../js/stages/index.js';
 import { createMockGame } from './mockGame.js';
 import { test, assert } from './assert.js';

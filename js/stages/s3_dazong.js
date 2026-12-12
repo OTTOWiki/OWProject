@@ -1,6 +1,3 @@
-/**
- * 第3面 · 大宗关（T14 元数据 + E03a：mid 全走 installMidWave）
- */
 import {
   mob, elite, timer, scaleN,
   faceDefaults, midChapter, letterChapter,
@@ -14,10 +11,9 @@ import { acquireBullet } from '../bulletPool.js';
 
 const FACE = faceDefaults(3);
 
-/* ========== s3 builds ========== */
 function chapter_s3_1(g) {
-  // 非 midboss：有 elite 但不挂 bossRef（到时 duration 成功，与相邻 chapter_s3_6 一致；
-  // 挂 bossRef 会让 kind:'mid' 的限时章超时=失败、击杀=提前结束）
+  // 非 midboss：有 elite 但不挂 bossRef，到时按 duration 成功；
+  // 挂 bossRef 会让 kind:'mid' 的限时章超时=失败、击杀=提前结束。
   const e = elite({
     x: LOGICAL_W / 2, y: 100, hp: 1200, color: '#fbbf24', r: 28,
     label: '防火墙节点', enterY: 100,
@@ -97,7 +93,7 @@ function chapter_s3_4(g) {
 }
 
 function chapter_s3_5(g) {
-  // 纯横扫激光：waveCount 仅作图案相位（与历史一致），不走 onWave 刷怪
+  // waveCount 仅作图案相位，不走 onWave 刷怪
   installMidWave(g, {
     continuous: (game, dt) => {
       game.laserT = (game.laserT || 0) + dt;
@@ -112,7 +108,7 @@ function chapter_s3_5(g) {
 }
 
 function chapter_s3_6(g) {
-  // 非 midboss：有 elite 但不挂 bossRef（到时 duration 成功，与历史一致）
+  // 非 midboss：有 elite 但不挂 bossRef，到时按 duration 成功
   const e = elite({
     x: LOGICAL_W / 2, y: 80, hp: 400, color: '#fb923c', enterY: 80,
   });

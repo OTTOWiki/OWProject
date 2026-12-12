@@ -1,6 +1,3 @@
-/**
- * runStats 格式化 / Combo 得分 / 练习最佳存储
- */
 import { BALANCE, STORAGE_KEYS } from '../js/config.js';
 import { formatRunTime, formatRunStats } from '../js/runStats.js';
 import { addScore } from '../js/gameCombat.js';
@@ -97,12 +94,11 @@ test('loadPracticeBest / savePracticeBest：round-trip 与覆盖写', () => {
   assertEqual(best[129].normal.score, 88888);
   assert(typeof best[5].normal.date === 'number');
 
-  // 覆盖写（同章同难度）
   savePracticeBest(5, 'normal', { score: 20000, perfect: false });
   const after = loadPracticeBest();
   assertEqual(after[5].normal.score, 20000);
   assert(!after[5].normal.perfect);
-  assertEqual(after[5].hard.score, 999); // 其他难度不受影响
+  assertEqual(after[5].hard.score, 999);
 });
 
 test('loadPracticeBest：坏数据丢弃 / 非法 JSON 回落 {}', () => {

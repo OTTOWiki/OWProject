@@ -1,12 +1,6 @@
 /**
- * 3D 舞台共享素材：版面绘卷 plate 与既有 PD 材质图（金箔/和纸/墨晕/剪影）。
- *
- * - plate = `assets/bg/scene/<stage>.avif`（900×1200），3D 中作 Billboard 裁片；
- * - mat = `assets/bg/mat/*.avif`，3D 中作雾/云/地面画幅/招牌/壁毯表面。
  * - 顶层不访问 DOM / Image；Node 可 import，加载类函数在无 DOM 时明确 reject。
  * - 加载失败直接 reject（不 resolve null）：素材缺失 = 背景构建失败，由包装层报错+重试。
- *
- * 设计说明：docs/level-backgrounds.md。素材授权见 assets/NOTICE.md。
  */
 
 /** @type {Record<string, {path: string, tile: boolean}>} */
@@ -31,7 +25,7 @@ function canUseDom() {
 const materialStates = new Map();
 
 /**
- * 载入单张 mat 素材；无 DOM 或加载失败均 reject（不 resolve null）。
+ * 无 DOM 或加载失败均 reject（不 resolve null）。
  * @param {string} name
  * @returns {Promise<HTMLImageElement>}
  */
@@ -59,7 +53,6 @@ export function loadMaterial(name) {
   return state.promise;
 }
 
-/** 预载全部 mat 素材；任一失败即 reject。 */
 export function preloadMaterials() {
   return Promise.all(MATERIAL_NAMES.map((n) => loadMaterial(n)));
 }
@@ -79,7 +72,7 @@ export function clearMaterialTintCache() {
 }
 
 /**
- * 取染色后的素材；素材未就绪或无 DOM 时 throw（不再静默返回 null）。
+ * 素材未就绪或无 DOM 时 throw。
  *
  * @param {string} name
  * @param {string} color CSS 颜色
@@ -117,7 +110,7 @@ export function getTintedMaterial(name, color, alpha = 1) {
 const plateCache = new Map();
 
 /**
- * 取/载入版面绘卷 plate；无 DOM 或加载失败均 reject（不 resolve null）。
+ * 无 DOM 或加载失败均 reject（不 resolve null）。
  * @param {string} path
  * @returns {Promise<HTMLImageElement>}
  */

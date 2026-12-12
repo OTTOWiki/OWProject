@@ -1,6 +1,3 @@
-/**
- * History 构建列表屏：加载、渲染、焦点高亮、键盘导航。
- */
 import {
   fetchHistoryVersions,
   isCurrentDeployment,
@@ -233,7 +230,6 @@ export class HistoryScreen {
       return false;
     }
 
-    // 底部按钮，或列表为空
     if (isNavLeft(e) || isNavPrev(e)) {
       e.preventDefault();
       if (this.focus === 'actions' && this.actionIndex === 0 && listBtns.length) {

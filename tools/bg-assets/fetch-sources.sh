@@ -14,10 +14,6 @@
 #
 # 授权规则（硬性）：只用 Public Domain / CC0，且以博物馆 API 对象记录或
 #   Wikimedia Commons extmetadata 为证据；不接受聚合站 / Stock / 「免费商用」说辞。
-#   6 张既有源（2026-11-15 由 asset-candidates 管线核过）在本轮复用；
-#   4 张新增源（2026-11-22 搜索）覆盖：雨夜桥（b5）、花火游园（a6）、
-#   神社/寺院聚落与鸟居（s1/a4）、地狱草纸火焰（patrol/b4）。
-#
 # 运行：bash tools/bg-assets/fetch-sources.sh          （已存在的文件跳过）
 #       FORCE=1 bash tools/bg-assets/fetch-sources.sh  （强制重新下载全部）
 # 依赖：curl、python3（仅做许可证断言）；magick 可选（记录像素尺寸）
@@ -44,9 +40,6 @@ api() { # api <url> <out> —— API JSON 总是重新取（很小，保证证�
   echo "api   $2"
 }
 
-# ---------------------------------------------------------------------------
-# 1. 发现阶段 API 调用（原始返回留档；最终采用哪张见 sources.json/README）
-# ---------------------------------------------------------------------------
 # Met v1.1 搜索（v1 已于 2026-10 下线）：hasImages=true，候选再逐对象拉取过滤 isPublicDomain
 api "https://collectionapi.metmuseum.org/public/collection/v1.1/search?q=Ohashi%20Atake%20rain&hasImages=true" \
     "$S/evidence/search/met-ohashi-atake-rain.json"
@@ -67,29 +60,22 @@ api "https://commons.wikimedia.org/w/api.php?action=query&format=json&generator=
 api "https://commons.wikimedia.org/w/api.php?action=query&format=json&generator=search&gsrsearch=Japanese%20temple%20gate%20painting&gsrnamespace=6&gsrlimit=20&prop=imageinfo&iiprop=url%7Csize%7Cextmetadata&iiurlwidth=2000" \
     "$S/evidence/search/commons-temple-gate-painting.json"
 
-# ---------------------------------------------------------------------------
-# 2. 许可证证据 = 博物馆 API 原始对象 JSON（Met objects/<id> / CMA artworks/<id>）
-#    以及 Commons 文件 imageinfo JSON（extmetadata.LicenseShortName）
-# ---------------------------------------------------------------------------
-# 既有 6 源（2026-11-15 核验，本轮复用）
+# 许可证证据 = 博物馆 API 原始对象 JSON（Met objects/<id> / CMA artworks/<id>）
+# 以及 Commons 文件 imageinfo JSON（extmetadata.LicenseShortName）
 api "https://openaccess-api.clevelandart.org/api/artworks/135182"                    "$S/licenses/korin-chrysanthemums.json"
 api "https://collectionapi.metmuseum.org/public/collection/v1/objects/48923"          "$S/licenses/sotatsu-moon-grasses.json"
 api "https://collectionapi.metmuseum.org/public/collection/v1/objects/53228"          "$S/licenses/bokusho-ink-landscape.json"
 api "https://collectionapi.metmuseum.org/public/collection/v1/objects/53408"          "$S/licenses/jakuchu-plum-moon.json"
 api "https://openaccess-api.clevelandart.org/api/artworks/163546"                    "$S/licenses/raijin-thunder.json"
 api "https://collectionapi.metmuseum.org/public/collection/v1/objects/44918"          "$S/licenses/korin-rough-waves.json"
-# 新增 4 源（2026-11-22 搜索）
 api "https://collectionapi.metmuseum.org/public/collection/v1/objects/55433"          "$S/licenses/hiroshige-ohashi-rain.json"
 api "https://collectionapi.metmuseum.org/public/collection/v1/objects/37093"          "$S/licenses/hiroshige-fireworks-ryogoku.json"
 api "https://collectionapi.metmuseum.org/public/collection/v1/objects/45095"          "$S/licenses/gion-shrine-torii-screen.json"
 api "https://commons.wikimedia.org/w/api.php?action=query&format=json&titles=File%3AHell%20Scroll%20%E7%81%AB%E8%B1%A1%E5%9C%B0%E7%8D%84.jpg&prop=imageinfo&iiprop=url%7Csize%7Cextmetadata&iiurlwidth=2000" \
     "$S/licenses/hell-scroll-fire.json"
 
-# ---------------------------------------------------------------------------
-# 3. 源图下载（原图；基层处理见 build-assets.sh）
-#    画像 URL 全部取自上面各馆 API 的 primaryImage / images.print / Commons url 字段。
-#    Met 用 original 大图（约 2–7MB/张），CMA 用 CC0 print.jpg，Commons 用原图（1.3MB）。
-# ---------------------------------------------------------------------------
+# 画像 URL 全部取自上面各馆 API 的 primaryImage / images.print / Commons url 字段。
+# Met 用 original 大图（约 2–7MB/张），CMA 用 CC0 print.jpg，Commons 用原图（1.3MB）。
 get "https://openaccess-cdn.clevelandart.org/1958.206.2/1958.206.2_print.jpg"          "$S/sources/korin-chrysanthemums-source.jpg"
 get "https://images.metmuseum.org/CRDImages/as/original/DT1603.jpg"                     "$S/sources/sotatsu-moon-grasses-source.jpg"
 get "https://images.metmuseum.org/CRDImages/as/original/DP-12232-043.jpg"               "$S/sources/bokusho-ink-landscape-source.jpg"
@@ -102,9 +88,6 @@ get "https://images.metmuseum.org/CRDImages/as/original/DP-20413-001.jpg"       
 get "https://upload.wikimedia.org/wikipedia/commons/7/77/Hell_Scroll_%E7%81%AB%E8%B1%A1%E5%9C%B0%E7%8D%84.jpg" \
     "$S/sources/hell-scroll-fire-source.jpg"
 
-# ---------------------------------------------------------------------------
-# 4. 许可证断言 + 源图清单（sha256/字节/像素）
-# ---------------------------------------------------------------------------
 python3 - "$S" <<'PY'
 import glob, json, hashlib, os, subprocess, sys
 S = sys.argv[1]

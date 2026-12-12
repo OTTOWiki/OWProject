@@ -23,7 +23,6 @@ if (!isBrowser) {
       return upstream();
     };
     try {
-      // 1) 正常：一页部署；仅 success 进列表，字段映射成 History 可消费形状
       upstream = () => respond(200, {
         success: true,
         result: [
@@ -65,19 +64,16 @@ if (!isBrowser) {
       assert(calls[0].authorization.includes('token-xyz'), '服务端 token 只进上游请求头');
       assert(!JSON.stringify(body).includes('token-xyz'), '响应不得回显 token');
 
-      // 2) 上游失败：不抛异常，返回错误状态码与可解析 JSON（不锁文案）
       upstream = () => respond(500, { success: false, errors: [{ message: 'upstream boom' }] });
       res = await onRequestGet({ env, request: new Request('https://example.test/api/versions') });
       assert(res.status >= 400, `上游失败应返回错误状态，实际 ${res.status}`);
       assertEqual((await res.json()).ok, false);
 
-      // 3) 缺配置：503，且不请求上游
       const before = calls.length;
       res = await onRequestGet({ env: {}, request: new Request('https://example.test/api/versions') });
       assertEqual(res.status, 503);
       assertEqual(calls.length, before, '缺配置不得请求上游');
 
-      // 4) 非 GET：405
       res = await onRequest({
         env,
         request: new Request('https://example.test/api/versions', { method: 'POST' }),

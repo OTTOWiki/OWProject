@@ -31,10 +31,7 @@ export function buildChapterList() {
   ];
 }
 
-/**
- * 关卡（面）间过渡页文案
- * poem: 诗意过场提示（可多行，用 \n 分隔）
- */
+/** poem: 诗意过场提示（可多行，用 \n 分隔） */
 export function stageIntroFor(stageKey) {
   const key = String(stageKey);
   const map = {

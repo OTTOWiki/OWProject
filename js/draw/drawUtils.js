@@ -1,8 +1,4 @@
-/**
- * Entity drawing (split from entities.js — T13)
- */
 import { BALANCE } from '../config.js';
-/* ========== Drawing helpers — 梦幻弹幕 + 贴图 ========== */
 /** 本帧统一时间（ms）；由 drawGameFrame 注入，避免每弹 performance.now */
 let _frameT = 0;
 export function setDrawFrameTime(t) {
@@ -15,7 +11,7 @@ export function frameNow() {
 const _withAlphaCache = new Map();
 const WITH_ALPHA_CACHE_MAX = 128;
 
-/** hex 只解析一次（P2）：rgb 预拼串缓存，rgba 字符串仍每次现拼 */
+/** hex 只解析一次：rgb 预拼串缓存，rgba 字符串仍每次现拼 */
 export function withAlpha(hex, a) {
   if (!hex || hex[0] !== '#' || (hex.length !== 7 && hex.length !== 4)) {
     return `rgba(255,255,255,${a})`;
@@ -49,7 +45,6 @@ export const GRAZE_PURPLE_HI = '#f0abfc';
 const _glowCache = new Map();
 const GLOW_CACHE_MAX = 96;
 
-/** 擦弹视觉外包半径（旧实现的逐帧常量；Bullet.reset 已缓存到 _grazeReach） */
 function grazeReachOf(b) {
   if (b.type === 'laser') return (b.w || 10) * 0.5;
   if (b.type === 'rice') return Math.max(b.w || 8, b.h || 8) * 0.55;
@@ -57,7 +52,6 @@ function grazeReachOf(b) {
   return b.r || 4;
 }
 
-/** 敌弹是否进入自机擦弹范围（中心距 ≤ grazeR + 判定外包） */
 export function isEnemyInGrazeRange(b, player) {
   if (!player || b.from !== 'enemy' || b.delay > 0) return false;
   // 碰撞写的 _grazeNear：true 可直接用；false 时 rice/talisman/laser 视觉外包可能更大，仍需精算
@@ -67,7 +61,7 @@ export function isEnemyInGrazeRange(b, player) {
     return false;
   }
   const reach = b._grazeReach ?? grazeReachOf(b);
-  // #46：改平方比较；半径缓存到弹对象，距离²优先复用同帧碰撞结果
+  // 改平方比较；半径缓存到弹对象，距离²优先复用同帧碰撞结果
   const sum = BALANCE.grazeRadius + (b.type === 'laser'
     ? Math.max(reach, (b.laserLen || 0) * 0.5)
     : reach);
@@ -80,7 +74,6 @@ export function isEnemyInGrazeRange(b, player) {
   return dx * dx + dy * dy < sum2;
 }
 
-/** 擦弹时视觉微抖：小幅度、高频率，相位跟子弹 id 绑定 */
 export function grazeJitterOffset(b) {
   const t = frameNow();
   const seed = (b.id || 0) * 12.9898;
@@ -92,7 +85,6 @@ export function grazeJitterOffset(b) {
   return { jx, jy };
 }
 
-/** 直接在 ctx 上画 softGlow（无缓存路径 / 构建缓存用） */
 function softGlowPaint(ctx, r, color, color2) {
   const outer = ctx.createRadialGradient(0, 0, 0, 0, 0, r * 1.85);
   outer.addColorStop(0, withAlpha(color2 || '#ffffff', 0.7));
@@ -120,7 +112,7 @@ function softGlowPaint(ctx, r, color, color2) {
 }
 
 /**
- * softGlow sprite entry（#42：调用方可把返回值缓存在实体上，避免每帧拼 key + Map.get）
+ * 调用方可把返回值缓存在实体上，避免每帧拼 key + Map.get
  * @returns {{canvas: HTMLCanvasElement, pad: number}|null}
  */
 export function softGlowEntry(r, color, color2) {
@@ -167,4 +159,3 @@ export function softGlowAt(ctx, x, y, r, color, color2) {
   softGlow(ctx, r, color, color2);
   ctx.restore();
 }
-

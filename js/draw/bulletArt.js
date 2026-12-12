@@ -1,18 +1,8 @@
 /**
- * 写实弹幕贴图：加载 + 按弹色合成运行时 sprite。
- *
- * 素材契约见 tools/bullet-assets/README.md：
- * - `<type>.avif`：灰度弹体（R=G=B）+ alpha 轮廓
- * - `<type>-hi.avif`：白色高光/自发光层 + alpha
- * - `talisman-seal.avif`：唯一保留彩色的叠加层（朱印）
- * - `halo.avif`：通用写实散景光晕（灰度 + alpha）
- *
- * 合成：halo×弹色 → body×弹色（multiply，保留明暗）→ seal（不 tint）→ hi（screen）。
- * 合成结果按 (type, 颜色, 擦弹态) 缓存；每帧每弹仍只有 1 次 drawImage。
- *
- * 预载契约：`preloadBulletArt()` 要求全部 20 个贴图成功；任一失败即 reject，
- * 启动流程按「启动失败」处理并可重试。绘制期贴图未就绪直接 throw，
- * 不再回退程序化绘制（无静默降级）。
+ * 合成：halo×弹色 → body×弹色（multiply，保留明暗）→ seal（不 tint）→ hi（screen），
+ * 结果按 (type, 颜色, 擦弹态) 缓存；每帧每弹只有 1 次 drawImage。
+ * 预载要求全部 20 个贴图成功，任一失败即 reject 并可重试；绘制期未就绪直接 throw，
+ * 不回退程序化绘制。
  */
 export const BULLET_ART_DIR = 'assets/bullets/';
 
@@ -42,7 +32,6 @@ export const BULLET_VISUAL = {
 
 /** 内部合成倍率：显示尺寸 × SS 像素（截图/高 DPI 下仍清晰） */
 const SS = 3;
-/** halo 贴图与层缓存上限 */
 const SPRITE_CACHE_MAX = 128;
 
 /** @type {Record<string, {body?: HTMLImageElement, hi?: HTMLImageElement, seal?: HTMLImageElement}>} */
@@ -114,8 +103,6 @@ function collectMissing() {
 }
 
 /**
- * 预载全部弹幕贴图；任一失败该次预载 reject（错误信息含缺失路径），
- * 失败后重置状态，可再次调用重试。
  * @returns {Promise<void>}
  */
 export function preloadBulletArt() {
@@ -257,7 +244,6 @@ function buildBulletSprite(type, color, color2) {
   const bodyW = dims.w * SS;
   const bodyH = dims.h * SS;
 
-  // 1) 写实光环（散景纹理 × 弹色）
   if (halo > 0) {
     if (!haloImg) throw new Error(`弹幕 halo 贴图未就绪: ${ART_DIR}halo.avif`);
     const haloPx = Math.ceil(halo * SS);
@@ -270,7 +256,6 @@ function buildBulletSprite(type, color, color2) {
     g.globalCompositeOperation = 'source-over';
   }
 
-  // 2) 弹体：不透明发光底衬 + 灰度材质（× 弹色）
   const bodyLayer = tintedLayer(art.body, Math.round(bodyW), Math.round(bodyH), color);
   const baseLayer = emissiveBase(art.body, Math.round(bodyW), Math.round(bodyH), color, color2);
   const comp = COMPOSE_ALPHA[type] || COMPOSE_DEFAULT;
@@ -286,13 +271,11 @@ function buildBulletSprite(type, color, color2) {
   g.globalAlpha = 1;
   g.globalCompositeOperation = 'source-over';
 
-  // 3) 纸符朱印（唯一不 tint 的彩色层）
   if (type === 'talisman') {
     if (!art.seal) throw new Error(`符弹朱印贴图未就绪: ${ART_DIR}talisman-seal.avif`);
     g.drawImage(art.seal, bodyX, bodyY, bodyW, bodyH);
   }
 
-  // 4) 高光/自发光（screen 叠加）
   if (art.hi) {
     const hiLayer = tintedLayer(art.hi, Math.round(bodyW), Math.round(bodyH), highlightColor(color2));
     g.globalCompositeOperation = 'screen';
@@ -302,15 +285,12 @@ function buildBulletSprite(type, color, color2) {
   return { canvas: c, pad, w: dims.w, h: dims.h };
 }
 
-/* ========== 激光（纵向 strip，绘制时按 laserLen 拉伸） ========== */
-
 const LASER_VISUAL_W = 20;
 const LASER_TEX_H = 640;
 const laserCache = new Map();
 const LASER_CACHE_MAX = 32;
 
 /**
- * 合成激光 strip（body×弹色 + hi screen），高度固定，宽度按显示宽。
  * @returns {HTMLCanvasElement}
  */
 export function buildLaserSprite(color, color2) {
@@ -341,13 +321,10 @@ export function buildLaserSprite(color, color2) {
   return c;
 }
 
-/** 激光绘制宽度（逻辑 px） */
 export function laserVisualWidth(b) {
   // 光束读感：核心保持细，外沿 haze 需要比原程序化光束更宽
   return Math.max(20, (b.w || 10) * 1.8);
 }
-
-/* ========== 缓存（按 type|color|color2；与合成逻辑同法） ========== */
 
 const spriteCache = new Map();
 

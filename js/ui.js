@@ -138,7 +138,7 @@ const UI_ACTION_HANDLERS = {
     ui.refreshKeyLabels();
   },
   exit(ui) {
-    // 浏览器不能可靠地关闭当前标签页，改为可兑现的退出提示页。
+    // 浏览器不能可靠地关闭当前标签页，用可兑现的退出提示页。
     ui.show('exit');
   },
   back(ui) {
@@ -180,7 +180,7 @@ export class UI {
     this._menuStarted = false;
     this._menuHeldConfirm = null;
     this._menuSkipPointer = null;
-    /** H9：菜单按住重复（与 OS 连发解耦） */
+    /** 菜单按住重复（与 OS 连发解耦） */
     this._menuRepeat = createRepeatScheduler(MENU_REPEAT);
     this._menuMotionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
     this._menuMotionQuery.addEventListener('change', () => {
@@ -204,11 +204,8 @@ export class UI {
     /** 与 assets.preloadArtAssets 共享缓存（启动预载必须成功；未就绪即 throw） */
     this._sceneMaskImage = loadImage('assets/ui/scene-wipe-mask.avif');
     this._playerConfirmTransition = null;
-    /** 练习：所选章节 id（默认第 1 章） */
     this.practiceChapterId = 1;
-    /** 练习：所选难度 id（DIFFICULTIES，默认 normal） */
     this.practiceDiffId = 'normal';
-    /** 从暂停菜单进入设置时的返回回调 */
     this.settingsReturn = null;
     this.settingsForm = new SettingsForm({
       onChange: (s) => this.onSettingsChange?.(s),
@@ -278,10 +275,6 @@ export class UI {
     return null;
   }
 
-  /**
-   * 屏描述符 → keydown。
-   * 列表：handleListScreen；表单：handleFormScreen。
-   */
   _buildNavHandlers() {
     return {
       menu: (e) => handleListScreen(e, {
@@ -731,7 +724,6 @@ export class UI {
     this._refreshPracticeBests();
   }
 
-  /** 刷新练习章节列表里的各章最佳（当前难度） */
   _refreshPracticeBests() {
     const bests = loadPracticeBest();
     document.querySelectorAll('#practice-chapter-list .pc-item').forEach((b) => {
@@ -1377,7 +1369,7 @@ export class UI {
       if (!name || name === 'game') return;
       if (name === 'menu' && menu.inert) return;
 
-      // H9：任何新按键都重置重复；OS 连发不再直接驱动菜单。
+      // 任何新按键都重置重复；OS 连发不再直接驱动菜单。
       // 导航改由定时器产生；确认/返回/删除保持边沿触发。
       const navKey = isNavNext(e) || isNavPrev(e) || isNavLeft(e) || isNavRight(e);
       const horizontal = isNavLeft(e) || isNavRight(e);

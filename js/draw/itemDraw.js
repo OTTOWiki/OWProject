@@ -1,6 +1,6 @@
 import { BALANCE } from '../config.js';
 
-/** 5 种道具配色（模块常量；#43 改前每帧/每道具新建对象） */
+/** 道具配色（模块常量，避免每帧/每道具新建对象） */
 const ITEM_COLORS = {
   score: '#fde68a',
   scoreL: '#fbbf24',
@@ -10,8 +10,8 @@ const ITEM_COLORS = {
 };
 
 /**
- * 道具 sprite（#43）：颜色 + 光圈 + 字样一次性烘焙，之后只 drawImage。
- * attract 态只差 shadowBlur（10 vs 4），按两态各烘一张。
+ * 颜色 + 光圈 + 字样一次性烘焙，之后只 drawImage；attract 态只差 shadowBlur（10 vs 4），
+ * 按两态各烘一张。
  * @returns {{canvas: HTMLCanvasElement, pad: number}|null}
  */
 function buildItemSprite(kind, attract) {
@@ -41,7 +41,6 @@ function buildItemSprite(kind, attract) {
     const label = kind === 'life' ? 'L' : kind === 'bomb' ? 'B' : 'P';
     g.fillText(label, 0, 0.5);
   } else {
-    // 小P点：方块 + P
     g.fillRect(-5.5, -5.5, 11, 11);
     g.strokeRect(-5.5, -5.5, 11, 11);
     g.shadowBlur = 0;
@@ -118,7 +117,6 @@ export function drawItem(ctx, it) {
   ctx.restore();
 }
 
-/** 浅色虚线收点线（仅线，无文字） */
 export function drawCollectLine(ctx, w) {
   const y = BALANCE.itemCollectLine;
   ctx.save();

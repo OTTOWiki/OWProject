@@ -1,5 +1,4 @@
 /**
- * Letter 收取记录：文案纯函数 + storage 读写 round-trip
  * （node / bun 测试环境无 localStorage，用例内挂临时内存 mock，用完恢复）
  */
 import { STORAGE_KEYS } from '../js/config.js';
@@ -105,7 +104,6 @@ test('recordLetterTry / recordLetterCapture：round-trip 持久化', () => {
     assertEqual(loadLetterRate()['5'].tries, 1);
     assertEqual(loadLetterRate()['5'].captures, 0);
 
-    // 确实写回了 localStorage
     const stored = JSON.parse(localStorage.getItem(STORAGE_KEYS.letterRate));
     assertEqual(stored['129'].tries, 2);
     assertEqual(stored['129'].captures, 2);
@@ -162,7 +160,6 @@ test('recordLetterCapture：无记录时成功收取自动设置 tries=1', () =>
 
 test('recordLetterCapture：不允许 captures 超过 tries', () => {
   withStorage({}, () => {
-    // 正常场景：先记录 2 次尝试，再记录 1 次成功
     recordLetterTry('50');
     recordLetterTry('50');
     recordLetterCapture('50');
@@ -170,13 +167,11 @@ test('recordLetterCapture：不允许 captures 超过 tries', () => {
     assertEqual(rate['50'].tries, 2);
     assertEqual(rate['50'].captures, 1);
 
-    // 再记录 1 次成功，仍在范围内
     recordLetterCapture('50');
     rate = loadLetterRate();
     assertEqual(rate['50'].tries, 2);
     assertEqual(rate['50'].captures, 2);
 
-    // 尝试记录第 3 次成功：应自动递增 tries 以保持不变量
     recordLetterCapture('50');
     rate = loadLetterRate();
     assertEqual(rate['50'].tries, 3);
@@ -187,14 +182,12 @@ test('recordLetterCapture：不允许 captures 超过 tries', () => {
 test('recordLetterCapture：从损坏数据恢复后正确运行', () => {
   // 存储中有损坏数据（captures > tries），loadLetterRate 会丢弃它
   const raw = JSON.stringify({
-    '7': { tries: 1, captures: 5 }, // 损坏项
+    '7': { tries: 1, captures: 5 },
   });
   withStorage({ [STORAGE_KEYS.letterRate]: raw }, () => {
-    // 加载时损坏项被丢弃
     let rate = loadLetterRate();
     assert(rate['7'] === undefined, '损坏项应被丢弃');
 
-    // 之后正常记录
     recordLetterTry('7');
     recordLetterCapture('7');
     rate = loadLetterRate();

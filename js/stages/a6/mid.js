@@ -1,6 +1,3 @@
-/**
- * A6 道中 / midboss（E06b 从 a6_yimeige.js 拆出，数值不变）
- */
 import {
   mob, elite, timer, installMidWave, pushBossRef,
 } from '../_shared.js';
@@ -14,10 +11,6 @@ const PINK = '#e879f9';
 const PINK_L = '#f0abfc';
 const PINK_D = '#d946ef';
 const VIOLET = '#c084fc';
-
-
-/* ---------- 道中 ---------- */
-
 
 export function chapter_a6_mid_1(g) {
   installMidWave(g, {
@@ -147,7 +140,6 @@ export function chapter_a6_mid_5(g) {
 }
 
 export function chapter_a6_mid_6(g) {
-  // 纯辅压：横扫 + 重力雨 + 狙激光
   installMidWave(g, {
     continuous: (game, dt) => {
       game.laserT = (game.laserT || 0) + dt;
@@ -200,7 +192,6 @@ export function chapter_a6_mid_7(g) {
 }
 
 export function chapter_a6_mid_8(g) {
-  // 纯辅压：十字落 + 横扫 + 双符雨
   installMidWave(g, {
     continuous: (game, dt) => {
       game.crossT = (game.crossT || 0) + dt;
@@ -256,7 +247,6 @@ export function chapter_a6_mid_9(g) {
 }
 
 export function chapter_a6_mid_10(g) {
-  // 纯辅压：三色符雨 + H/狙激光交替
   installMidWave(g, {
     continuous: (game, dt) => {
       game.rainT = (game.rainT || 0) + dt;
@@ -290,6 +280,3 @@ export function chapter_a6_mid_10(g) {
     },
   });
 }
-
-/* ---------- Boss Letter（强度≈原版，保留 even 缝 / 主题） ---------- */
-

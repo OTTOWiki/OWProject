@@ -1,6 +1,5 @@
 /**
- * 每面 3D 舞台调色板（mid；boss 用 boss 覆盖），纯数据、无 import，Node 可直接加载。
- * 3D 场景与 `paletteForMode` 读取；素材规范见 docs/level-backgrounds.md。
+ * 纯数据、无 import，Node 可直接加载。
  */
 export const STAGE_PALETTES = {
   s1: {

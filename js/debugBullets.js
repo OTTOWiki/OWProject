@@ -1,11 +1,4 @@
 /**
- * 弹种调试台（BULLET LAB）——仅调试用的运行时章节 + 真实判定可视化。
- *
- * 入口（不进正常关卡列表 / Stage Select / 练习）：
- *   owDebug.showcase()                    控制台
- *   Tweakpane「局内工具 → 弹种调试台」      面板按钮
- *   main.js ?bulletdebug=1                已接入：直接进入调试台
- *
  * 章节 id 9001：kind:'boss' 但没有 bossRef / duration / letterTime，
  * evaluateChapterEnd 的全部结束路径都不命中 → 章节不会自动结束。
  *
@@ -97,7 +90,6 @@ export const SHOWCASE_LAYOUT = [
   },
 ];
 
-/** 由布局条目生成真实 Bullet 构造参数（from 与绘制朝向按类型区分） */
 function bulletOpts(group, spec) {
   const type = group.type;
   const fromPlayer = type === 'player' || type === 'option';
@@ -142,7 +134,6 @@ function spawnShowcaseSamples(g) {
   }
 }
 
-/** 存活的陈列样本数 */
 function liveShowcaseSamples(game) {
   let n = 0;
   for (const list of [game?.enemyBullets, game?.playerBullets]) {
@@ -200,7 +191,6 @@ export function installBulletShowcase(game) {
   return true;
 }
 
-/** 当前章节是否调试台 */
 export function isShowcaseChapter(game) {
   return game?.chapters?.[game.chapterIndex]?.id === SHOWCASE_CHAPTER_ID;
 }
@@ -246,8 +236,6 @@ export function startBulletShowcase(game) {
   return true;
 }
 
-/* ========== 绘制：真实判定几何 + 标签（gameDraw 在弹幕之后调用） ========== */
-
 const TITLE = '弹种调试台 BULLET LAB';
 const SUBTITLE = '红圈 = 真实判定，非贴图大小（仅调试用）';
 const FOOTER = '判定 = collision.js：圆弹 b.r · 激光半宽 w/2（自机判定 r0）';
@@ -280,7 +268,6 @@ function drawJudgmentRing(ctx, x, y, r) {
   ctx.strokeStyle = 'rgba(255,255,255,0.95)';
   ctx.stroke();
 
-  // 圆心：1.5px 亮白点 + 小十字，标出判定中心
   ctx.fillStyle = '#ffffff';
   ctx.beginPath();
   ctx.arc(x, y, 1.5, 0, TAU);
@@ -321,7 +308,6 @@ function drawLaserCapsule(ctx, x1, y1, x2, y2, r) {
   ctx.strokeStyle = 'rgba(255,255,255,0.95)';
   ctx.stroke();
 
-  // 真实判定线段（虚线中心线）
   ctx.setLineDash([5, 5]);
   ctx.strokeStyle = 'rgba(254,202,202,0.8)';
   ctx.beginPath();
@@ -331,7 +317,6 @@ function drawLaserCapsule(ctx, x1, y1, x2, y2, r) {
   ctx.restore();
 }
 
-/** 逐弹画真实判定：激光按 collision 线段规则，其余按 b.r 圆 */
 function drawBulletJudgment(ctx, b) {
   if (b.type === 'laser') {
     const len = b.laserLen || 0;

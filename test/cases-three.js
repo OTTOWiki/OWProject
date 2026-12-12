@@ -1,6 +1,4 @@
 /**
- * threeLoader 懒代理契约（Node / 浏览器均跑）。
- *
  * 3D 舞台构建前必须先 loadThreeModule：加载前 THREE.Xxx 全部 undefined，
  * 构建期才会 TypeError。本用例锁定代理契约：加载（setThree）前不可用、
  * 加载后即时解析、镜像回退顺序、相对依赖解析、失败后可重试。

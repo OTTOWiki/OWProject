@@ -26,9 +26,6 @@ WORK=$S/work
 mkdir -p "$REVIEW" "$WORK"
 rm -f "$WORK"/*.png 2>/dev/null || true
 
-# ---------------------------------------------------------------------------
-# 1. 读取权威清单（输出目录 / 尺寸 / 预算 / 编码参数 / 每 kind 范围）
-# ---------------------------------------------------------------------------
 eval "$(python3 - "$MANIFEST" <<'PY'
 import json, shlex, sys
 d = json.load(open(sys.argv[1]))
@@ -100,9 +97,6 @@ encode() { # encode <in.png> <out.avif> <quality>
   done
 }
 
-# ---------------------------------------------------------------------------
-# 2. 逐 kind 处理并编码三通道
-# ---------------------------------------------------------------------------
 echo "kind        assetId                     albedo   normal    rough    512²"
 while IFS=$'\t' read -r kind aid map_a map_n map_r alo ahi rlo_b rhi_b; do
   color=$(map_file "$aid" "$map_a")
@@ -141,9 +135,6 @@ while IFS=$'\t' read -r kind aid map_a map_n map_r alo ahi rlo_b rhi_b; do
     "$(( $(stat -c%s "$OUT_DIR/${kind}-rough.avif") / 1024 ))"
 done < <(kinds)
 
-# ---------------------------------------------------------------------------
-# 3. 机械校验：36 张齐全、512×512 可解码、单文件与总量预算
-# ---------------------------------------------------------------------------
 fail=0
 total=0
 for kind in $(kinds | cut -f1); do
@@ -165,9 +156,7 @@ printf '校验通过：36 张 512×512，合计 %d B（%.2f MiB），上限 %d B
   "$total" "$(awk -v b="$total" 'BEGIN{print b/1048576}')" \
   "$TOTAL_BUDGET" "$(awk -v b="$TOTAL_BUDGET" 'BEGIN{print b/1048576}')"
 
-# ---------------------------------------------------------------------------
-# 4. 复核联系表（.scratch 不入库）：albedo 2×2 平铺看接缝 / normal / rough
-# ---------------------------------------------------------------------------
+# 复核联系表（.scratch 不入库）：albedo 2×2 平铺看接缝 / normal / rough
 i=0
 sheet=()
 for kind in $(kinds | cut -f1); do

@@ -1,12 +1,6 @@
 /**
  * 背景 mode 单一登记（纯数据，无 Three / DOM）
  *
- * - stageKey → 默认 mid/boss mode
- * - mode → stage（3D 场景/调色板按 stage 取）
- * - 版面绘卷 plate 路径：`assets/bg/scene/<stage>.avif`（3D 中作 Billboard 裁片）
- * - 外围舞台底材路径：`assets/bg/backdrop/<stage>.avif`
- * - 已知 mode 列表（测试 / playfield 校验）
- *
  * 未知 mode / stageKey 一律 throw（不静默回落 s1）：背景是 3D 唯一实现，
  * 配置错误必须暴露并由包装层报错+重试。
  *
@@ -84,7 +78,6 @@ export const PLAYFIELD_BG_TEX = {
   ex_boss: SCENE_PLATE.ex,
 };
 
-/** mode → 外围舞台底材路径 */
 export const STAGE_BACKDROP = {
   s1_mid: STAGE_PLATE.s1,
   s1_boss: STAGE_PLATE.s1,
@@ -117,7 +110,6 @@ for (const [mode, path] of Object.entries(PLAYFIELD_BG_TEX)) {
   MODE_STAGE[mode] = m[1];
 }
 
-/** 全部已知 mode id（含 EX 专用） */
 export function getAllBgModes() {
   return Object.keys(PLAYFIELD_BG_TEX);
 }
@@ -127,7 +119,6 @@ export function isKnownBgMode(mode) {
 }
 
 /**
- * stageKey + 是否 boss → mode；未知 stageKey throw。
  * @param {string|number} stageKey
  * @param {boolean} isBoss
  */
@@ -138,7 +129,6 @@ export function bgModeFor(stageKey, isBoss) {
 }
 
 /**
- * mode → stage；未知 mode throw。
  * @param {string} mode
  */
 export function stageForMode(mode) {
@@ -148,7 +138,6 @@ export function stageForMode(mode) {
 }
 
 /**
- * 校验并返回 mode；未知值 throw（不静默回落 s1_mid）。
  * @param {string} mode
  */
 export function resolveBgMode(mode) {
@@ -156,7 +145,6 @@ export function resolveBgMode(mode) {
   throw new Error(`未知背景 mode: ${String(mode)}`);
 }
 
-/** mode → 外围底材路径；未知 mode throw。 */
 export function backdropFor(mode) {
   const path = STAGE_BACKDROP[mode];
   if (!path) throw new Error(`未知背景 mode: ${String(mode)}`);

@@ -71,10 +71,6 @@ PALETTE = [
     ('red', (0.980, 0.435, 0.435)),     # #fa6f6f
 ]
 
-
-# =============================================================================
-# 基础工具
-# =============================================================================
 def clip01(a):
     return np.clip(a, 0.0, 1.0)
 
@@ -284,7 +280,6 @@ def save_rgba_img(rgba, path):
     Image.fromarray(u8, 'RGBA').save(path)
 
 
-# ----- premultiplied resize（模拟 canvas drawImage 的 alpha 处理） -----
 def resize_rgba(rgba, w, h, resample=None):
     """straight RGBA → premultiplied resize → straight（预乘只发生一次）。
 
@@ -306,7 +301,6 @@ def resize_rgba(rgba, w, h, resample=None):
     return out
 
 
-# ----- 来源纹理 -----
 def env_lum(key, size=1400, crop=None):
     """星云环境图 → 归一化亮度贴图（可裁方形区域）。"""
     rgb = load_img(key)
@@ -423,10 +417,6 @@ def ink_from_calligraphy(w, h, seed=2):
     ink = resize_f(ink, w, h)
     return ink
 
-
-# =============================================================================
-# 球类：玻璃/水晶球（dot / medium / large / bomb / option）
-# =============================================================================
 def build_orb(size, variant='medium', seed=11):
     """玻璃/水晶球：球透镜折射星云 + 真实微距摄影式高光/边缘/焦散。
 
@@ -999,9 +989,7 @@ def build_all(only=None, skip_encode=False):
     return layers
 
 
-# =============================================================================
 # 审查图：按 js/draw/bulletArt.js 的合成链路模拟（canvas 2D 语义）
-# =============================================================================
 def tinted_layer(rgba, w, h, color):
     """tintedLayer()：drawImage + multiply 纯色 + destination-in alpha。"""
     layer = resize_rgba(rgba, w, h)
@@ -1312,10 +1300,6 @@ def draw_contact_sheet(layers, halo_layer, path, scale4=4):
     sheet.convert('RGB').save(path)
     return sheet.size
 
-
-# =============================================================================
-# 校验
-# =============================================================================
 def validate(only=None):
     print('\n[validate]')
     man = _manifest()

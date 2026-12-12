@@ -58,9 +58,6 @@ if [[ ${MATS_ONLY:-0} == 1 ]]; then STAGES=(); fi
 MW=1800; MH=1125          # master 空间（1.6:1）
 PW=844                    # master 中 plate 裁切宽（0.75 aspect: 844x1125 -> 900x1200）
 
-# ---------------------------------------------------------------------------
-# 0. 通用函数
-# ---------------------------------------------------------------------------
 # 多段 CLUT（1x256 双色调色带）：make_clut out "color:pct" ...
 make_clut() {
   local out=$1; shift
@@ -269,9 +266,6 @@ backdrop_size_check() { # <name> <final.png> -> assets/bg/backdrop/<name>.avif (
 }
 
 if [[ ! -f $TEX/.ready || ${FORCE_TEX:-0} == 1 ]]; then
-# ---------------------------------------------------------------------------
-# 1. 共享纹理 / 掩膜
-# ---------------------------------------------------------------------------
 # 和纸纤维（1800x1125）与颗粒
 magick -size 2400x1500 xc:gray50 +noise Gaussian -colorspace Gray -blur 0x0.6 \
   -motion-blur 0x7+0 -auto-level -level 44%,56% -resize '1800x1125!' "$TEX/fib-1800.png"
@@ -289,9 +283,6 @@ GRAIN1600=$TEX/grain-1600.png
 make_plate_vignette
 make_backdrop_masks
 
-# ---------------------------------------------------------------------------
-# 2. 第二源叠加图层（透明 PNG，供各面 master 使用）
-# ---------------------------------------------------------------------------
 # a. 鸟居 + 神社聚落远景剪影（gion screen 右下红鸟居；人群缩小+模糊到不可辨）
 make_silhouette "$GION" '860x700+2110+1720' "$TEX/sil-torii.png" '#0a140d' 640 30 92
 # b. 地狱草纸火焰（顶部纯火焰区；避开鬼面/受苦者）
@@ -328,10 +319,7 @@ FIB=$TEX/fib-1800.png
 GRAIN900=$TEX/grain-900.png
 GRAIN1600=$TEX/grain-1600.png
 
-# ---------------------------------------------------------------------------
-# 3. 11 面 master（裁切 + 主色 CLUT + 第二源叠加）
-#    REUSE=1 且 master 已存在时跳过本段（迭代 plate/backdrop 时省时）
-# ---------------------------------------------------------------------------
+# REUSE=1 且 master 已存在时跳过本段（迭代 plate/backdrop 时省时）
 if [[ ${REUSE:-0} != 1 || ! -f $S/work/masters/ex.png ]]; then
 # s1 月下荒野：宗达金屏风 -> 深松绿；暗月/金箔田；远景鸟居剪影
 make_clut "$TMP/clut-s1.png" '#040b07:0' '#0a1e14:34' '#1c3d2b:62' '#57755c:82' '#a9c5a7:93' '#dae5d1:100'
@@ -348,14 +336,12 @@ grade_master s2 "$RAIJIN" '1930x1206+1400+30' "$TMP/clut-s2.png"
 magick "$RAIJIN" -crop 1930x1206+1400+30 +repage -resize "${MW}x${MH}!" -colorspace Gray \
   -auto-level -negate -level 60%,99% -blur 0x2 -fill '#7cc7f0' -colorize 100 "$TEX/s2-ribbon.png"
 screen_add "$S/work/masters/s2.png" "$TEX/s2-ribbon.png" 12 "$TMP/s2-l1.png"
-# 冷雾带
 screen_add "$TMP/s2-l1.png" "$TEX/cloud-gold.png" 8 "$S/work/masters/s2.png"
 
 # s3 分歧十字：光琳菊屏风 左冷右暖分色 + 中央墨断带 + 双鸟居剪影
 make_clut "$TMP/clut-s3l.png" '#05080d:0' '#101a24:34' '#26404f:62' '#6d879b:84' '#a8bcca:94' '#e6eef3:100'
 make_clut "$TMP/clut-s3r.png" '#0d0602:0' '#2a1209:34' '#6b3615:62' '#b8621f:84' '#e5a057:94' '#f8e2bd:100'
 grade_master_split s3 "$KORIN" '2240x1400+380+40' "$TMP/clut-s3l.png" "$TMP/clut-s3r.png" 50
-# 中央墨断带（乘以暗带）
 magick -size "${MW}x${MH}" xc:white -fill '#242024' -draw 'rectangle 760,0 1040,1125' \
   -blur 0x110 "$TMP/s3-fault.png"
 multiply_add "$S/work/masters/s3.png" "$TMP/s3-fault.png" "$S/work/masters/s3.png"
@@ -366,7 +352,6 @@ grade_master patrol "$RAIJIN" '1700x1063+1250+80' "$TMP/clut-patrol.png"
 magick -size "${MW}x${MH}" xc:black "$TEX/fire-red.png" -resize 900x -geometry +500+620 \
   -compose screen -composite "$TMP/patrol-firel.png"
 screen_add "$S/work/masters/patrol.png" "$TMP/patrol-firel.png" 34 "$TMP/patrol-l1.png"
-# 故障扫描带
 magick -size "${MW}x${MH}" xc:white -fill '#5a2a38' -draw 'rectangle 0,0 1800,6' \
   -draw 'rectangle 0,210 1800,3' -draw 'rectangle 0,430 1800,5' -draw 'rectangle 0,700 1800,2' \
   -draw 'rectangle 0,930 1800,6' -blur 0x1.2 "$TMP/patrol-scan.png"
@@ -376,7 +361,6 @@ screen_add "$TMP/patrol-l2.png" "$TEX/fire-red.png" 8 "$S/work/masters/patrol.pn
 # a4 金箔集市：光琳屏风金箔田 + 菊花 -> 暗金（暖金主色）
 make_clut "$TMP/clut-a4.png" '#120c04:0' '#2c2010:32' '#5a4214:60' '#b08a33:84' '#e3b64d:94' '#f7e9c4:100'
 grade_master a4 "$KORIN" '2240x1400+900+40' "$TMP/clut-a4.png"
-# 金尘光斑（噪声阈值）
 magick -size "${MW}x${MH}" xc:black +noise Random -colorspace Gray -auto-level -level 78%,99% \
   -fill '#e3b64d' -colorize 100 "$TMP/a4-dust.png"
 screen_add "$S/work/masters/a4.png" "$TMP/a4-dust.png" 8 "$TMP/a4-l1.png"
@@ -406,7 +390,6 @@ screen_add "$TMP/b4-l1.png" "$TEX/wave-band.png" 8 "$S/work/masters/b4.png"
 make_clut "$TMP/clut-b5.png" '#03060d:0' '#0a1020:32' '#1a2f46:60' '#2f6474:82' '#54d6d0:92' '#ffb15c:100'
 grade_master b5 "$OHASHI" '2240x1400+250+1250' "$TMP/clut-b5.png" 0
 screen_add "$S/work/masters/b5.png" "$TEX/rain-glow.png" 20 "$TMP/b5-l1.png"
-# 灯笼/霓虹光斑
 magick -size "${MW}x${MH}" xc:black -fill '#ff8a3d' \
   -draw 'circle 420,760 420,820' -draw 'circle 1420,640 1420,700' \
   -draw 'circle 900,980 900,1030' -fill '#54d6d0' -draw 'circle 1500,930 1500,975' \
@@ -427,7 +410,6 @@ grade_master ex "$WAVES" '2560x1600+700+600' "$TMP/clut-ex.png"
 magick "$RAIJIN" -crop 1930x1206+1400+30 +repage -resize "${MW}x${MH}!" -colorspace Gray \
   -auto-level -negate -level 65%,99% -blur 0x2 -fill '#5ad4e0' -colorize 100 "$TEX/ex-ribbon.png"
 screen_add "$S/work/masters/ex.png" "$TEX/ex-ribbon.png" 16 "$TMP/ex-l1.png"
-# 二进制/故障带
 magick -size "${MW}x${MH}" xc:black -fill '#d94fd0' \
   -draw 'rectangle 0,140 1800,4' -draw 'rectangle 0,320 1800,2' -draw 'rectangle 0,520 1800,6' \
   -draw 'rectangle 0,760 1800,2' -draw 'rectangle 0,990 1800,4' -blur 0x1 \
@@ -436,9 +418,6 @@ magick -size "${MW}x${MH}" xc:black -fill '#d94fd0' \
 screen_add "$TMP/ex-l1.png" "$TMP/ex-glitch.png" 26 "$S/work/masters/ex.png"
 
 fi
-# ---------------------------------------------------------------------------
-# 4. plate / backdrop（11 + 11）
-# ---------------------------------------------------------------------------
 if [[ ${#STAGES[@]} -gt 0 ]]; then
 for st in "${STAGES[@]}"; do
   dx=478
@@ -453,11 +432,8 @@ for st in "${STAGES[@]}"; do
 done
 fi
 
-# ---------------------------------------------------------------------------
-# 5. 8 个材质
-# ---------------------------------------------------------------------------
 if [[ ${SKIP_MATS:-0} != 1 ]]; then
-# 5.1 gold 512x512 不透明金箔 tile（宗达金地；低对比、可平铺）
+# gold 512x512 不透明金箔 tile（宗达金地；低对比、可平铺）
 magick "$SOTATSU" -crop 420x420+760+50 +repage -resize '256x256!' -colorspace Gray \
   -blur 0x1.4 -auto-level -level 30%,82% "$TMP/gold-g.png"
 make_clut "$TMP/clut-gold.png" '#2a1c08:0' '#5a4118:38' '#96721f:70' '#c19938:88' '#e3c069:100'
@@ -470,7 +446,7 @@ magick "$TMP/gold-tile.png" -evaluate multiply "$_gk" -gravity center -extent 51
   -depth 8 "$PROC/mat-gold.png"
 avif_fit "$PROC/mat-gold.png" "$OUT/mat/gold.avif" 61440 420 60
 
-# 5.2 washi 512x512 不透明和纸纤维（低对比、均值 ~55%、可平铺）
+# washi 512x512 不透明和纸纤维（低对比、均值 ~55%、可平铺）
 magick -size 512x512 xc:gray50 +noise Gaussian -colorspace Gray -blur 0.45 \
   -motion-blur 0x6+0 -auto-level -level 46%,54% "$TMP/washi-a.png"
 magick -size 512x512 xc:gray50 +noise Random -colorspace Gray -blur 2.2 \
@@ -487,7 +463,7 @@ _wk=$(python3 -c "print(round(55.0/max($_wv,1),4))")
 magick "$TMP/washi-tile.png" -evaluate multiply "$_wk" -depth 8 "$PROC/mat-washi.png"
 avif_fit "$PROC/mat-washi.png" "$OUT/mat/washi.avif" 40960 420 58
 
-# 5.3 ink 512x512 不透明墨晕（均值 ~20%、低对比可平铺）
+# ink 512x512 不透明墨晕（均值 ~20%、低对比可平铺）
 magick "$BOKUSHO" -crop 900x700+820+520 +repage -resize '256x256!' -colorspace Gray \
   -blur 0x3.5 -auto-level -level 45%,92% "$TMP/ink-half.png"
 magick "$TMP/ink-half.png" \( +clone -flop \) +append "$TMP/ink-top.png"
@@ -499,7 +475,7 @@ _ik=$(python3 -c "print(round(20.0/max($_iv,1),4))")
 magick "$PROC/mat-ink.png" -evaluate multiply "$_ik" -depth 8 "$PROC/mat-ink.png"
 avif_fit "$PROC/mat-ink.png" "$OUT/mat/ink.avif" 40960 420 58
 
-# 5.4-5.8 1024x512 RGBA 灰度透明带：灰度 RGB + alpha（白=不透明），水平镜像接缝
+# 1024x512 RGBA 灰度透明带：灰度 RGB + alpha（白=不透明），水平镜像接缝
 make_band() { # make_band <half.png> <out.png> <taper> <alpha-gamma> [alpha-gain]
   local half=$1 out=$2 taper=$3 gam=$4 gain=${5:-1.0}
   magick "$half" \( +clone -flop \) +append "$TMP/band-top.png"
@@ -570,9 +546,6 @@ make_band "$TMP/plum-half.png" "$PROC/mat-plum.png" vb 1.2 1.25
 avif_fit "$PROC/mat-plum.png" "$OUT/mat/plum.avif" 61440 444 58 62
 
 fi  # SKIP_MATS
-# ---------------------------------------------------------------------------
-# 6. 门禁统计 + contact sheet（证据）
-# ---------------------------------------------------------------------------
 python3 - "$OUT" "$PROC" <<'PY'
 import glob, os, subprocess, sys, json
 out, proc = sys.argv[1], sys.argv[2]

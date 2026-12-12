@@ -2,7 +2,6 @@ import { loadKeys } from './storage.js';
 import { replayKeyTable, encodeReplayFrame } from './replayCodec.js';
 import { LOGICAL_W, LOGICAL_H, TOUCH_DRAG_SCALE } from './config.js';
 
-/** 移动键集合（方向键 + WASD） */
 const MOVE_LEFT = new Set(['ArrowLeft', 'KeyA']);
 const MOVE_RIGHT = new Set(['ArrowRight', 'KeyD']);
 const MOVE_UP = new Set(['ArrowUp', 'KeyW']);
@@ -56,7 +55,6 @@ export class Input {
     this.mobileCheat = false;
     /** 单击 Shot 切换发射（设置项）；false = 按住发射 */
     this.shotToggleMode = false;
-    /** toggle 模式下是否处于发射中 */
     this.shotLatched = false;
     this._touchStart = null;
     this._touchLast = null;
@@ -143,7 +141,6 @@ export class Input {
     this.keys = loadKeys();
   }
 
-  /** 应用设置：单击发射切换、移动端限速等 */
   applySettings(settings) {
     const next = !!settings?.shotToggle;
     if (this.shotToggleMode && !next) this.shotLatched = false;
@@ -151,7 +148,6 @@ export class Input {
     this.touchSpeedLimit = settings?.mobileSpeedLimit !== false;
   }
 
-  /** 重置单击发射锁存（退出对局 / 重新开始时调用） */
   resetShotLatch() {
     this.shotLatched = false;
   }
@@ -217,7 +213,6 @@ export class Input {
     };
 
     this._onTouchStart = (e) => {
-      // 轻触控制区交给按钮自己的 pointer 事件；背景/HUD/版面则开始移动手势。
       if (isControlTarget(e.target)) return;
       e.preventDefault();
       // The first contact owns the gesture. Additional contacts must not reset it.
@@ -420,7 +415,7 @@ export class Input {
   }
 
   /**
-   * 录像录制帧（H7）：直接把当前输入编码成紧凑数组。
+   * 录像录制帧：直接把当前输入编码成紧凑数组。
    * 第 0 位是 steps 占位（调用方在知道本块步数后写回），其余见 replayCodec。
    */
   recordSnapshot() {

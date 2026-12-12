@@ -1,6 +1,3 @@
-/**
- * B6 Boss Letter（E06b 从 b6_lastgod.js 拆出，数值不变）
- */
 import {
   timer, pushBossRef,
 } from '../_shared.js';
@@ -237,4 +234,3 @@ export function chapter_lastgod_last(g) {
     }
   });
 }
-
