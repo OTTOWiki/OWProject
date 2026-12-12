@@ -8,9 +8,12 @@ import {
  * 各 loader 只保留自己的 shape 校验，不再重复 try/catch。
  */
 export function parseStored(key) {
+  return parseJson(readRaw(key));
+}
+
+function parseJson(raw) {
+  if (raw == null) return undefined;
   try {
-    const raw = localStorage.getItem(key);
-    if (raw == null) return undefined;
     return JSON.parse(raw);
   } catch {
     return undefined;
@@ -72,7 +75,7 @@ export function removeStored(key) {
   }
 }
 
-/** 关键键备份后缀：写主键前把上一份内容放到 `<key>_bak` */
+/** 关键进度键的上一份有效快照 */
 const BACKUP_SUFFIX = '_bak';
 
 function readRaw(key) {
@@ -88,24 +91,30 @@ export function readStoredString(key) {
   return readRaw(key) ?? '';
 }
 
-/**
- * 写入关键键：先把上一份主键内容写 `<key>_bak`，再覆盖主键。
- * 主键写坏/被截断时，读路径可回落上一份完整快照。
- */
-function writeWithBackup(key, raw) {
-  const prev = readRaw(key);
-  // 主键可能是坏 JSON（读路径已回落到备份）：坏内容不得覆盖仍可用的备份
-  if (prev != null && isJson(prev)) writeStored(key + BACKUP_SUFFIX, prev);
-  return writeStored(key, raw);
+const unlocked = {
+  key: STORAGE_KEYS.unlocked,
+  valid: u => Number.isSafeInteger(u?.stage) && u.stage > 0
+    && typeof u.routes?.A === 'boolean' && typeof u.routes.B === 'boolean',
+};
+const nomiss = {
+  key: STORAGE_KEYS.nomissProgress,
+  valid: p => Number.isSafeInteger(p?.nextChapterId) && p.nextChapterId > 0,
+};
+
+function readWithBackup({ key, valid }) {
+  const current = parseStored(key);
+  if (valid(current)) return current;
+  const backup = parseStored(key + BACKUP_SUFFIX);
+  return valid(backup) ? backup : null;
 }
 
-function isJson(raw) {
-  try {
-    JSON.parse(raw);
-    return true;
-  } catch {
-    return false;
-  }
+/** 先留住旧主键原文；主键写成功后才轮换，失败时不能动原有备份。 */
+function writeWithBackup({ key, valid }, value) {
+  if (!valid(value)) return false;
+  const previous = readRaw(key);
+  if (!writeStored(key, JSON.stringify(value))) return false;
+  if (valid(parseJson(previous))) writeStored(key + BACKUP_SUFFIX, previous);
+  return true;
 }
 
 export function loadKeys() {
@@ -201,35 +210,24 @@ export function saveHiscore(score) {
 
 /** 进度记录（Stage Select 不门禁；见 docs/architecture.md 存档）。主键坏 → 回落 `<key>_bak` → 默认 */
 export function loadUnlocked() {
-  const fallback = { stage: 1, routes: { A: false, B: false } };
-  for (const key of [STORAGE_KEYS.unlocked, STORAGE_KEYS.unlocked + BACKUP_SUFFIX]) {
-    const u = parseStored(key);
-    if (u == null || typeof u !== 'object') continue;
-    const stage = Number(u.stage);
-    if (!Number.isFinite(stage) || stage < 1) continue;
-    const routes = u.routes && typeof u.routes === 'object' ? u.routes : {};
-    return {
-      stage,
-      routes: { A: !!routes.A, B: !!routes.B },
-    };
-  }
-  return { ...fallback, routes: { ...fallback.routes } };
+  return readWithBackup(unlocked) ?? { stage: 1, routes: { A: false, B: false } };
 }
 
 export function unlockStage(stage) {
   const u = loadUnlocked();
   if (stage > u.stage) {
     u.stage = stage;
-    return writeWithBackup(STORAGE_KEYS.unlocked, JSON.stringify(u));
+    return writeWithBackup(unlocked, u);
   }
   return false;
 }
 
 export function unlockRoute(route) {
+  if (route !== 'A' && route !== 'B') return false;
   const u = loadUnlocked();
-  if (route === 'A' || route === 'B') u.routes[route] = true;
+  u.routes[route] = true;
   if (u.stage < 4) u.stage = 4;
-  return writeWithBackup(STORAGE_KEYS.unlocked, JSON.stringify(u));
+  return writeWithBackup(unlocked, u);
 }
 
 /** 练习模式上次选择（章节 id + 难度）；损坏/缺失回落 null */
@@ -254,12 +252,7 @@ export function savePracticePrefs(prefs) {
  * @returns {number|null} 下一章 id（正整数），无进度时 null
  */
 export function loadNomissProgress() {
-  for (const key of [STORAGE_KEYS.nomissProgress, STORAGE_KEYS.nomissProgress + BACKUP_SUFFIX]) {
-    const p = parseStored(key);
-    const id = Number(p?.nextChapterId);
-    if (Number.isInteger(id) && id > 0) return id;
-  }
-  return null;
+  return readWithBackup(nomiss)?.nextChapterId ?? null;
 }
 
 /**
@@ -269,12 +262,11 @@ export function loadNomissProgress() {
 export function saveNomissProgress(id) {
   if (id == null) {
     // 清除进度时连备份一起删，避免读路径把旧进度复活
-    removeStored(STORAGE_KEYS.nomissProgress + BACKUP_SUFFIX);
-    return removeStored(STORAGE_KEYS.nomissProgress);
+    const backupRemoved = removeStored(nomiss.key + BACKUP_SUFFIX);
+    const primaryRemoved = removeStored(nomiss.key);
+    return backupRemoved && primaryRemoved;
   }
-  const n = Number(id);
-  if (!Number.isInteger(n) || n <= 0) return false; // 非法值丢弃，不动旧进度
-  return writeWithBackup(STORAGE_KEYS.nomissProgress, JSON.stringify({ nextChapterId: n }));
+  return writeWithBackup(nomiss, { nextChapterId: id });
 }
 
 /**

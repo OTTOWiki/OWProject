@@ -2,8 +2,8 @@
  * 成绩排行结算弹层：游戏结束且入榜时，先展示排行榜 + 本局名次（高亮）+ 可编辑机签，
  * 保存/取消后再进入常规 game over / all clear / 结局 结算。
  */
-import { DIFFICULTIES, RANKING_LIMIT } from './config.js';
-import { loadRanking, commitRankingEntry, loadName, ROUTE_LABEL } from './ranking.js';
+import { DIFFICULTIES } from './config.js';
+import { loadRanking, insertRankingEntry, commitRankingEntry, ROUTE_LABEL } from './ranking.js';
 
 let bound = false;
 let done = null;
@@ -29,10 +29,18 @@ export function openScoreRanking(game, onDone) {
     onDone?.();
     return;
   }
+  // 结局对话期间榜单可能已变，按当前榜单重新预览。
+  const { list, rank } = insertRankingEntry(loadRanking()[res.difficultyId], res.entry);
+  res.rank = rank;
+  if (rank < 0) {
+    res.qualifies = false;
+    onDone?.();
+    return;
+  }
   done = onDone || null;
   game.paused = true;
   game.state = 'gameover';
-  render(game);
+  render(res, list);
   setStatus('');
   document.getElementById('score-ranking')?.classList.remove('hidden');
   game._srFocusIndex = 0;
@@ -76,7 +84,9 @@ function save(game) {
   const name = document.querySelector('#score-ranking .sr-name-input')?.value ?? '';
   if (!commitRankingEntry(game._rankingResult, name)) {
     // 写盘失败（配额满/隐私模式）：留在面板内提示并允许重试，不假装已保存
-    setStatus('保存失败：本地存储不可用。请检查浏览器存储权限或空间后重试。');
+    setStatus(game._rankingResult?.rank < 0
+      ? '排行榜已更新，本局成绩不再入榜。请选择取消。'
+      : '保存失败：本地存储不可用。请检查浏览器存储权限或空间后重试。');
     return;
   }
   // 已处理：退出菜单时（gameOverlay menu 分支）只补交“暂存未落盘”的成绩，避免重复写入
@@ -102,21 +112,15 @@ function close(game) {
   cb?.();
 }
 
-function render(game) {
-  const res = game._rankingResult;
+function render(res, list) {
   const diff = DIFFICULTIES[res.difficultyId];
   const diffEl = document.getElementById('sr-diff');
   if (diffEl) diffEl.textContent = `${diff.rank} ${diff.name}`;
 
-  const entry = { ...res.entry, name: loadName(res.entry.playerName) };
-  const list = (loadRanking()[res.difficultyId] || []).slice();
-  list.splice(res.rank, 0, entry);
-  const top = list.slice(0, RANKING_LIMIT);
-
   const listEl = document.getElementById('sr-list');
   if (listEl) {
     listEl.innerHTML = '';
-    top.forEach((e, i) => listEl.appendChild(row(e, i, i === res.rank)));
+    list.forEach((e, i) => listEl.appendChild(row(e, i, i === res.rank)));
   }
 }
 
