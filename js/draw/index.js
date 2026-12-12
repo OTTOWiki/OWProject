@@ -1,6 +1,3 @@
-/**
- * Drawing barrel
- */
 export { setDrawFrameTime } from './drawUtils.js';
 export { drawBullet } from './bulletDraw.js';
 export { drawPlayer } from './playerDraw.js';

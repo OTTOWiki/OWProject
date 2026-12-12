@@ -1,13 +1,6 @@
 /**
- * 章节刷怪黄金哈希（B1 测试基建）。
- *
  * 同一章节 + 固定种子 + 固定步数 ⇒ 同一组敌机/子弹生成序列。
  * 只用于测试与基线生成，不进入运行时产物。
- *
- * 覆盖范围：
- * - `build(g)` 产生的初始敌机
- * - mid 章 `waveFn` 600 个逻辑帧（10 秒）内的全部生成
- * - 敌机 update/script 触发的子弹与最终位置（含波次内开火）
  */
 import { createMockGame } from './mockGame.js';
 import { withSeededRng, createRng } from '../js/rng.js';
@@ -19,7 +12,6 @@ export function seedForChapter(id) {
   return (0x9e3779b9 ^ Math.imul(id, 2654435761)) >>> 0;
 }
 
-/** FNV-1a 32-bit */
 export function fnv1a(str) {
   let h = 0x811c9dc5;
   for (let i = 0; i < str.length; i += 1) {
@@ -29,7 +21,6 @@ export function fnv1a(str) {
   return h >>> 0;
 }
 
-/** 生成该章节的稳定哈希（含生成事件时序 + build 与 600 帧最终状态） */
 export function hashChapter(ch) {
   const g = createMockGame();
   return withSeededRng(() => {

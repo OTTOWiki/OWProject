@@ -1,5 +1,3 @@
-/** 剧情对话数据 */
-
 export function getDialogues(playerId) {
   const me = playerId === 'shama' ? '誓约沙玛' : '饮泉思源';
   const partner = playerId === 'shama' ? '饮泉思源' : '誓约沙玛';
@@ -30,7 +28,6 @@ export function getDialogues(playerId) {
       { name: me, text: 'okokcumingcuming' },
     ],
     patrol: [
-    // blkf姉貴=壹隻憂鬱臺灣烏龜blkf=骯髒變態囓齒blkf兄=尋釁兄貴
       { name: 'blkf姉貴', text: '飛八分錢幹飛馬' },
       { name: '壹隻憂鬱臺灣烏龜blkf', text: '乾的飛馬笑哈哈' },
       { name: '骯髒變態囓齒blkf兄', text: '飛八分鐘驚坐起' },
@@ -124,7 +121,6 @@ export function getDialogues(playerId) {
   };
 }
 
-/** 结局故事（对话行；name 用 旁白/系统/角色） */
 export function getEndingDialogue(which, playerId) {
   const me = playerId === 'shama' ? '誓约沙玛' : '饮泉思源';
   const partner = playerId === 'shama' ? '饮泉思源' : '誓约沙玛';

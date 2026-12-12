@@ -1,6 +1,3 @@
-/**
- * 录像：RNG 确定性、快照 RLE 往返、回放输入语义。
- */
 import { createRng, withSeededRng, withRealRandom } from '../js/rng.js';
 import {
   encodeRuns, createPlayer, buildReplay, validateReplay, validateLegacyReplay, validateAnyReplay,
@@ -105,9 +102,7 @@ test('serializeReplay / deserializeReplay 往返', () => {
   assertEqual(res.replay.shotToggleMode, true);
   assertEqual(res.replay.endState.score, 12345);
   assertEqual(res.replay.frames.length, r.frames.length);
-  // 反序列化后再序列化应一致
   assertEqual(serializeReplay(res.replay), text);
-  // 坏输入
   assert(!deserializeReplay('not json').ok);
   assert(!deserializeReplay('{"version":999,"frames":[],"seed":1}').ok);
 });
@@ -323,8 +318,6 @@ test('H7/H8 旧格式冻结分支仍可读，新字段随 v2 携带', () => {
   assertEqual(r.endState.letters[0].bestTimeSec, 12);
   assert(validateAnyReplay(JSON.parse(serializeReplay(r))));
 });
-
-/* ========== 审计修复回归（#2 / #35 / #36 / #40） ========== */
 
 const KEY_TABLE_DEFAULT = replayKeyTable({ shot: 'KeyZ', bomb: 'KeyX', item: 'KeyC' });
 const V2_HEADER = {

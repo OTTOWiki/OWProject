@@ -1,6 +1,3 @@
-/**
- * 弹幕工具 / 瞄准几何
- */
 import {
   scaleBulletCount, aimAngle, oddAim, evenAim, ring, fan,
 } from '../js/patterns.js';
@@ -125,7 +122,7 @@ test('A6 消弹配额：每 3 颗掉 1 个道具，得分仍按每颗结算', ()
   };
   const cleared = clearBulletsToItems(game, 0, 0, -1);
   assertEqual(cleared, 6);
-  assertEqual(items.length, 2); // 第 3、6 颗
+  assertEqual(items.length, 2);
   assertEqual(score, 6 * BALANCE.score.clearBullet);
 
   // 配额跨多次消弹累计：再消 2 颗不掉，第 3 颗才掉

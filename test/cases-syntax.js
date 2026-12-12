@@ -1,5 +1,5 @@
 /**
- * check-syntax 门禁自身的回归：坏相对 import 必须被捕获（否则 #8 退化为纯语法解析）。
+ * check-syntax 门禁自身的回归：坏相对 import 必须被捕获（否则门禁退化为纯语法解析）。
  * 浏览器 /test/ 页不加载 check-syntax.mjs（仅 Node 运行本用例）。
  */
 import { test, assertEqual } from './assert.js';

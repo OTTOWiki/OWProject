@@ -1,7 +1,3 @@
-/**
- * 成绩排行结算弹层：游戏结束且入榜时，先展示排行榜 + 本局名次（高亮）+ 可编辑机签，
- * 保存/取消后再进入常规 game over / all clear / 结局 结算。
- */
 import { DIFFICULTIES, RANKING_LIMIT } from './config.js';
 import { loadRanking, commitRankingEntry, loadName, ROUTE_LABEL } from './ranking.js';
 
@@ -16,13 +12,11 @@ export function bindScoreRanking(game) {
   document.querySelector('[data-sr-action="cancel"]')?.addEventListener('click', () => cancel(game));
 }
 
-/** 是否正在展示成绩排行弹层 */
 export function isScoreRankingOpen() {
   const el = document.getElementById('score-ranking');
   return !!el && !el.classList.contains('hidden');
 }
 
-/** 打开成绩排行弹层；未入榜则直接 onDone */
 export function openScoreRanking(game, onDone) {
   const res = game._rankingResult;
   if (!res || !res.qualifies) {
@@ -39,7 +33,6 @@ export function openScoreRanking(game, onDone) {
   highlight(game);
 }
 
-/** 键盘导航：↑↓ 选择 · Z/Enter 确认 · Esc/X 取消。返回是否已处理。 */
 export function handleScoreRankingKey(game) {
   const active = document.activeElement;
   if (active?.classList.contains('sr-name-input')) return false;

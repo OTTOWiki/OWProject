@@ -1,5 +1,5 @@
 /**
- * 录像输入帧的紧凑编码（H7，格式 v2）。
+ * 录像输入帧的紧凑编码（格式 v2）。
  *
  * 每帧是紧凑数组：基础 4 项 `[steps, downMask, pressMask, flags]`，含触摸数据时 8 项：
  * - downMask / pressMask：位掩码，位序由 `replayKeyTable(keys)` 决定
@@ -8,7 +8,7 @@
  *   旧 v2 帧没有 8/9 位，解码为 false（等价于旧版直接跟随/无触屏低速）。
  * - 仅当 tap / virtualMove 存在时追加 `[tapX,tapY,vX,vY]`（缺项 null），保持触摸回放精确
  *
- * 解码结果与旧版 `Input.snapshot()` 的对象形状一致，回放输入无需改语义。
+ * 解码结果与 `Input.snapshot()` 的对象形状一致，回放输入无需改语义。
  */
 
 /** 固定参与录像的键位：对局、对话、路线选择、暂停等逻辑会查询的 code */

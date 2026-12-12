@@ -1,9 +1,4 @@
 /**
- * B线第5面「棍电噢哆 · 推退辩论战」——超写实 · 超现实 3D 舞台。
- *
- * PBR 湿沥青 + 镜面水反光、真 3D 木楼挑檐 + 暖窗、灯笼串、霓虹招牌、电线、
- * 蒸汽雾墙、雨粒子。超现实：招牌脱离墙体悬浮、巷子无限延伸、积水里倒立霓虹城。
- * boss：招牌全亮、故障闪、雨更大。
  * 构图：中心留雨巷纵深（低对比），亮招牌/灯笼放两侧与顶部边缘。
  */
 const TAU = Math.PI * 2;
@@ -27,7 +22,6 @@ function char(ctx, text, { x = 0, y = 0, z = -20, h = 2.4, fill = '#ffd0a0', opa
   });
 }
 
-/** 湿沥青街面 + 镜面水 */
 function addWetStreet(ctx, boss) {
   const K = ctx.K;
   const ground = K.ground({ y: -6.45, w: 120, d: 320, color: 0x0a0c12, kind: 'asphalt', roughness: 0.95 });
@@ -37,7 +31,6 @@ function addWetStreet(ctx, boss) {
     normalScale: boss ? 0.3 : 0.24, roughness: boss ? 0.24 : 0.22, metalness: 0.12, envMapIntensity: 0.45, flow: 0.4,
   });
   ctx.add(water);
-  // 两侧路缘石与排水沟（真 3D 体块）
   for (const side of [-1, 1]) {
     const curb = K.box(0.7, 0.45, 300, 0x181a22, { kind: 'stone', roughness: 0.85 });
     curb.position.set(side * 7.2, -6.1, -80);
@@ -46,7 +39,6 @@ function addWetStreet(ctx, boss) {
     gutter.position.set(side * 6.6, -6.24, -80);
     ctx.add(gutter);
   }
-  // 湿地面霓虹反光（薄发光线，斜向纵深）
   for (const side of [-1, 1]) {
     for (let i = 0; i < 4; i++) {
       const strip = neon(ctx, i % 2 ? 0x54d6d0 : 0xff8a3d, 0.14, 0.03, 46 - i * 6, boss ? 1.5 : 1.0);
@@ -57,7 +49,6 @@ function addWetStreet(ctx, boss) {
   }
 }
 
-/** 单侧木楼群：真 3D 木结构 + 挑檐 + 暖窗 + 立式霓虹招牌 */
 function addBuildings(ctx, boss) {
   const K = ctx.K;
   const texts = ['中单', '推', '退', '锅', '棍', '电'];
@@ -69,17 +60,14 @@ function addBuildings(ctx, boss) {
       const h = 8.5 + K.hash01(s + 3) * 6.5;
       const bw = 5.2 + K.hash01(s + 5) * 1.6;
       const g = new ctx.THREE.Group();
-      // 木楼主体（深木色）
       const body = K.box(bw, h, 7, 0x241c1a, { kind: 'wood', roughness: 0.85 });
       body.position.y = h / 2;
       g.add(body);
-      // 木柱与横枋
       for (const px of [-bw / 2, bw / 2]) {
         const post = K.box(0.3, h, 0.3, 0x15100e, { kind: 'wood', roughness: 0.8 });
         post.position.set(px, h / 2, 3.4);
         g.add(post);
       }
-      // 两层挑檐（瓦片深色 + 檐口）
       for (let t = 0; t < 2; t++) {
         const eave = K.box(bw * 1.3, 0.28, 8.4, 0x12161a, { kind: 'stone', roughness: 0.8 });
         eave.position.set(0, h * (0.52 + t * 0.32), 0.6);
@@ -92,7 +80,6 @@ function addBuildings(ctx, boss) {
       const roof = K.box(bw * 1.12, 0.35, 7.6, 0x0e1216, { kind: 'stone', roughness: 0.85 });
       roof.position.y = h + 0.1;
       g.add(roof);
-      // 暖窗（内侧面，越靠边缘越亮）
       const winN = 2 + ((K.hash01(s + 7) * 3) | 0);
       for (let w = 0; w < winN; w++) {
         const lit = K.hash01(s + 11 + w * 5);
@@ -101,14 +88,12 @@ function addBuildings(ctx, boss) {
         const win = neon(ctx, warm ? 0xffcf8a : 0xffa050, 0.85, 1.15, 0.08, boss ? 2.7 : (warm ? 2.1 : 1.4));
         win.position.set((w - (winN - 1) / 2) * 1.45, h * (0.28 + lit * 0.4), 3.62);
         g.add(win);
-        // 窗光溢散板
         const spill = K.panel(null, {
           x: win.position.x, y: win.position.y, z: 3.9,
           w: 2.2, h: 2.6, color: warm ? 0x6a3a14 : 0x4a2a10, opacity: boss ? 0.3 : 0.2,
         });
         g.add(spill);
       }
-      // 空调外机/水塔杂物
       const ac = K.box(1.2, 0.9, 1.0, 0x1a2230, { kind: 'metal', roughness: 0.7 });
       ac.position.set(side * -1.2, h * 0.66, 4.1);
       g.add(ac);
@@ -135,7 +120,6 @@ function addBuildings(ctx, boss) {
           ctx.animate(sp, { pulse: { amp: boss ? 0.05 : 0.02, speed: 1.1 + k * 0.2, phase: i + k } });
         }
       }
-      // 招牌外光晕
       const halo = K.panel(null, {
         x: 0, y: signY, z: 3.6, w: 3.6, h: 6.4,
         color: i % 2 ? 0x1a4a48 : 0x4a2a10, opacity: boss ? 0.36 : 0.24,
@@ -159,7 +143,6 @@ function addOverhead(ctx, boss) {
       x: 0, y, z, count: boss ? 6 : 5, span: 21 + (i % 2 ? 2 : 0), sag: 1.1,
       color: boss ? 0xffc78a : 0xffb15c, lanternScale: boss ? 0.6 : 0.52, seed: i + 3,
     }));
-    // 电线：从两侧楼顶垂下的曲线（tube）
     for (const side of [-1, 1]) {
       const pts = [];
       for (let n = 0; n <= 6; n++) {
@@ -169,7 +152,6 @@ function addOverhead(ctx, boss) {
       ctx.add(K.tube(pts, 0.035, 0x0c0e12, { kind: 'fabric', radial: 4, seg: 18 }));
     }
   }
-  // 电线杆（两侧边缘）
   for (const side of [-1, 1]) {
     for (let i = 0; i < (boss ? 4 : 3); i++) {
       const z = -20 - i * 24;
@@ -192,7 +174,6 @@ function addOverhead(ctx, boss) {
   }
 }
 
-/** 超现实：脱离墙体漂浮的招牌 + 积水里倒立的霓虹城 */
 function addSurreal(ctx, boss) {
   const K = ctx.K;
   const defs = boss
@@ -240,14 +221,12 @@ function addSurreal(ctx, boss) {
     sp.scale.y *= 0.55;
     ctx.add(sp);
     ctx.animate(sp, { pulse: { amp: 0.08, speed: 1.4, phase: i } });
-    // 竖长霓虹反光柱
     const beam = neon(ctx, i % 2 ? 0x54d6d0 : 0xff8a3d, 0.5, 0.02, 3.2, 0.9);
     beam.position.set(m.x, -5.72, m.z);
     ctx.add(beam);
   }
 }
 
-/** boss：世界第一等大招牌（顶部边缘）+ 故障闪带 */
 function addBossSign(ctx, boss) {
   if (!boss) return;
   const K = ctx.K;
@@ -266,7 +245,6 @@ function addBossSign(ctx, boss) {
   const trim = neon(ctx, 0xffa050, 21, 0.12, 0.1, 2.6);
   trim.position.set(0, ys - 2.2, -27.7);
   ctx.add(trim);
-  // 故障闪带
   for (let i = 0; i < 7; i++) {
     const side = i % 2 ? 1 : -1;
     const band = neon(ctx, i % 3 === 0 ? 0xffffff : (i % 2 ? 0x54d6d0 : 0xff8a3d), 10 + K.hash01(i * 13) * 12, 0.07, 0.1, 1.8);
@@ -312,12 +290,10 @@ function build(ctx, boss) {
   addOverhead(ctx, boss);
   addSurreal(ctx, boss);
   addBossSign(ctx, boss);
-  // 雨夜巨月（顶部边缘，藏在云后）
   ctx.add(ctx.K.moon({
     x: -15, y: 17.5, z: -118, r: boss ? 6.2 : 5.4,
     color: 0xb8c4d8, halo: 0x7aa0c8, haloOpacity: 0.2,
   }));
-  // 蒸汽雾墙（shader 噪声，从地面升起）
   for (let i = 0; i < 3; i++) {
     ctx.add(ctx.K.mistSheet({
       x: (i - 1) * 8, y: -3.4 + i * 0.4, z: -22 - i * 16, w: 40, h: 11,
@@ -325,7 +301,6 @@ function build(ctx, boss) {
       opacity: boss ? 0.13 : 0.1, seed: i + 2, speed: 0.03 + i * 0.008,
     }));
   }
-  // 雨夜环境体积光（霓虹光柱，边缘）
   for (let i = 0; i < (boss ? 4 : 2); i++) {
     const side = i % 2 ? 1 : -1;
     ctx.add(ctx.K.volumetricBeam({

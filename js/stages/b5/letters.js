@@ -1,6 +1,3 @@
-/**
- * B5 Boss Letter（E06b 从 b5_gundian.js 拆出，数值不变）
- */
 import {
   timer, pushBossRef,
 } from '../_shared.js';
@@ -193,4 +190,3 @@ export function chapter_gundian_last(g) {
     }
   });
 }
-

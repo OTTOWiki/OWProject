@@ -1,12 +1,4 @@
 /**
- * A线第4面「门百梁 · 方尖碑推销战」——超写实 · 超现实 3D 舞台。
- *
- * 画面：暗金与朱红浸透的无限推销长廊。PBR 金/石方尖碑沿镜面浅水一字排开，
- * 每座都以透视比例向雾中收束；推销巨门一层层套向深处（无限 VIP 门廊）；
- * 广告幡「特惠 / VIP / 秒杀 / 清仓」悬在门楣下，暖灯笼串与金币堆压在画面两角。
- * 超现实：倒悬方尖碑阵自天垂下、漂浮巨型铜钱缓慢自转、金色尘埃逆着重力翻卷。
- * boss：VIP 金匾自天边亮起、票券风暴环旋、金红双色促销光柱全开。
- *
  * 构图：中心 60% 只保留低对比的门廊纵深与水面冷反射，所有亮光压在两侧/上缘。
  */
 import { addFogBillboards } from './_atmo.js';
@@ -28,11 +20,8 @@ function mixHex(a, b, t) {
     | Math.round(ab + (bb - ab) * t);
 }
 
-/* ------------------------------------------------------------------ *
- * 小工具（全部经 ctx.THREE / ctx.K，确定性随机）
- * ------------------------------------------------------------------ */
+// 小工具：全部经 ctx.THREE / ctx.K，确定性随机
 
-/** 自发光小球（灯珠/金尘核心；参与 bloom） */
 function glowBall(ctx, { x = 0, y = 0, z = -20, r = 0.3, color = GOLD_HOT, intensity = 2.6, opacity = 1 } = {}) {
   const mat = ctx.K.emissive(color, intensity);
   if (opacity < 1) { mat.transparent = true; mat.opacity = opacity; }
@@ -58,7 +47,6 @@ function floorGlow(ctx, { x = 0, z = -20, color = GOLD, w = 6, d = 20, opacity =
   return m;
 }
 
-/** 加色光柱（促销灯柱；不吃阴影） */
 function lightPillar(ctx, { x = 0, z = -30, color = GOLD_HOT, h = 24, radius = 0.9, opacity = 0.06, baseY = FLOOR_Y } = {}) {
   const m = new ctx.THREE.Mesh(
     new ctx.THREE.CylinderGeometry(radius, radius * 1.7, h, 14, 1, true),
@@ -72,7 +60,6 @@ function lightPillar(ctx, { x = 0, z = -30, color = GOLD_HOT, h = 24, radius = 0
   return m;
 }
 
-/** 巨型铜钱（方孔圆钱：金环 + 方孔暗块 + 发光轮缘） */
 function giantCoin(ctx, { x = 0, y = 12, z = -40, r = 4, hot = false } = {}) {
   const K = ctx.K;
   const g = new ctx.THREE.Group();
@@ -113,10 +100,6 @@ function bannerTextures(ctx) {
   });
 }
 
-/* ------------------------------------------------------------------ *
- * 场景构件
- * ------------------------------------------------------------------ */
-
 /** 天幕压暗：巨幅暗金帷幕挡住过亮的 IBL 天空，只留上缘一抹暖光 */
 function buildSkyVeil(ctx, boss) {
   const veil = ctx.K.panel(null, {
@@ -137,7 +120,6 @@ function buildSkyVeil(ctx, boss) {
   });
 }
 
-/** 镜面浅水 + 金箔光带 + 两角金币堆 */
 function buildFloor(ctx, boss) {
   const K = ctx.K;
   ctx.add(K.waterFloor({
@@ -151,7 +133,6 @@ function buildFloor(ctx, boss) {
     floorGlow(ctx, { x: side * 10, z: -26, color: boss ? GOLD_HOT : GOLD, w: 7, d: 44, opacity: boss ? 0.042 : 0.028 });
     floorGlow(ctx, { x: side * 15.5, z: -52, color: GOLD, w: 4, d: 60, opacity: 0.02 });
   }
-  // 近景两角金币堆（实例化）
   for (const side of [-1, 1]) {
     const pile = K.coinField({
       x: side * 8.6, y: FLOOR_Y + 0.05, z: -15.5,
@@ -159,7 +140,6 @@ function buildFloor(ctx, boss) {
     });
     ctx.add(pile);
   }
-  // 金箔铺地：斜铺的绘卷残片（超现实拼贴）
   const paper = ctx.matTexture('gold', boss ? '#e8c070' : '#a87e34');
   if (paper) {
     for (let i = 0; i < 3; i++) {
@@ -177,7 +157,6 @@ function buildFloor(ctx, boss) {
   }
 }
 
-/** 方尖碑大道（静态锚点按透视收束）+ 倒悬方尖碑阵（超现实） */
 function buildObeliskAvenue(ctx, boss) {
   const K = ctx.K;
   const dists = boss ? [20, 28, 38.5, 51, 68, 90, 117] : [20, 29, 41, 57, 79, 105];
@@ -217,7 +196,6 @@ function buildObeliskAvenue(ctx, boss) {
     });
   }, { count: boss ? 12 : 9, zNear: -18, zFar: -96, xRange: 44, xAbsMin: 9.5, y: FLOOR_Y, speedMul: 0.85 });
 
-  // 超现实：倒悬方尖碑阵自天垂下
   const inv = boss
     ? [[-8.5, -30, 18, 1.15], [8.5, -30, 18, 1.15], [-17, -52, 21, 1.45], [17, -52, 21, 1.45], [0, -80, 25, 1.7]]
     : [[-10, -38, 15, 0.85], [10, -38, 15, 0.85], [-19, -66, 18, 1.1], [19, -66, 18, 1.1]];
@@ -235,13 +213,11 @@ function buildObeliskAvenue(ctx, boss) {
     holder.position.set(x, y, z);
     ctx.add(holder);
     ctx.animate(holder, { bob: { amp: 0.018, speed: 0.25 + K.hash01(i * 41) * 0.2, phase: i * 1.7 } });
-    // 悬链
     if (boss || i < 2) {
       const chain = K.cylinder(0.045, 0.045, 13, 0x2a2018, { kind: 'metal', seg: 6 });
       chain.position.set(x, y + 9, z);
       ctx.add(chain);
     }
-    // boss：倒悬碑尖亮起促销灯
     if (boss) {
       const lamp = glowBall(ctx, { x, y: y - 11 * sc, z, r: 0.28, color: i % 2 ? RED : GOLD_HOT, intensity: 3.2 });
       ctx.animate(lamp, { bob: { amp: 0.02, speed: 0.5, phase: i } });
@@ -261,7 +237,6 @@ function buildObeliskAvenue(ctx, boss) {
   return anchors;
 }
 
-/** 推销巨门：主门 + 纵深嵌套的无限 VIP 门廊 + 门楣招牌 + 广告幡 + 布幔 */
 function buildSalesGate(ctx, boss) {
   const K = ctx.K;
   const gz = boss ? -50 : -53;
@@ -281,7 +256,6 @@ function buildSalesGate(ctx, boss) {
     w: gw - 3.4, h: gh - 1.4, color: INK_DEEP, opacity: 0.78, fog: false,
   });
   ctx.add(dark);
-  // 门内尽头的暖光（小而远）
   const far = glowBall(ctx, { x: -1.5, y: FLOOR_Y + gh * 0.45, z: gz - 3.2, r: 0.42, color: GOLD_HOT, intensity: 1.6 });
   ctx.animate(far, { bob: { amp: 0.01, speed: 0.8 } });
 
@@ -337,13 +311,11 @@ function buildSalesGate(ctx, boss) {
     });
     ctx.add(sp);
     ctx.animate(sp, { bob: { amp: 0.012, speed: 0.9 + i * 0.17, phase: i * 1.4 } });
-    // 幡绳
     const cord = K.cylinder(0.012, 0.012, 1.6, 0x2a1a0a, { kind: 'fabric', seg: 4 });
     cord.position.set(ax, FLOOR_Y + gh - 1.1, gz + 1.2);
     ctx.add(cord);
   }
 
-  // 布幔（绘卷裁片，风动；贴在门柱上）
   const clothTex = ctx.plateCrop(0.05, 0.08, 0.42, 0.56);
   if (clothTex) {
     for (const side of [-1, 1]) {
@@ -354,7 +326,6 @@ function buildSalesGate(ctx, boss) {
       ctx.add(c);
     }
   }
-  // 门柱上的巨幅海报（绘卷裁片）
   const crops = [[0.08, 0.1, 0.4, 0.5], [0.5, 0.12, 0.42, 0.5]];
   for (let i = 0; i < crops.length; i++) {
     const tex = ctx.plateCrop(...crops[i]);
@@ -368,11 +339,9 @@ function buildSalesGate(ctx, boss) {
   }
 }
 
-/** 体积金光 + 促销灯柱 + 雾（超写实空气透视） */
 function buildLightAir(ctx, boss) {
   const K = ctx.K;
   const { palette } = ctx;
-  // 体积光：自门楣两侧斜落
   const beams = boss
     ? [[-15, 17, -40, 0xffc76a, 0.032, 0.2], [15, 17, -40, 0xff9a6a, 0.032, -0.2],
       [-21, 19, -78, 0xffd890, 0.024, 0.3], [21, 19, -78, 0xffc080, 0.024, -0.3]]
@@ -383,7 +352,6 @@ function buildLightAir(ctx, boss) {
       x, y, z, length: 40, radius: 2.8, color, opacity, tilt, spin: 0.14 + i * 0.03,
     }));
   }
-  // 促销灯柱（贴边；加色柱 + 地面光圈）
   const pillars = boss
     ? [[-11, -28, GOLD_HOT, 0.05], [11, -28, RED, 0.046], [-19, -56, RED, 0.04], [19, -56, GOLD_HOT, 0.04]]
     : [[-10.5, -30, GOLD_HOT, 0.034], [10.5, -30, GOLD_HOT, 0.034]];
@@ -397,7 +365,6 @@ function buildLightAir(ctx, boss) {
     ctx.add(ring);
     ctx.updater((dt, t) => { ring.material.opacity = (boss ? 0.12 : 0.08) * (0.7 + 0.3 * Math.sin(t * 1.7 + i)); });
   }
-  // 雾墙 / 雾带
   ctx.add(K.mistSheet({
     x: 0, y: 2, z: -78, w: 180, h: 52,
     color: mixHex(palette.fog, GOLD_DEEP, 0.5), opacity: boss ? 0.13 : 0.1, seed: 4, speed: 0.018,
@@ -408,11 +375,9 @@ function buildLightAir(ctx, boss) {
   });
 }
 
-/** 超现实：漂浮巨钱 / 价签 / 灯笼串 / 飘过的广告幡 / 金尘 */
 function buildSurreal(ctx, boss) {
   const K = ctx.K;
   const { palette } = ctx;
-  // 漂浮的巨型铜钱（上缘两侧，缓慢自转）
   const coins = boss
     ? [[-15.5, 19.5, -42, 5.2], [18, 24, -62, 4.2], [-22, 9, -56, 3.2]]
     : [[-14.5, 17.5, -46, 4.2], [17.5, 21, -64, 3.4]];
@@ -448,7 +413,6 @@ function buildSurreal(ctx, boss) {
   ctx.add(K.hangingLights({ x: -13, y: 13.5, z: -32, count: 4, span: 11, sag: 0.9, color: 0xffb15c, lanternScale: 0.36, seed: 2 }));
   ctx.add(K.hangingLights({ x: 13, y: 15.5, z: -46, count: 4, span: 11, sag: 0.9, color: 0xffa04b, lanternScale: 0.32, seed: 5 }));
 
-  // 循环掠过的广告幡（贴边，持续深入）
   const adTex = bannerTextures(ctx);
   ctx.field((i) => {
     const g = new ctx.THREE.Group();
@@ -467,7 +431,6 @@ function buildSurreal(ctx, boss) {
     return g;
   }, { count: boss ? 9 : 7, zNear: -20, zFar: -108, xRange: 36, xAbsMin: 8, y: boss ? 9.5 : 8.5, speedMul: 0.8 });
 
-  // 金尘风暴：逆着重力翻卷的加色尘埃
   ctx.points({
     count: boss ? 78 : 58, color: 0xffd88a, size: 0.13, type: 'spark',
     xRange: 34, yRange: 24, zNear: -3, zFar: -92, speed: boss ? 3.4 : 2.4, seed: boss ? 41 : 21,
@@ -482,7 +445,6 @@ function buildSurreal(ctx, boss) {
   });
 }
 
-/** boss：VIP 金匾 + 票券风暴 + 金币涡旋 + 双色促销光柱全开 */
 function buildBoss(ctx) {
   const K = ctx.K;
   // 金匾悬在左上缘（部分压出画面，保持中心干净）
@@ -500,7 +462,6 @@ function buildBoss(ctx) {
   plaque.rotation.set(-0.05, 0.22, -0.06);
   ctx.add(plaque);
   ctx.animate(plaque, { bob: { amp: 0.012, speed: 0.26 } });
-  // 匾缘灯
   for (let i = 0; i < 6; i++) {
     const b = glowBall(ctx, {
       x: -13 - 10 + i * 4, y: 25.6 + i * 0.22, z: -75.4, r: 0.19,
@@ -526,12 +487,10 @@ function buildBoss(ctx) {
   ctx.add(storm);
   ctx.animate(storm, { spinZ: 0.17 });
 
-  // 金币涡旋（超现实：金雨绕门廊旋转）
   const swirl = K.coinField({ y: 14, z: -52, count: 44, spread: 20, seed: 61 });
   ctx.add(swirl);
   ctx.animate(swirl, { spinZ: 0.32, bob: { amp: 0.01, speed: 0.4 } });
 
-  // 金红双色促销光柱全开（左右对称，贴边）
   const duo = [[-12.5, GOLD_HOT, 0.06], [12.5, RED, 0.058], [-20, RED, 0.04], [20, GOLD_HOT, 0.04]];
   for (let i = 0; i < duo.length; i++) {
     const [x, color, opacity] = duo[i];
@@ -539,7 +498,6 @@ function buildBoss(ctx) {
     ctx.animate(col, { bob: { amp: 0.02, speed: 0.5 + i * 0.1, phase: i } });
     floorGlow(ctx, { x: x * 1.3, z: i < 2 ? -24 : -55, color, w: 8, d: 34, opacity: opacity * 0.6 });
   }
-  // 顶部双色扫光（斜向体积光加强）
   for (const side of [-1, 1]) {
     const beam = K.volumetricBeam({
       x: side * 9, y: 22, z: -38, length: 46, radius: 3.2,

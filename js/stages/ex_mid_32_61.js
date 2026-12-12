@@ -1,7 +1,3 @@
-/**
- * Extra 道中图案 32–61
- * 由 E03d1 从 ex_mid.js 拆出；数值与顺序不变
- */
 import { mob, elite, timer, installMidWave } from './_shared.js';
 import { LOGICAL_W, LOGICAL_H } from '../config.js';
 import {

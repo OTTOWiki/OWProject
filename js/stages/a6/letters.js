@@ -1,6 +1,3 @@
-/**
- * A6 Boss Letter（E06b 从 a6_yimeige.js 拆出，数值不变）
- */
 import {
   timer, pushBossRef,
 } from '../_shared.js';
@@ -20,8 +17,6 @@ const BOSS_A6 = {
   x: LOGICAL_W / 2, y: 95, kind: 'yimeige',
   color: PINK, color2: PINK_L, label: '一美个', enterY: 95,
 };
-
-/* ---------- 道中 ---------- */
 
 
 export function chapter_yimeige_1(g) {
@@ -257,4 +252,3 @@ export function chapter_yimeige_last(g) {
     }
   });
 }
-

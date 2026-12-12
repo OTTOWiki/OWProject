@@ -1,7 +1,3 @@
-/**
- * Extra 道中图案 0–31
- * 由 E03d1 从 ex_mid.js 拆出；数值与顺序不变
- */
 import { mob, elite, timer, installMidWave } from './_shared.js';
 import { LOGICAL_W, LOGICAL_H } from '../config.js';
 import {
@@ -88,7 +84,7 @@ export function mid_rainSparse(g) {
 }
 
 export function mid_crossLanes(g) {
-  // 纯辅压十字落；waveCount 仅相位
+  // waveCount 仅作图案相位
   installMidWave(g, {
     continuous: (game, dt) => {
       game.waveTimer = (game.waveTimer || 0) + dt;
@@ -132,7 +128,6 @@ export function mid_laserSniper(g) {
 }
 
 export function mid_hLaserRain(g) {
-  // 纯辅压：横扫 + 雨
   installMidWave(g, {
     continuous: (game, dt) => {
       game.laserT = (game.laserT || 0) + dt;

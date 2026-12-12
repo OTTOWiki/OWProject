@@ -1,6 +1,3 @@
-/**
- * B4 章节表（E06b：mid / letters 分文件，数值不变）
- */
 import {
   faceDefaults, midChapter, letterChapter,
 } from '../_shared.js';

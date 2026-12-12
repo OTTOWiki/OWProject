@@ -1,5 +1,5 @@
 /**
- * 碰撞几何 + 事件形状（T16：runCollisions 只吐事件）
+ * 碰撞几何 + 事件形状（runCollisions 只吐事件）
  */
 import { distPointSeg, bulletDistToPlayer, runCollisions } from '../js/collision.js';
 import { BALANCE } from '../js/config.js';
@@ -120,7 +120,6 @@ test('runCollisions：擦弹吐 graze，中弹吐 playerHit', () => {
   const grazeB = mockBullet({
     from: 'enemy', x: 100 + grazeR * 0.6, y: 100, r: 2,
   });
-  // 叠在判定上
   const hitB = mockBullet({
     from: 'enemy', x: 100, y: 100, r: 4,
   });
@@ -146,7 +145,6 @@ test('runCollisions：体术碰撞吐 body playerHit', () => {
 
 test('runCollisions：激光 graze/hit 用 dist² 且写 _grazeNear', () => {
   const p = { x: 100, y: 100, r: 3, edit: 0 };
-  // 水平激光 y=100，长度 200，自机在线上 → hit
   const hitLaser = mockBullet({
     from: 'enemy',
     type: 'laser',
@@ -169,7 +167,6 @@ test('runCollisions：激光 graze/hit 用 dist² 且写 _grazeNear', () => {
     w: 10,
     r: 5,
   });
-  // 远处
   const farLaser = mockBullet({
     from: 'enemy',
     type: 'laser',

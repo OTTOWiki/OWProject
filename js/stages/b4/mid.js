@@ -1,6 +1,3 @@
-/**
- * B4 道中 / midboss（E06b 从 b4_duren.js 拆出，数值不变）
- */
 import {
   mob, elite, timer, installMidWave, pushBossRef,
 } from '../_shared.js';
@@ -9,8 +6,6 @@ import {
   spawnAimed, spawnRingAt, spawnHLaser, spawnGravityRain, spawnAimedLaser, spawnCrossFall,
 } from '../../patterns.js';
 import { acquireBullet } from '../../bulletPool.js';
-
-
 
 export function chapter_b4_mid_1(g) {
   installMidWave(g, {
@@ -93,7 +88,6 @@ export function chapter_b4_midboss(g) {
 }
 
 export function chapter_b4_mid_4(g) {
-  // 纯辅压：雨 + 狙激光
   installMidWave(g, {
     continuous: (game, dt) => {
       game.rainT = (game.rainT || 0) + dt;
@@ -144,7 +138,6 @@ export function chapter_b4_mid_5(g) {
 }
 
 export function chapter_b4_mid_6(g) {
-  // 纯辅压：横扫 + 双符雨 + 十字落
   installMidWave(g, {
     continuous: (game, dt) => {
       game.laserT = (game.laserT || 0) + dt;
@@ -172,4 +165,3 @@ export function chapter_b4_mid_6(g) {
     },
   });
 }
-

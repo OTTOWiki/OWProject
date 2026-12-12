@@ -70,7 +70,7 @@ STEREO_WIDTH = {
 TRUE_PEAK_CEILING_DBTP = -1.2
 
 # 模态表：(f/f0, 幅度, 相对 T60 系数, 非谐性 stretch)
-# T60 系数把旧版"分音衰减更快（bright_decay）"显式化为每个模态的衰减时间；
+# T60 系数即每个模态的衰减时间；
 # 这是物理模态合成（struck body）的离散前向模型，参见
 # "Rigid-Body Sound Synthesis with Differentiable Modal Resonators"
 # (ICASSP 2023, https://arxiv.org/abs/2210.15306)。
@@ -95,10 +95,6 @@ CELESTA_MODES = [
 ]
 
 
-
-# ---------------------------------------------------------------------------
-# 基础 DSP
-# ---------------------------------------------------------------------------
 def _n(seconds):
     return max(1, int(round(seconds * SR)))
 
@@ -323,9 +319,7 @@ def _fade_edges(samples, fade_in=0.002, fade_out=0.004):
     return samples
 
 
-# ---------------------------------------------------------------------------
 # ITU-R BS.1770 K 加权响度（48 kHz 系数；短音不启用 400 ms 门限）
-# ---------------------------------------------------------------------------
 # BS.1770-4 48 kHz K 加权系数（scipy.signal.lfilter 实现）
 _K_STAGE1_B = np.array([1.53512485958697, -2.69169618940638, 1.19839281085285])
 _K_STAGE1_A = np.array([1.0, -1.69065929318241, 0.73248077421585])
@@ -371,10 +365,6 @@ def _normalize(samples, target_lufs):
     return _fade_edges(x * gain)
 
 
-
-# ---------------------------------------------------------------------------
-# 感知描述子 / 后处理塑形 / 分析-合成优化（numpy + scipy）
-# ---------------------------------------------------------------------------
 def _stft_power(x):
     f, t, z = sp_signal.stft(_as_array(x), fs=SR, window='hann',
                              nperseg=2048, noverlap=1792, boundary=None, padded=False)
@@ -644,9 +634,6 @@ def _optimize_shaping(name, dry):
                                options={'maxfev': 200, 'xtol': 0.005, 'ftol': 1e-4})
     return _params_from_vector(result.x), float(result.fun)
 
-# ---------------------------------------------------------------------------
-# 四个音效
-# ---------------------------------------------------------------------------
 def synth_confirm():
     """上行大三度+五度琶音（C5→G5→C6），物理模态钟（每模态独立 T60）+
     力度映射；高次模态衰减更快 → 亮度回落 = 完成感。
@@ -957,9 +944,6 @@ BUILDERS = {
     'enemy-c': synth_enemy_c,
 }
 
-# ---------------------------------------------------------------------------
-# WAV（16-bit PCM，内存）——"由 WAV 转换而来"的中间格式
-# ---------------------------------------------------------------------------
 def _quantize_channel(samples):
     x = _as_array(samples)
     return np.clip(np.round(x * 32767.0), -32768, 32767).astype(np.int16)
@@ -990,9 +974,6 @@ def wav_to_pcm(wav_bytes):
     return list(struct.unpack('<%dh' % (len(raw) // 2), raw))
 
 
-# ---------------------------------------------------------------------------
-# 极简 FLAC 编码器（STREAMINFO + FIXED 子帧 + Rice 编码，单声道 16-bit）
-# ---------------------------------------------------------------------------
 class BitWriter:
     __slots__ = ('_acc', '_nbits', '_out')
 
@@ -1223,9 +1204,7 @@ def encode_flac(channels):
     meta = bytes([0x80]) + len(streaminfo).to_bytes(3, 'big') + streaminfo
     return b'fLaC' + meta + b''.join(frames)
 
-# ---------------------------------------------------------------------------
 # FLAC 解码自检（仅覆盖本脚本生成的子帧类型）
-# ---------------------------------------------------------------------------
 def _decode_subframe(br, block_size):
     if br.read(1) != 0:
         raise AssertionError('bad subframe padding bit')
@@ -1363,9 +1342,6 @@ def decode_flac(data):
     return meta, samples, frame_sizes
 
 
-# ---------------------------------------------------------------------------
-# 生成 + 自检
-# ---------------------------------------------------------------------------
 def render_dry(name):
     samples = _as_array(BUILDERS[name]())
     if not np.all(np.isfinite(samples)):

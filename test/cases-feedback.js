@@ -1,6 +1,4 @@
 /**
- * 打击反馈（PR-A）：addHitStop / addShake 语义 + collision 事件
- * 受击不再产生 hurt 事件（移除每帧受击停帧后）；击破仍发 kill
  * 受击白闪绘制：本地坐标系（回归「白色透明球体」偏移 bug）
  * 纯视觉层：不触碰判定 / 得分 / 回放
  */
@@ -15,13 +13,10 @@ test('addHitStop：max 语义 + cap，不叠加', () => {
   const game = { _hitStop: 0 };
   addHitStop(game, 0.03);
   assertEqual(game._hitStop, 0.03, 'small dur applied');
-  // 更大值覆盖更小值
   addHitStop(game, 0.05);
   assertEqual(game._hitStop, 0.05, 'larger dur wins');
-  // 更小值不拉低当前值
   addHitStop(game, 0.01);
   assertEqual(game._hitStop, 0.05, 'smaller dur must not lower');
-  // cap：超过上限钳制到 hitStopCap
   addHitStop(game, 9.9);
   assertEqual(game._hitStop, BALANCE.feedback.hitStopCap, 'capped at hitStopCap');
 });
@@ -185,7 +180,6 @@ test('drawEnemy 受击白闪：translate(e.x,e.y) 后必须用本地中心 (0,0)
   // drawEnemy 内部已 translate(e.x,e.y)，所有圆必须落在本地原点
   const off = ctx.arcs.filter((a) => a.x !== 0 || a.y !== 0);
   assertEqual(off.length, 0, `所有 arc 必须本地 (0,0)；偏移圆心: ${JSON.stringify(off.slice(0, 3))}`);
-  // 同理：受击白闪径向渐变中心也必须为 (0,0)
   const gradOff = ctx.gradients.filter((g) => g.x0 !== 0 || g.y0 !== 0 || g.x1 !== 0 || g.y1 !== 0);
   assertEqual(gradOff.length, 0, `所有径向渐变中心必须本地 (0,0)；偏移渐变: ${JSON.stringify(gradOff.slice(0, 3))}`);
 });

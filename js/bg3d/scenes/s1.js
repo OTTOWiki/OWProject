@@ -1,11 +1,3 @@
-/**
- * 第 1 面「维基外围 · 零散草稿」——超写实 · 超现实 3D 舞台。
- *
- * 画面：月光下的无限鸟居回廊横跨镜面浅水；远处石塔与绘卷画幅悬浮于体积雾中；
- * 纸页如雪、水面映月；超现实：倒悬巨鸟居悬于回廊上方、漂浮绘卷与岩石、赤月齿轮（boss）。
- * 剧情：草稿如落雪，在审核的边缘漂泊；未竟的词条低语，试探来者的执念。
- */
-
 const PAPER_TEXT = ['草稿', 'wiki', '#{}', '未竟', 'OTTO'];
 
 function mixHex(a, b, t) {
@@ -16,7 +8,6 @@ function mixHex(a, b, t) {
     | Math.round(ab + (bb - ab) * t);
 }
 
-/** 无限鸟居回廊（持续深入的纵深） */
 function toriiCorridor(ctx, { boss = false } = {}) {
   const K = ctx.K;
   const palette = ctx.palette;
@@ -45,7 +36,6 @@ function toriiCorridor(ctx, { boss = false } = {}) {
   }
 }
 
-/** 悬浮绘卷画幅（Billboard = 真实绘卷被裁片后悬在空中） */
 function floatingArt(ctx, { boss = false } = {}) {
   const K = ctx.K;
   const crops = [
@@ -89,14 +79,12 @@ function buildScene(ctx, boss) {
     shadowSize: 1024,
   });
 
-  // 镜面浅水（真实反射天空/月亮）
   ctx.add(K.waterFloor({
     y: -5.6, size: [320, 360], color: boss ? 0x0a0508 : 0x04080a,
     // 降低镜面高光/环境反射强度，避免水面出现移动的“无意义闪光”
     normalScale: 0.26, roughness: 0.24, metalness: 0.12, envMapIntensity: 0.42, flow: 0.35,
   }));
 
-  // 巨月 + 体积月光柱
   ctx.add(K.moon({
     x: boss ? -9 : 8, y: boss ? 10 : 9.5, z: -108,
     r: boss ? 11 : 8.5,
@@ -123,26 +111,22 @@ function buildScene(ctx, boss) {
   }
   floatingArt(ctx, { boss });
 
-  // 远景石塔（绘卷中的藏经阁；真实石木结构）
   ctx.add(K.pagoda({ x: -20, y: 0, z: -105, scale: 2.2, tiers: 4, body: 0x1a1814, roof: 0x0d0c0a, window: boss ? 0xffb8c8 : 0xcfe0b8, glow: true }));
   ctx.add(K.pagoda({ x: 23, y: 0, z: -125, scale: 1.7, tiers: 3, body: 0x16140f, roof: 0x0b0a08, window: boss ? 0xffa0b0 : 0xb8d8c0, glow: false }));
 
   // 回廊上方的灯笼串（暖色 practical，冷暖对比）
   ctx.add(K.hangingLights({ x: -4.2, y: 7.6, z: -24, count: 5, span: 10, sag: 0.8, color: 0xffb15c, lanternScale: 0.42, seed: 2 }));
   ctx.add(K.hangingLights({ x: 4.2, y: 7.2, z: -40, count: 5, span: 10, sag: 0.8, color: 0xffb15c, lanternScale: 0.38, seed: 5 }));
-  // 悬浮岩块/纸页/萤火
   ctx.add(K.floatingRocks({ x: -12, y: 5.5, z: -46, count: 5, spread: 9, color: 0x1e201c, seed: 3 }));
   ctx.add(K.floatingRocks({ x: 14, y: 8, z: -70, count: 4, spread: 7, color: 0x1a1c18, seed: 8 }));
   ctx.points({ count: boss ? 150 : 110, color: boss ? 0xffd0d8 : 0xe8e4d0, size: 0.14, type: 'paper', xRange: 34, yRange: 26, zNear: -4, zFar: -110, speed: boss ? 3 : 2.2, seed: boss ? 9 : 3 });
   ctx.points({ count: boss ? 60 : 40, color: boss ? 0xff90a8 : 0xa8ffd0, size: 0.18, type: 'spark', xRange: 30, yRange: 20, zNear: -6, zFar: -90, speed: 2.6, seed: boss ? 12 : 5 });
   ctx.points({ count: 26, color: boss ? 0xffb8c8 : 0xd8e8d0, size: 0.1, type: 'petal', xRange: 26, yRange: 20, zNear: -5, zFar: -70, speed: 1.4, seed: 7 });
 
-  // 体积雾层（超写实空气透视）
   ctx.add(K.mistSheet({ x: -18, y: 0.5, z: -34, w: 120, h: 34, color: mixHex(palette.fog, palette.glow, 0.3), opacity: boss ? 0.16 : 0.12, seed: 2, speed: 0.02 }));
   ctx.add(K.mistSheet({ x: 20, y: 1.5, z: -52, w: 140, h: 40, color: mixHex(palette.fog, palette.glow, 0.2), opacity: boss ? 0.14 : 0.1, seed: 6, speed: 0.016 }));
   ctx.add(K.mistSheet({ x: 0, y: 1.5, z: -60, w: 150, h: 46, color: mixHex(palette.fog, palette.ink, 0.35), opacity: 0.22, seed: 3, speed: 0.02 }));
 
-  // 悬浮字形（超现实：文字漂浮在雾中）
   for (let i = 0; i < 5; i++) {
     const sp = ctx.textSprite(PAPER_TEXT[i % PAPER_TEXT.length], {
       x: (i % 2 ? 1 : -1) * (6 + K.hash01(i * 43) * 8),
@@ -158,7 +142,6 @@ function buildScene(ctx, boss) {
     ctx.animate(sp, { bob: { amp: 0.3, speed: 0.4, phase: i } });
   }
 
-  // Boss：赤月齿轮 + 纸片风暴
   if (boss) {
     const gear = K.torus(17, 0.65, 0x7a2028, { kind: 'rust', radial: 10, tubular: 56 });
     gear.position.set(-10, 20, -80);

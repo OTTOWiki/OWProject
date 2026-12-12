@@ -1,7 +1,6 @@
 /**
  * 关卡版面背景：3D 舞台唯一实现。
  *
- * - `createPlayfieldBackground(canvas3d)` 返回包装实例，对外 `warmup/setMode/update/draw/dispose`；
  * - 失败 = 报错 + 重试：构造/场景构建/运行期 update/draw/setMode 异常 → 置 failed、调用一次
  *   `onError(err)`，之后所有方法 no-op（不抛给主循环）；`retry()` 重建；
  * - WebGL context lost：给 1.5s 恢复窗口，恢复则原地重建（失败→onError），超时→onError；
@@ -9,7 +8,6 @@
  * - `preloadPlayfieldBg()` 必须全部成功（plate / mat / 真实照片 PBR 贴图任一失败即 reject）。
  *
  * 失败展示由接线层（main.js 的错误面板 + 重试按钮）负责。
- * 设计说明：docs/level-backgrounds.md。
  */
 import { loadScenePlate, preloadMaterials } from './bg3d/assets.js';
 import { PlayfieldStage3D } from './bg3d/stage3d.js';
@@ -61,7 +59,6 @@ export class PlayfieldBackground {
     if (typeof window !== 'undefined') window.__playfieldBg = this;
   }
 
-  /** 舞台已构建且未失败 */
   get sceneReady() {
     return !this.failed && !!this._impl && this._impl.sceneReady !== false;
   }
@@ -116,7 +113,7 @@ export class PlayfieldBackground {
     }
   }
 
-  /** 菜单期预热：失败即报错（onError），不再静默。 */
+  /** 菜单期预热：失败即报错（onError），不静默。 */
   warmup(mode = 's1_mid') {
     if (this.failed || this._impl) return;
     this._ensure(mode);

@@ -1,7 +1,3 @@
-/**
- * 用例聚合入口（浏览器 / Node 均 import 本文件注册全部用例）
- * 分文件：config / patterns / collision / feedback / pools / stages / boss-dps / storage-spawn / letterrate / runstats / continue / assets / ranking / replay / three / nomiss / smoke / load / loadanim / edges / golden / bg-schema / bg3d / menu-repeat / services / functions / syntax / mobile / audio / perf-draw
- */
 import './cases-config.js';
 import './cases-patterns.js';
 import './cases-collision.js';

@@ -1,6 +1,4 @@
 /**
- * 热路径性能（审计第七轮 #42–#49）：缓存命中、变换栈、DOM 节流、平方距离
- *
  * 全部用「记录型 fake canvas/ctx」在 Node 跑，不依赖真实 canvas / Three：
  * - withFakeCanvas 注入最小 document.createElement('canvas')，离屏绘制落到 mockCtx
  * - 断言第二次绘制不再新建 canvas / 主画布调用数下降
@@ -23,8 +21,6 @@ import { preloadBulletArt } from '../js/draw/bulletArt.js';
 import {
   test, assert, assertEqual, assertClose,
 } from './assert.js';
-
-/* ========== 记录型 fake ctx / fake canvas ========== */
 
 function mockCtx() {
   const calls = [];
@@ -111,8 +107,6 @@ function withFakeCanvas(fn) {
   }
 }
 
-/* ========== 假 Image 预载弹幕贴图 ========== */
-
 let bulletArtPreloaded = false;
 
 /**
@@ -146,8 +140,6 @@ async function ensureBulletArt() {
   }
 }
 
-/* ========== #45 默认描画上限 ========== */
-
 test('#45 DEFAULT_SETTINGS.fpsLimit 默认 60（产品变更），手动无限制仍可用', () => {
   assertEqual(DEFAULT_SETTINGS.fpsLimit, 60, '默认描画上限应为 60fps');
   assert(
@@ -167,8 +159,6 @@ test('#45 DEFAULT_SETTINGS.fpsLimit 默认 60（产品变更），手动无限�
     else globalThis.localStorage = prev;
   }
 });
-
-/* ========== #46 平方距离 / 擦弹 reach 缓存 ========== */
 
 test('#46 Bullet.reset 缓存擦弹视觉外包半径，并清空绘制缓存/距离', () => {
   const talisman = new Bullet({
@@ -250,8 +240,6 @@ test('#46 激光绘制擦弹仍按「中心距」口径（不复用撞线段距�
   assertEqual(isEnemyInGrazeRange(laser, p), false, '中心距 300 > 33+200，不应亮紫光');
 });
 
-/* ========== #42 弹 sprite entry 缓存在弹对象 ========== */
-
 test('#42 rice/talisman/laser 贴图 sprite entry 缓存在弹对象：只建一次、翻转 graze 只多一份', async () => {
   await ensureBulletArt();
   withFakeCanvas((made) => {
@@ -293,8 +281,6 @@ test('#42 rice/talisman/laser 贴图 sprite entry 缓存在弹对象：只建一
   });
 });
 
-/* ========== #43 道具预渲染 ========== */
-
 test('#43 5 种道具 × attract 两态预渲染：主画布只 drawImage', () => {
   withFakeCanvas((made) => {
     const ctx = mockCtx();
@@ -312,7 +298,6 @@ test('#43 5 种道具 × attract 两态预渲染：主画布只 drawImage', () =
     assertEqual(count(ctx, 'save'), 0, '主画布不再 save/translate');
     assertEqual(count(ctx, 'createRadialGradient'), 0);
 
-    // 第二轮回：全部命中缓存，不新建 canvas
     for (const kind of kinds) {
       for (const attract of [false, true]) {
         drawItem(ctx, {
@@ -324,8 +309,6 @@ test('#43 5 种道具 × attract 两态预渲染：主画布只 drawImage', () =
     assertEqual(count(ctx, 'drawImage'), 20);
   });
 });
-
-/* ========== #44 自机弹 sprite ========== */
 
 test('#44 自机弹走 shot 贴图 sprite：主画布无渐变/椭圆/模糊，缓存按色复用', async () => {
   await ensureBulletArt();
@@ -343,7 +326,6 @@ test('#44 自机弹走 shot 贴图 sprite：主画布无渐变/椭圆/模糊，�
     assertEqual(count(ctx, 'createLinearGradient'), 0, '主画布不再建线性渐变');
     assertEqual(count(ctx, 'ellipse'), 0, '主画布不再画椭圆');
     assertEqual(count(ctx, 'drawImage'), 1);
-    // 改前 player 型未排除在旋转分支外 → 必须保留 rotate(angle+π/2)
     assertEqual(count(ctx, 'rotate'), 1, '自机弹仍按 angle 旋转（视觉等价）');
     const rot = ctx.calls.find((c) => c[0] === 'rotate');
     assertClose(rot[1], -Math.PI / 2 + Math.PI / 2, 1e-9);
@@ -354,8 +336,6 @@ test('#44 自机弹走 shot 贴图 sprite：主画布无渐变/椭圆/模糊，�
     assertEqual(count(ctx, 'drawImage'), 2);
   });
 });
-
-/* ========== #47 非旋转弹型跳过变换栈 ========== */
 
 test('#47 dot/medium/large/option/bomb 绝对坐标绘制，不走 save/translate/rotate', async () => {
   await ensureBulletArt();
@@ -407,8 +387,6 @@ test('#47 rice/talisman/laser 保留变换栈（锚点 = 弹中心，旋转 = an
     }
   });
 });
-
-/* ========== #48 DOM 写入节流 ========== */
 
 function mockMarker() {
   const state = { adds: 0, removes: 0 };
@@ -512,15 +490,12 @@ test('#48 HUD 分数文本大约 30Hz 写入，落定/非对局立即对齐真�
   assertEqual(el.scoreCompact.textContent, '1B', 'compact 文本落定到真值');
   assertEqual(el.scoreCompact.title, '1000000000', 'title 落定到真值');
   assertEqual(el.score.textContent, '1000000000');
-  // 退出对局态：立即直对齐
   game.state = 'dialogue';
   game.score = 1.2e9;
   updateGameHud(game);
   assertEqual(el.scoreCompact.textContent, '1.2B', '非对局态立即写最终值');
   assertEqual(el.score.textContent, '1200000000');
 });
-
-/* ========== #49 敌机光环 / 圆形裁剪预渲染 ========== */
 
 test('#49 敌机底层光环按 size/color 预渲染，主画布不再每帧建径向渐变', () => {
   withFakeCanvas((made) => {

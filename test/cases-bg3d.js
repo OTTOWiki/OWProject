@@ -1,14 +1,5 @@
 /**
  * 3D 关卡舞台守卫（3D 唯一背景）。
- *
- * 覆盖：
- * - 21 mode 都有 3D builder 与镜头导演；调色板数值化；
- * - 场景源码确定性（无 Math.random / Date.now）、无裸 THREE / 旧 Lambert；
- * - 源码级禁止静默降级：无 _postOk 直出、无 runtimeOptions/URL 降级参数、
- *   无 plate/材质缺失跳过、无 refresh 晚到补建、无 2D 回退；
- * - 包装层失败语义：构造/运行期异常 → failed + onError 一次，之后 no-op；
- *   context lost 恢复窗口内恢复不失败、超时上报（不卸载画布/不丢上下文）；retry 可重建；
- * - 真实 PBR 贴图 36 张存在、预算内，Node 无 DOM 时预载明确 reject。
  */
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { SCENES3D } from '../js/bg3d/scenes/index.js';
@@ -236,7 +227,6 @@ test('包装层：setMode 失败 → failed + onError 一次，之后所有方�
   assertEqual(bg.failed, true, '构建失败必须进入 failed 态');
   assert(bg.error instanceof Error, 'failed 态需保留错误对象');
   assertEqual(notified, 1, 'onError 只回调一次');
-  // 之后所有方法 no-op 且不再抛错/重复回调
   bg.setMode('s2_boss');
   bg.update(1 / 60);
   bg.draw();
@@ -270,7 +260,6 @@ test('包装层：3D 构造失败（WebGL 不可用等）→ failed + onError，
   bg.warmup('s1_mid');
   assertEqual(bg.failed, true, '构造失败必须进入 failed 态');
   assertEqual(notified, 1, '构造失败必须上报一次');
-  // 后续 API 不抛错
   bg.setMode('s2_boss');
   bg.update(1 / 60);
   bg.draw();
@@ -287,13 +276,11 @@ test('包装层：context lost 恢复窗口内 restored 不失败；超时上报
   bg._contextRestoreWaitMs = 20;
   bg.onError = () => { notified += 1; };
   bg.warmup('s1_mid');
-  // 1) 窗口内恢复 → 不失败
   fake.onContextLost();
   assertEqual(bg.failed, false, 'context lost 后应先等恢复窗口');
   fake.onContextRestored();
   await new Promise((r) => setTimeout(r, 40));
   assertEqual(bg.failed, false, 'restored 在窗口内到达则不失败');
-  // 2) 超时未恢复 → 上报
   fake.onContextLost();
   await new Promise((r) => setTimeout(r, 40));
   assertEqual(bg.failed, true, '恢复超时必须上报失败');
@@ -312,7 +299,6 @@ test('包装层：retry 重建当前 mode；无 2D 回退工厂', () => {
   bg.onError = () => { notified += 1; };
   bg.warmup('s1_mid');
   assertEqual(bg.failed, true);
-  // 重试：工厂返回新的可用实现
   const good = makeFake3d();
   bg._factories.create3D = () => { created += 1; return good; };
   bg.retry();

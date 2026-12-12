@@ -1,9 +1,4 @@
 /**
- * B线第6面「拉斯特神炫 · 虾油风油精终局」——超写实 · 超现实 3D 舞台。
- *
- * PBR 宝塔防御塔群 + 巨大物理玻璃宝瓶 + 王座台阶/祭坛 + 毒雾体积光。
- * 超现实：宝瓶碎裂悬浮、塔群倒悬天空、绿色巨眼。
- * boss：宝瓶破碎漏光、毒雾翻涌、塔尖齐亮。
  * 构图：中心是暗绿雾中走廊与祭坛纵深，亮光只在两侧塔窗、瓶光与顶部边缘。
  */
 const TAU = Math.PI * 2;
@@ -20,7 +15,6 @@ function glow(ctx, color, w, h, d, intensity = 2.0) {
   return ctx.K.box(w, h, d, 0x000000, { emissive: color, emissiveIntensity: intensity, kind: 'ceramic', roughness: 0.35 });
 }
 
-/** 塔尖灯 */
 function towerTip(ctx, x, y, z, boss) {
   const K = ctx.K;
   const tip = K.sphere(0.42, boss ? 0xf0ffb0 : 0xb8e060, {
@@ -35,7 +29,6 @@ function towerTip(ctx, x, y, z, boss) {
   ctx.animate(halo, { pulse: { amp: 0.12, speed: 0.8 + 0.1 }, spinZ: 0.06 });
 }
 
-/** 地面：毒沼湿地 */
 function addSwampFloor(ctx, boss) {
   const K = ctx.K;
   const ground = K.ground({ y: -6.5, w: 200, d: 340, color: 0x141c0a, kind: 'asphalt', roughness: 0.92 });
@@ -55,10 +48,8 @@ function addSwampFloor(ctx, boss) {
   }
 }
 
-/** 宝塔防御塔群 + 倒悬塔群 */
 function addTowers(ctx, boss) {
   const K = ctx.K;
-  // 两侧近景大塔
   for (const side of [-1, 1]) {
     const big = K.pagoda({
       scale: boss ? 2.5 : 2.1, tiers: 4,
@@ -70,12 +61,10 @@ function addTowers(ctx, boss) {
     ctx.add(big);
     const topY = -6.5 + (boss ? 2.5 : 2.1) * 2.7 * 4 * 0.98;
     towerTip(ctx, big.position.x, topY, big.position.z, boss);
-    // 塔基毒光石阶
     const base = K.box(7, 0.5, 7, 0x1c2a0c, { kind: 'stone', roughness: 0.9 });
     base.position.set(big.position.x, -6.2, big.position.z);
     ctx.add(base);
   }
-  // 两侧后退塔群
   for (const side of [-1, 1]) {
     for (let i = 0; i < (boss ? 5 : 4); i++) {
       const s = i * 29 + (side > 0 ? 307 : 0);
@@ -91,7 +80,6 @@ function addTowers(ctx, boss) {
       ctx.add(p);
     }
   }
-  // 超现实：倒悬塔群挂在雾顶（屋檐朝下）
   const inv = boss ? 5 : 3;
   for (let i = 0; i < inv; i++) {
     const side = i % 2 ? 1 : -1;
@@ -107,7 +95,6 @@ function addTowers(ctx, boss) {
   }
 }
 
-/** 王座台阶 + 祭坛 + 香炉 */
 function addThrone(ctx, boss) {
   const K = ctx.K;
   for (let i = 0; i < 5; i++) {
@@ -119,7 +106,6 @@ function addThrone(ctx, boss) {
     trim.position.set(0, -5.7 + i * 0.85, -26.9 + i * 2.4);
     ctx.add(trim);
   }
-  // 王座（阴影中的高背座）
   const seat = K.box(5.4, 1.2, 3.6, 0x1a260c, { kind: 'wood', roughness: 0.85 });
   seat.position.set(0, -1.8, -40);
   ctx.add(seat);
@@ -131,7 +117,6 @@ function addThrone(ctx, boss) {
     spike.position.set((i - 1) * 1.4, 5.4, -42);
     ctx.add(spike);
   }
-  // 香炉（两侧，绿焰）
   for (const side of [-1, 1]) {
     const burner = K.cylinder(0.42, 0.62, 1.3, 0x2a2412, { kind: 'metal', roughness: 0.6, seg: 10 });
     burner.position.set(side * 5.2, -5.4, -24);
@@ -146,7 +131,6 @@ function addThrone(ctx, boss) {
   }
 }
 
-/** 巨大物理玻璃宝瓶（悬浮、倾斜；boss 碎裂漏光） */
 function addBottle(ctx, boss) {
   const K = ctx.K;
   const g = new ctx.THREE.Group();
@@ -169,7 +153,6 @@ function addBottle(ctx, boss) {
     body.castShadow = false;
     body.receiveShadow = false;
   }
-  // 瓶内毒液（发光核心）
   const liquid = new ctx.THREE.Mesh(
     new ctx.THREE.SphereGeometry(2.0, 24, 18),
     new ctx.THREE.MeshStandardMaterial({
@@ -180,7 +163,6 @@ function addBottle(ctx, boss) {
   liquid.position.y = 2.6;
   liquid.scale.y = 1.25;
   g.add(liquid);
-  // 瓶身缠光
   for (let i = 0; i < (boss ? 4 : 2); i++) {
     const r = K.ring((boss ? 3.6 : 3.2) + i * 0.5, (boss ? 3.75 : 3.32) + i * 0.5, 0xd0ff80, {
       opacity: boss ? 0.26 - i * 0.04 : 0.15 - i * 0.04,
@@ -191,7 +173,6 @@ function addBottle(ctx, boss) {
     ctx.animate(r, { spinZ: (i % 2 ? 1 : -1) * 0.2, pulse: { amp: 0.04, speed: 0.6, phase: i } });
   }
   if (boss) {
-    // 漏光核心 + 斜射光束
     const leak = K.sphere(2.0, 0xe8ffa0, { emissive: 0xe8ffa0, emissiveIntensity: 2.2, seg: 20, seg2: 14 });
     leak.position.set(0, 6.4, 0);
     g.add(leak);
@@ -227,11 +208,9 @@ function addBottle(ctx, boss) {
   g.rotation.y = -0.3;
   ctx.add(g);
   ctx.animate(g, { bob: { amp: 0.08, speed: 0.25 }, spinY: boss ? 0.12 : 0.07 });
-  // 瓶光点光源
   const pl = new ctx.THREE.PointLight(0xaaff50, boss ? 70 : 40, 44, 2);
   pl.position.set(9.2, 6.5, boss ? -30 : -34);
   ctx.add(pl);
-  // boss：碎裂悬浮的玻璃碎片
   if (boss) {
     ctx.add(K.shardField({
       x: 9.2, y: 6.5, z: -30, count: 14, spread: 9,
@@ -240,7 +219,6 @@ function addBottle(ctx, boss) {
   }
 }
 
-/** 超现实：天空中的绿色巨眼 */
 function addGreenEye(ctx, boss) {
   const K = ctx.K;
   const eye = K.skyEye({
@@ -292,7 +270,6 @@ function build(ctx, boss) {
   addBottle(ctx, boss);
   addGreenEye(ctx, boss);
   addParticles(ctx, boss);
-  // 毒雾墙（shader 噪声，分层翻涌）
   for (let i = 0; i < 4; i++) {
     ctx.add(ctx.K.mistSheet({
       x: (i % 2 ? 1 : -1) * (4 + i * 3), y: -3 + i * 1.4, z: -22 - i * 17,
@@ -302,7 +279,6 @@ function build(ctx, boss) {
       seed: i + 3, speed: 0.022 + i * 0.006,
     }));
   }
-  // 体积绿光（顶部边缘斜射）
   for (let i = 0; i < (boss ? 4 : 3); i++) {
     const side = i % 2 ? 1 : -1;
     ctx.add(ctx.K.volumetricBeam({

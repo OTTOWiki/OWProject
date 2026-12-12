@@ -1,14 +1,5 @@
 /**
  * 背景素材契约（3D 唯一背景）。
- *
- * 覆盖：
- * - mode/stage/plate/backdrop/mat 登记唯一且路径合法；
- * - 严格模式解析：未知 mode / stageKey 一律 throw（不再静默回落 s1）；
- * - 3D 调色板 11 stage 齐全；
- * - Node（无 DOM/Image/Three）可 import 全部背景模块，预载类函数明确 reject；
- * - 材质系统不接受未预载的照片 kind。
- *
- * 设计说明：docs/level-backgrounds.md。
  */
 import {
   getAllBgModes, PLAYFIELD_BG_TEX, STAGE_BACKDROP,

@@ -1,5 +1,4 @@
 /**
- * /test/ 页面上的 Playwright e2e 结果展示。
  * 读取 Playwright JSON reporter 生成的 test-results/e2e.json（相对路径 ../test-results/e2e.json）。
  * 未生成时显示运行指引，不阻塞本页浏览器用例。
  */

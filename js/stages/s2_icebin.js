@@ -1,6 +1,3 @@
-/**
- * 第2面 · Icebin（T14：installMidWave + pushBossRef + 章节元数据工厂）
- */
 import {
   mob, elite, timer, scaleN,
   faceDefaults, midChapter, letterChapter,
@@ -14,7 +11,6 @@ import { acquireBullet } from '../bulletPool.js';
 
 const FACE = faceDefaults(2);
 
-/* ========== s2 builds ========== */
 function chapter_s2_1(g) {
   installMidWave(g, {
     interval: 1.2,

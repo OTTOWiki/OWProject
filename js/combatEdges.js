@@ -31,7 +31,6 @@ export function captureCombatEdges(edges, input) {
 }
 
 /**
- * 战斗推进块取走缓冲，并清零。
  * @param {CombatEdges} edges
  * @returns {CombatEdges}
  */
@@ -43,7 +42,6 @@ export function consumeCombatEdges(edges) {
 }
 
 /**
- * 丢弃未消费的边沿。
  * @param {CombatEdges} edges
  */
 export function clearCombatEdges(edges) {

@@ -1,9 +1,4 @@
-/**
- * 用 Node 校验 `js/`、`test/`、`functions/`、`tools/` 的 ES 模块：
- * 1) node --check 语法解析（不执行代码，不依赖 Three CDN / DOM / Cloudflare 全局）；
- * 2) 相对 import（含副作用导入）/export-from/动态 import 的目标文件必须存在
- *    （显式 .js/.mjs 后缀；目录/裸模块跳过）。
- */
+// 只做静态检查：node --check 不执行代码，不依赖 Three CDN / DOM / Cloudflare 全局。
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -12,11 +7,8 @@ import { fileURLToPath } from 'node:url';
 const root = join(fileURLToPath(new URL('.', import.meta.url)), '..');
 const dirs = ['js', 'test', 'functions', 'tools'];
 
-// import ... from 'x' / export ... from 'x'（均为模块顶层声明，行首锚定）
 const STATIC_IMPORT = /(?:^|\n)[ \t]*(?:import|export)\b[^'";]*?\bfrom[ \t]*['"]([^'"\n]+)['"]/g;
-// 副作用导入 import 'x'（test/cases.js 的用例聚合全走这种写法）
 const SIDE_EFFECT_IMPORT = /(?:^|\n)[ \t]*import[ \t]*['"]([^'"\n]+)['"]/g;
-// import('x')（含 JSDoc 的 import('x') 类型引用）
 const DYNAMIC_IMPORT = /\bimport[ \t]*\([ \t]*['"]([^'"\n]+)['"][ \t]*\)/g;
 
 const isRelative = (spec) => spec.startsWith('./') || spec.startsWith('../');
@@ -32,7 +24,6 @@ function walk(dir, out = []) {
   return out;
 }
 
-/** 源码里所有字面量 import specifier（静态 import/export-from + 动态 import） */
 export function importSpecifiers(src) {
   const specs = new Set();
   for (const re of [STATIC_IMPORT, SIDE_EFFECT_IMPORT, DYNAMIC_IMPORT]) {
@@ -41,7 +32,6 @@ export function importSpecifiers(src) {
   return [...specs];
 }
 
-/** 相对 import 中目标文件不存在的 specifier（裸模块/URL/目录片段跳过） */
 export function missingImportTargets(src, filePath) {
   return importSpecifiers(src).filter(
     (spec) => isRelative(spec) && !existsSync(resolve(dirname(filePath), spec)),

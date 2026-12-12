@@ -1,6 +1,3 @@
-/**
- * 巡查姬 404 — Letter 走 pushBossRef + 章节元数据工厂
- */
 import {
   timer, faceDefaults, letterChapter, pushBossRef,
 } from './_shared.js';

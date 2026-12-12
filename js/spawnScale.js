@@ -1,9 +1,8 @@
 /**
  * 难度缩放（纯函数）：供 Game.spawnEnemy / spawnBullet 与测试共用。
- * 与旧 Array.push 钩子语义对齐。
  */
 
-/** @param {object} e 敌机 */
+/** @param {object} e */
 export function applyEnemyDifficulty(e, enemyHpMul = 1, fireIntervalMul = 1) {
   if (!e || e._diffScaled) return e;
   const hpMul = enemyHpMul ?? 1;
@@ -14,7 +13,7 @@ export function applyEnemyDifficulty(e, enemyHpMul = 1, fireIntervalMul = 1) {
   return e;
 }
 
-/** @param {object} b 子弹（仅 from==='enemy' 缩放） */
+/** @param {object} b 仅 from==='enemy' 缩放 */
 export function applyEnemyBulletDifficulty(b, bulletSpeedMul = 1) {
   if (!b || b.from !== 'enemy' || b._diffScaled) return b;
   const m = bulletSpeedMul ?? 1;

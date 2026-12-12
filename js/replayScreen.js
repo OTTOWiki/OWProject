@@ -1,7 +1,5 @@
 /**
- * 录像列表屏：列出本地已保存录像（含练习/部分），播放、删除、导出/导入 + 键盘导航。
  * 帧数据在 IndexedDB（replayStore），本屏只读 localStorage 索引。
- * 删除：每行右侧「删除」按钮，二次确认（首次点→「再按一次确认删除」，再点→删除）。
  */
 import { DIFFICULTIES } from './config.js';
 import { loadReplayIndex, deleteReplay, loadReplay, saveReplay } from './replayStore.js';
@@ -26,7 +24,6 @@ export function isReplayPlayRequestCurrent(token, currentToken, onReplayScreen) 
   return token === currentToken && !!onReplayScreen;
 }
 
-/** 触发浏览器下载文本文件 */
 function downloadTextFile(filename, text) {
   const blob = new Blob([text], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
@@ -174,7 +171,6 @@ export class ReplayScreen {
     rows.forEach((r, i) => r.classList.toggle('selected', i === this.index));
   }
 
-  /** 删除按钮二次确认：首次→确认态，再点→删除 */
   _onDelete(btn, m) {
     if (btn.classList.contains('confirming')) {
       this._doDelete(m);
@@ -209,7 +205,6 @@ export class ReplayScreen {
     }
   }
 
-  /** 写入 Replay 屏状态行（error=true 使用错误样式） */
   _setStatus(text, error = false) {
     const statusEl = document.getElementById('replay-status');
     if (!statusEl) return;
@@ -217,7 +212,6 @@ export class ReplayScreen {
     statusEl.classList.toggle('error', error);
   }
 
-  /** 导出单条录像为 JSON 文件 */
   async _exportReplay(m) {
     const statusEl = document.getElementById('replay-status');
     try {
@@ -248,12 +242,10 @@ export class ReplayScreen {
     });
   }
 
-  /** 触发文件选择器（导入） */
   _importReplays() {
     document.getElementById('replay-import-input')?.click();
   }
 
-  /** 读取并导入若干 JSON 文件 */
   async _importFiles(files) {
     if (!files.length) return;
     let imported = 0;

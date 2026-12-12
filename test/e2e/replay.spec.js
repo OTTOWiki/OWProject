@@ -26,7 +26,6 @@ test('录像：暂停保存 → 列表 → 播放 → 二次确认删除', async
   await page.locator('#overlay-actions [data-overlay="save-replay"]').click();
   await expect(page.locator('#overlay-hint')).toHaveText('录像已保存', { timeout: 10000 });
 
-  // 回菜单 → 录像列表
   await page.locator('#overlay-actions [data-overlay="menu"]').click();
   await expect(page.locator('#screen-game')).toHaveClass(/active/);
   await expect(page.locator('[data-overlay="confirm-no"]')).toHaveClass(/selected/);
@@ -37,14 +36,12 @@ test('录像：暂停保存 → 列表 → 播放 → 二次确认删除', async
   await expect(page.locator('#screen-replay')).toHaveClass(/active/);
   await expect(page.locator('#replay-list .replay-row')).toHaveCount(1);
 
-  // 播放：回到游戏屏且从录像起始章开始
   await page.locator('#replay-list .replay-item').click();
   await expect(page.locator('#screen-game')).toHaveClass(/active/);
   await expect(page.locator('#ui-chapter')).toHaveText(/EX-1/);
   await expect(page.locator('#ui-mode-replay')).toBeVisible();
   await expect(page.locator('#ui-difficulty')).not.toContainText('Replay');
 
-  // 退出回放 → 删除（二次确认）
   await exitReplay(page);
   const del = page.locator('#replay-list .replay-del').first();
   await del.click();

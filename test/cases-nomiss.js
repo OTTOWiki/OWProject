@@ -1,9 +1,3 @@
-/**
- * Nomiss 无伤模式：
- * - 章节进度存档校验（load/saveNomissProgress）
- * - miss() 的 nomiss 分支：不扣残机、自动重开当前章（还原 Unstable + BGM 回带）
- * - 相关常量 / formatRunStatsShort
- */
 import { BALANCE, STORAGE_KEYS } from '../js/config.js';
 import {
   loadNomissProgress, saveNomissProgress,
@@ -50,7 +44,6 @@ test('saveNomissProgress / loadNomissProgress：整数往返、非法丢弃、nu
   saveNomissProgress(0);
   assertEqual(loadNomissProgress(), 7);
 
-  // null / undefined 清除
   saveNomissProgress(null);
   assertEqual(loadNomissProgress(), null);
   saveNomissProgress(undefined);
@@ -148,7 +141,6 @@ test('miss()：nomiss 分支不扣残机、自动重开当前章（Unstable 还�
   // Unstable 还原为本单开头那次（startChapter 经 nextUnstableFx 采用并消费）
   assert(g.unstableFx === fx);
   assertEqual(g.nextUnstableFx, null);
-  // BGM 回带 + 死亡音效 + flash 提示
   assertEqual(g.audio._seeked, 12.5);
   assert(g.audio._sfxCalls.includes('dead'));
   assertEqual(g.el.flash.textContent, '无伤重开');
@@ -282,7 +274,6 @@ test('formatRunStatsShort：统计两行简版（容错缺失字段）', () => {
   assert(two.includes('NMNB 3'));
   assert(two.includes('最大连击 45'));
   assert(two.includes('用时 1:30'));
-  // 空 / 缺失字段不抛
   assert(formatRunStatsShort(undefined).length > 0);
   assert(formatRunStatsShort({}).length > 0);
 });

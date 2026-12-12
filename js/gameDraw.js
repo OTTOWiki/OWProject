@@ -1,5 +1,4 @@
 /**
- * 版面绘制（从 Game 抽出，行为与原先 _draw* 一致）
  * @param {import('./game.js').Game} game
  */
 import { BALANCE, LOGICAL_W, LOGICAL_H } from './config.js';
@@ -51,7 +50,7 @@ export function updateBossEnemyMarker(game) {
     && !boss.dead
     && (game.state === 'playing' || game.state === 'dialogue');
 
-  // #48：只在 pct / 显隐变化时写 DOM（改前每绘制帧都写 style.left + classList）
+  // 只在 pct / 显隐变化时写 DOM
   const cache = game._bossMarker || (game._bossMarker = { hidden: null, pct: null });
   if (!show) {
     if (cache.hidden !== true) {
@@ -141,7 +140,6 @@ export function drawComboCounter(game, ctx) {
   ctx.restore();
 }
 
-/** 板底倾向条：前三面对局中显示 A/B 倾向与本章漂移。 */
 export function drawTendencyGauge(game, ctx) {
   const H = LOGICAL_H;
   const W = LOGICAL_W;
@@ -225,7 +223,6 @@ export function drawGameChapterBanner(game, ctx, W, H) {
   drawChapterBanner(ctx, game.chapterBanner, W, H);
 }
 
-/** 关卡（面）过渡页：诗意文案 + 右下角「少女祈祷中...」 */
 export function drawStageTransit(game, ctx, W, H) {
   const st = game.stageTransit;
   if (!st) return;
@@ -315,7 +312,6 @@ export function shakeOffset(game) {
   };
 }
 
-/** 主绘制入口（原 Game._draw） */
 export function drawGameFrame(game) {
   const ctx = game.ctx;
   const W = LOGICAL_W;
@@ -357,7 +353,6 @@ export function drawGameFrame(game) {
   for (const pt of game.particles) {
     const t = pt.max > 0 ? Math.max(0, Math.min(1, pt.life / pt.max)) : 0;
     if (pt.grazeFade) {
-      // 出生 100% 不透明；ease-out 三次方淡出
       ctx.globalAlpha = 1 - (1 - t) ** 3;
     } else {
       const mul = pt.alphaMul != null ? pt.alphaMul : 1;
@@ -378,7 +373,6 @@ export function drawGameFrame(game) {
   const pAlpha = game.playerBulletOpacity;
   for (const b of game.playerBullets) drawBullet(ctx, b, pAlpha);
 
-  // 冲击波：扩张淡出圆环（alpha = life/maxLife）
   for (const sw of game._shockwaves) {
     if (sw.dead) continue;
     const a = Math.max(0, Math.min(1, sw.life / Math.max(1e-4, sw.maxLife)));

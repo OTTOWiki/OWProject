@@ -1,4 +1,2 @@
-/**
- * 兼容 re-export → ./a5/index.js（E06b）
- */
+/** 兼容旧路径的 re-export。 */
 export { chapters, stageSelectEntry } from './a5/index.js';

@@ -1,10 +1,3 @@
-/**
- * 泛型对象池（bullet / item / particle 三处共用）。
- * - acquire：优先取池中对象并 reset(...args)，否则 create(...args)
- * - release：置 dead + onRelease 清理，未满则回池
- * - releaseList / purgeDead：列表级归还
- * - stats：池占用统计（测试/调试）
- */
 export function createPool({ create, max, onRelease }) {
   const pool = [];
 

@@ -5,7 +5,6 @@ export function drawPlayer(ctx, p) {
   const inv = p.invuln > 0 && Math.floor(p.invuln * 20) % 2 === 0;
   const alpha = inv && p.arbitration <= 0 ? 0.35 : 1;
 
-  // 子机
   const t = frameNow() / 1000;
   const ox = p.slow ? 16 : 22;
   const oy = p.slow ? -6 : 2;
@@ -19,7 +18,6 @@ export function drawPlayer(ctx, p) {
     ctx.restore();
   }
 
-  // 贴图 + 光晕
   const key = spriteKeyForPlayer(p);
   const img = requireSprite(key);
   const size = 36;
@@ -42,7 +40,6 @@ export function drawPlayer(ctx, p) {
     throw new Error(`自机贴图绘制失败: ${key}；启动预载必须成功`);
   }
 
-  // 判定点
   if (p.slow || p.arbitration > 0) {
     ctx.globalAlpha = 1;
     ctx.fillStyle = '#ef4444';

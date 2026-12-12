@@ -1,12 +1,9 @@
 /**
- * 外围舞台底材（`#stage-bg` + `#stage-bg-next` 双层交叉淡入）。
  * 每面一张 1600×1000 暗色印刷底材（`assets/bg/backdrop/<stage>.avif`），
  * 与版面 3D 舞台独立叠放：底材是屏幕外围印刷层，3D 舞台是版面唯一背景。
  *
  * 失败语义：`preloadStageBackdrops()` 必须成功（任一失败 reject）；
  * `applyStageBackdrop()` 假定预载已完成，直接 reveal，不做「保留旧层/纯色底材」兜底。
- *
- * 设计说明：docs/level-backgrounds.md。
  */
 import { STAGE_BACKDROP, backdropFor } from './bgModes.js';
 
@@ -37,7 +34,6 @@ function loadBackdrop(path) {
   return promise;
 }
 
-/** 全部外围底材路径（去重，按 mode 全表；每 stage 一张共 11 张）。 */
 export function getStageBackdropPaths() {
   return [...new Set(Object.values(STAGE_BACKDROP))];
 }

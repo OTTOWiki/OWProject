@@ -1,6 +1,3 @@
-/**
- * Canvas text texture for stage labels
- */
 import { THREE } from './threeLoader.js';
 
 export function makeTextTexture(lines, {
