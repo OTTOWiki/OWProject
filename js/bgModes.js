@@ -2,11 +2,15 @@
  * 背景 mode 单一登记（纯数据，无 Three / DOM）
  *
  * - stageKey → 默认 mid/boss mode
- * - 版面绘卷 plate 路径（P6 绘卷系统）：`assets/bg/scene/<stage>.avif`
+ * - mode → stage（3D 场景/调色板按 stage 取）
+ * - 版面绘卷 plate 路径：`assets/bg/scene/<stage>.avif`（3D 中作 Billboard 裁片）
  * - 外围舞台底材路径：`assets/bg/backdrop/<stage>.avif`
  * - 已知 mode 列表（测试 / playfield 校验）
  *
- * 新增一面的操作：本文件补 mode 与两张路径 + `js/bg3d/scenes/<stage>.js`（主路径）与 `js/bg/scenes/`（2D 兜底）补场景数据。
+ * 未知 mode / stageKey 一律 throw（不静默回落 s1）：背景是 3D 唯一实现，
+ * 配置错误必须暴露并由包装层报错+重试。
+ *
+ * 新增一面：本文件补 mode 与两张路径 + `js/bg3d/scenes/<stage>.js`（唯一 3D 场景实现）。
  */
 
 /** stageKey → [midMode, bossMode] */
@@ -105,6 +109,14 @@ export const STAGE_BACKDROP = {
   ex_boss: STAGE_PLATE.ex,
 };
 
+/** mode → stage（由 plate 路径唯一派生，避免第二份 stage 登记） @type {Record<string, string>} */
+const MODE_STAGE = {};
+for (const [mode, path] of Object.entries(PLAYFIELD_BG_TEX)) {
+  const m = /assets\/bg\/scene\/([a-z0-9]+)\.avif$/.exec(path);
+  if (!m) throw new Error(`背景 plate 路径无法解析 stage: ${path}`);
+  MODE_STAGE[mode] = m[1];
+}
+
 /** 全部已知 mode id（含 EX 专用） */
 export function getAllBgModes() {
   return Object.keys(PLAYFIELD_BG_TEX);
@@ -114,21 +126,39 @@ export function isKnownBgMode(mode) {
   return Object.prototype.hasOwnProperty.call(PLAYFIELD_BG_TEX, mode);
 }
 
+/**
+ * stageKey + 是否 boss → mode；未知 stageKey throw。
+ * @param {string|number} stageKey
+ * @param {boolean} isBoss
+ */
 export function bgModeFor(stageKey, isBoss) {
-  const p = BG_MODE_BY_STAGE[stageKey] || BG_MODE_BY_STAGE[1];
-  return isBoss ? p[1] : p[0];
+  const pair = BG_MODE_BY_STAGE[stageKey];
+  if (!pair) throw new Error(`未知 stageKey: ${String(stageKey)}`);
+  return isBoss ? pair[1] : pair[0];
 }
 
 /**
- * 规范化 mode：未知则回落 s1_mid
+ * mode → stage；未知 mode throw。
+ * @param {string} mode
+ */
+export function stageForMode(mode) {
+  const stage = MODE_STAGE[mode];
+  if (!stage) throw new Error(`未知背景 mode: ${String(mode)}`);
+  return stage;
+}
+
+/**
+ * 校验并返回 mode；未知值 throw（不静默回落 s1_mid）。
  * @param {string} mode
  */
 export function resolveBgMode(mode) {
-  if (mode && isKnownBgMode(mode)) return mode;
-  return 's1_mid';
+  if (isKnownBgMode(mode)) return mode;
+  throw new Error(`未知背景 mode: ${String(mode)}`);
 }
 
-/** mode → 外围底材路径（未知回落 s1） */
+/** mode → 外围底材路径；未知 mode throw。 */
 export function backdropFor(mode) {
-  return STAGE_BACKDROP[mode] || STAGE_BACKDROP.s1_mid;
+  const path = STAGE_BACKDROP[mode];
+  if (!path) throw new Error(`未知背景 mode: ${String(mode)}`);
+  return path;
 }

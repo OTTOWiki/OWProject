@@ -19,6 +19,7 @@ import { drawEnemy } from '../js/draw/enemyDraw.js';
 import { drawSpriteCirc } from '../js/sprites.js';
 import { updateGameHud } from '../js/hud.js';
 import { updateBossEnemyMarker } from '../js/gameDraw.js';
+import { preloadBulletArt } from '../js/draw/bulletArt.js';
 import {
   test, assert, assertEqual, assertClose,
 } from './assert.js';
@@ -107,6 +108,41 @@ function withFakeCanvas(fn) {
   } finally {
     if (prevDoc === undefined) delete globalThis.document;
     else globalThis.document = prevDoc;
+  }
+}
+
+/* ========== 假 Image 预载弹幕贴图 ========== */
+
+let bulletArtPreloaded = false;
+
+/**
+ * 注入最小假 Image 并预载全部弹幕贴图；之后绘制只走贴图 sprite 路径
+ * （合成落到 withFakeCanvas 的 mock ctx，不需要真实解码）。
+ */
+async function ensureBulletArt() {
+  if (bulletArtPreloaded) return;
+  const prevImage = globalThis.Image;
+  globalThis.Image = class FakeImage {
+    constructor() {
+      this.complete = false;
+      this.naturalWidth = 0;
+    }
+
+    set src(value) {
+      this._src = value;
+      this.complete = true;
+      this.naturalWidth = 4;
+      this.onload?.();
+    }
+
+    get src() { return this._src; }
+  };
+  try {
+    await preloadBulletArt();
+    bulletArtPreloaded = true;
+  } finally {
+    if (prevImage === undefined) delete globalThis.Image;
+    else globalThis.Image = prevImage;
   }
 }
 
@@ -216,7 +252,8 @@ test('#46 激光绘制擦弹仍按「中心距」口径（不复用撞线段距�
 
 /* ========== #42 弹 sprite entry 缓存在弹对象 ========== */
 
-test('#42 rice/talisman/laser sprite entry 缓存在弹对象：只建一次、翻转 graze 只多一份', () => {
+test('#42 rice/talisman/laser 贴图 sprite entry 缓存在弹对象：只建一次、翻转 graze 只多一份', async () => {
+  await ensureBulletArt();
   withFakeCanvas((made) => {
     const cases = [
       { type: 'rice', color: '#411122', color2: '#423344' },
@@ -233,7 +270,7 @@ test('#42 rice/talisman/laser sprite entry 缓存在弹对象：只建一次、�
       const ctx = mockCtx();
       drawBullet(ctx, b, 1, null);
       const built = made.length;
-      assert(built >= 1, `${c.type} 首帧应烘一份 sprite`);
+      assert(built >= 1, `${c.type} 首帧应烘一份贴图 sprite`);
       const bag = b._dc;
       assert(bag && Object.keys(bag).length >= 1, `${c.type} 缓存挂在弹对象上`);
 
@@ -290,7 +327,8 @@ test('#43 5 种道具 × attract 两态预渲染：主画布只 drawImage', () =
 
 /* ========== #44 自机弹 sprite ========== */
 
-test('#44 自机弹按两色烘一张 shot sprite：主画布无渐变/椭圆/模糊，缓存按色复用', () => {
+test('#44 自机弹走 shot 贴图 sprite：主画布无渐变/椭圆/模糊，缓存按色复用', async () => {
+  await ensureBulletArt();
   withFakeCanvas((made) => {
     const ctx = mockCtx();
     const makeShot = (angle) => new Bullet({
@@ -299,8 +337,9 @@ test('#44 自机弹按两色烘一张 shot sprite：主画布无渐变/椭圆/�
     });
     const b1 = makeShot(-Math.PI / 2);
     drawBullet(ctx, b1, 0.3);
-    assertEqual(made.length, 1, '首帧烘一张 sprite');
-    assert(b1._dc && b1._dc.shot, 'sprite entry 挂弹对象');
+    const built = made.length;
+    assert(built >= 1, '首帧烘贴图 sprite');
+    assert(b1._dc && b1._dc.artN, '贴图 entry 挂弹对象');
     assertEqual(count(ctx, 'createLinearGradient'), 0, '主画布不再建线性渐变');
     assertEqual(count(ctx, 'ellipse'), 0, '主画布不再画椭圆');
     assertEqual(count(ctx, 'drawImage'), 1);
@@ -311,14 +350,15 @@ test('#44 自机弹按两色烘一张 shot sprite：主画布无渐变/椭圆/�
 
     const b2 = makeShot(-Math.PI / 2 + 0.14);
     drawBullet(ctx, b2, 0.3);
-    assertEqual(made.length, 1, '同色第二发复用同一 sprite');
+    assertEqual(made.length, built, '同色第二发复用同一贴图 sprite（不新建 canvas）');
     assertEqual(count(ctx, 'drawImage'), 2);
   });
 });
 
 /* ========== #47 非旋转弹型跳过变换栈 ========== */
 
-test('#47 dot/medium/large/option/bomb 绝对坐标绘制，不走 save/translate/rotate', () => {
+test('#47 dot/medium/large/option/bomb 绝对坐标绘制，不走 save/translate/rotate', async () => {
+  await ensureBulletArt();
   withFakeCanvas(() => {
     for (const type of ['dot', 'medium', 'large', 'option', 'bomb']) {
       const ctx = mockCtx();
@@ -340,7 +380,8 @@ test('#47 dot/medium/large/option/bomb 绝对坐标绘制，不走 save/translat
   });
 });
 
-test('#47 rice/talisman/laser 保留变换栈（锚点 = 弹中心，旋转 = angle+π/2）', () => {
+test('#47 rice/talisman/laser 保留变换栈（锚点 = 弹中心，旋转 = angle+π/2）', async () => {
+  await ensureBulletArt();
   withFakeCanvas(() => {
     const cases = [
       { type: 'rice', color: '#714253', color2: '#726374' },

@@ -3,13 +3,13 @@
  */
 import { Input } from './input.js';
 import { AudioEngine } from './audio.js';
-import { StageBackground } from './backgrounds.js';
-import { loadThreeModule } from './backgrounds/threeLoader.js';
+import { loadThreeModule } from './bg3d/threeLoader.js';
 import { Game } from './game.js';
 import { UI } from './ui.js';
 import { getAssetPaths, preloadArtAssets } from './assets.js';
 import { getSpritePaths, preloadSprites } from './sprites.js';
 import { getPlayfieldBgPaths, preloadPlayfieldBg } from './playfieldBg.js';
+import { getStageBackdropPaths, preloadStageBackdrops } from './stageBackdrop.js';
 import { getBulletArtPaths, preloadBulletArt } from './draw/bulletArt.js';
 import { VERSION_LABEL, applyVersionToDom } from './version.js';
 import { installDebug } from './debug.js';
@@ -22,7 +22,6 @@ import { onStorageError } from './storage.js';
 import { initLoadingPetals } from './loadingPetals.js';
 
 const canvas = document.getElementById('playfield');
-const bgCanvas = document.getElementById('bg3d');
 const itemBtn = document.getElementById('btn-item');
 const bombBtn = document.getElementById('btn-bomb');
 const pauseBtn = document.getElementById('btn-pause');
@@ -67,9 +66,8 @@ const elPct = document.getElementById('load-text');
 const elStatus = document.getElementById('load-status');
 const elProgress = document.getElementById('load-progress');
 const btnReload = document.getElementById('load-reload');
-const btnContinue = document.getElementById('load-continue');
-
-let pendingLoaderChoice = null;
+const elFatal = document.getElementById('fatal-screen');
+const elFatalMsg = document.getElementById('fatal-message');
 let loadingPetals = null;
 
 const elSaveToast = document.getElementById('save-toast');
@@ -111,89 +109,14 @@ function setLoadStatus(text) {
   else if (elLoad) elLoad.dataset.status = text;
 }
 
-function setRecoveryControls({ reload = false, continueEntry = false } = {}) {
-  const busy = !reload && !continueEntry;
-  if (btnReload) btnReload.hidden = !reload;
-  if (btnContinue) btnContinue.hidden = !continueEntry;
-  elLoad?.setAttribute('aria-busy', String(busy));
-  loadingPetals?.setPaused(!busy);
-  if (reload) btnReload?.focus();
-}
-
-function bindLoaderControls() {
-  if (btnReload && btnReload.dataset.bootReloadBound !== '1'
-    && btnReload.dataset.moduleReloadBound !== '1') {
-    btnReload.addEventListener('click', () => {
-      const resolve = pendingLoaderChoice;
-      pendingLoaderChoice = null;
-      resolve?.('reload');
-      window.location.reload();
-    });
-    btnReload.dataset.bootReloadBound = '1';
-  }
-  if (btnContinue && btnContinue.dataset.bootContinueBound !== '1') {
-    btnContinue.addEventListener('click', () => {
-      const resolve = pendingLoaderChoice;
-      if (!resolve) return;
-      pendingLoaderChoice = null;
-      setRecoveryControls();
-      resolve('continue');
-    });
-    btnContinue.dataset.bootContinueBound = '1';
-  }
-}
-
-function issueLabel(issue) {
-  if (issue.kind === 'three') return '场景背景加载失败，可使用简化背景游玩';
-  if (issue.kind === 'cache-timeout') return '部分图像准备超时';
-  if (issue.kind === 'cache-failure') return '部分图像不可用';
-  if (issue.type === 'audio') return `音乐${issue.status === 'timeout' ? '加载超时' : '加载失败'}`;
-  if (issue.type === 'image') return `图片${issue.status === 'timeout' ? '加载超时' : '加载失败'}`;
-  return errorText(issue.error || issue.message, '资源不可用');
-}
-
-function recoveryMessage(issues) {
-  const labels = issues.slice(0, 3).map(issueLabel);
-  const more = issues.length > labels.length ? `，另有 ${issues.length - labels.length} 项` : '';
-  return `部分资源未能准备完成：${labels.join('；')}${more}。`;
-}
-
-/**
- * Waits for the user to choose whether a non-fatal startup issue is acceptable.
- * The game and UI are initialized before this is offered, so Continue is usable.
- */
-function waitForLoaderChoice(issues) {
-  if (!issues.length) {
-    setRecoveryControls();
-    return Promise.resolve('continue');
-  }
-  bindLoaderControls();
-  setLoadProgressVisible(false);
-  setLoadStatus(`${recoveryMessage(issues)} 可选择“继续进入”或“重新加载”。`);
-  if (!btnContinue || !btnReload) {
-    console.warn('Loader recovery controls unavailable:', issues);
-    return Promise.resolve('continue');
-  }
-  setRecoveryControls({ reload: true, continueEntry: true });
-  return new Promise((resolve) => {
-    pendingLoaderChoice = resolve;
-  });
-}
-
-/**
- * A rejecting timeout wrapper. The timer is cleared for both outcomes; a timeout
- * is observable by callers instead of silently turning an incomplete operation
- * into success.
- */
-function withTimeout(promise, ms, label = 'operation') {
+/** 限时包装：超时按启动失败上报，避免卡在加载层。 */
+function withTimeout(promise, ms, label) {
   return new Promise((resolve, reject) => {
     let settled = false;
     const timer = setTimeout(() => {
       if (settled) return;
       settled = true;
-      const error = new Error(`${label} timeout`);
-      error.code = 'TIMEOUT';
-      reject(error);
+      reject(new Error(`${label}超时`));
     }, ms);
     Promise.resolve(promise).then((value) => {
       if (settled) return;
@@ -209,18 +132,33 @@ function withTimeout(promise, ms, label = 'operation') {
   });
 }
 
+function setRecoveryControls() {
+  if (btnReload) btnReload.hidden = false;
+  elLoad?.setAttribute('aria-busy', 'false');
+  loadingPetals?.setPaused(true);
+  btnReload?.focus();
+}
+
+function bindLoaderControls() {
+  if (btnReload && btnReload.dataset.bootReloadBound !== '1') {
+    btnReload.addEventListener('click', () => {
+      window.location.reload();
+    });
+    btnReload.dataset.bootReloadBound = '1';
+  }
+}
+
 /**
- * Preloads artwork images while updating processed-resource progress.
- * BGM is decoded on demand by AudioEngine.playTrack instead of decoding the
- * whole soundtrack at boot (that used to hold ~2 GB of PCM for the session).
- * Individual failures are returned as data so the caller can offer recovery after
- * all initialization needed for Continue has completed.
+ * 加载全部玩家可见的图片资源：任一失败都让启动失败（不再提供带病进入）。
+ * 通用 Image 预载负责进度与可用性校验；各模块随后预热自己的渲染缓存（复用浏览器缓存，
+ * 保证首帧不缺图）。
  */
 async function preloadAll() {
   const imagePaths = [...new Set([
     ...getAssetPaths(),
     ...getSpritePaths(),
     ...getPlayfieldBgPaths(),
+    ...getStageBackdropPaths(),
     ...getBulletArtPaths(),
   ])];
   const total = imagePaths.length;
@@ -284,17 +222,26 @@ async function preloadAll() {
 
   await Promise.all(imagePaths.map(imageTask));
   if (total) setLoadProgress(100);
-  setLoadStatus(
-    failures.length
-      ? `资源处理完成（${loaded}/${total} 成功，${failures.length} 项失败）`
-      : `资源处理完成（${loaded}/${total} 成功）`,
-  );
-  return failures;
+  if (failures.length) {
+    const first = failures[0];
+    throw new Error(`玩家可见图片资源加载失败：${first.path}（共 ${failures.length} 项失败）`);
+  }
+  setLoadStatus(`资源处理完成（${loaded}/${total} 成功）`);
+
+  // 渲染侧缓存预热：图片已在浏览器缓存中，这里补齐各模块自己的解码/构建状态，
+  // 保证首帧不会以“贴图还没到”为由降级。任一失败仍是启动失败。
+  setLoadProgressVisible(false);
+  setLoadStatus('正在准备画面素材');
+  await withTimeout(Promise.all([
+    preloadArtAssets(),
+    preloadSprites(),
+    preloadBulletArt(),
+    preloadPlayfieldBg(),
+    preloadStageBackdrops(),
+  ]), 30000, '画面素材准备');
 }
 /**
- * Dismisses the loading screen only after all startup work and recovery choices
- * have completed. The element is removed synchronously so callers can then show
- * the menu and start its entrance lifecycle.
+ * 启动工作全部完成后移除加载层；元素同步移除，调用方随后可直接展示菜单。
  */
 function dismissLoadScreen() {
   if (!elLoad || elLoad.dataset.dismissed) return;
@@ -308,21 +255,29 @@ function dismissLoadScreen() {
 /** 启动失败：保留加载层与按钮，给出中文原因并允许重新加载。 */
 function showBootFailure(error) {
   if (!elLoad) return;
+  try { activeGame?.stop(); } catch (err) { console.warn('[boot] stop failed:', err); }
   elLoad.setAttribute('aria-busy', 'false');
   elLoad.dataset.dismissed = '';
   elLoad.classList.remove('done');
   setLoadProgressVisible(false);
-  setRecoveryControls({ reload: true });
+  setRecoveryControls();
   setLoadStatus(`启动失败：${errorText(error)}。请点击“重新加载”。`);
 }
 
+/** 运行期不可恢复的画面错误：停游戏、显示全屏错误，只允许重新加载（不静默降级）。 */
+function showFatalError(error) {
+  console.error('[fatal render]', error);
+  try { activeGame?.stop(); } catch (err) { console.warn('[fatal] stop failed:', err); }
+  if (elFatalMsg) elFatalMsg.textContent = errorText(error, '未知渲染错误');
+  // 阻断背后菜单/对局的键盘与指针交互，只留重新加载
+  document.getElementById('app')?.setAttribute('inert', '');
+  elFatal?.classList.remove('hidden');
+  document.getElementById('fatal-reload')?.focus?.();
+}
+
 /**
- * Initializes the audio, input, background, game, and user interface systems.
- *
- * Preloads required assets, applies saved settings, installs interaction handlers,
- * and displays a startup failure message if the main initialization block throws.
- * Errors from audio initialization and preloading are caught and logged but do not
- * trigger the failure page, allowing startup to continue.
+ * 启动：预载全部玩家可见资源（Three、图片、弹幕、精灵、版面背景、外围底材），
+ * 任一必需资源失败即显示启动失败与重新加载，不再允许带病进入或降级出画。
  */
 async function boot() {
   bindLoaderControls();
@@ -332,15 +287,12 @@ async function boot() {
     // 落花只是装饰；初始化失败不能阻塞加载。
     console.warn('Loading petals init failed:', e);
   }
-  const startupIssues = [];
   setLoadProgress(0);
   setLoadProgressVisible(true);
   setLoadStatus('正在准备启动资源');
 
-  // Three.js 多 CDN 加载与资源预载并行（首个镜像成功即固化）；
-  // 构造 StageBackground 前 await 落定：失败则走 #bg3d-fallback 可重试占位，游戏本体照常运行。
-  let threeErr = null;
-  const threeReady = loadThreeModule().catch((e) => { threeErr = e; });
+  // Three.js 多 CDN 加载与图片预载并行（首个镜像成功即固化）；失败 = 启动失败。
+  const threeReady = loadThreeModule();
 
   // Audio 先于预载创建：boot 时尝试建立 context，BGM 改为首次 playTrack 按需解码。
   // ensure() 在部分移动端可能保持 suspended；未能开播的曲目在首次手势后重试。
@@ -356,54 +308,14 @@ async function boot() {
       setLoadStatus('音频等待用户手势，继续准备其他资源');
     }
 
-    try {
-      startupIssues.push(...await preloadAll());
-    } catch (e) {
-      // The per-resource tasks settle locally; this is only for an unexpected
-      // preload controller failure, which still permits the existing fallbacks.
-      console.warn('Preload error:', e);
-      startupIssues.push({ kind: 'preload-failure', error: e });
-      setLoadProgressVisible(false);
-      setLoadStatus(`资源预载失败：${errorText(e)}`);
-    }
-
-    // Module caches are not byte-countable. Keep the real warmup, but do not
-    // present its completion as a percentage or allow a broken promise to hang boot.
-    setLoadProgressVisible(false);
-    setLoadStatus('正在准备游戏缓存');
-    try {
-      const warmResults = await withTimeout(
-        Promise.all([preloadArtAssets(), preloadSprites(), preloadBulletArt()]),
-        10000,
-        '资源缓存预热',
-      );
-      const cacheFailed = warmResults.some((group) => (
-        Array.isArray(group) && group.some((item) => item == null)
-      ));
-      if (cacheFailed) {
-        const issue = { kind: 'cache-failure', error: new Error('部分缓存资源不可用') };
-        startupIssues.push(issue);
-        setLoadStatus('游戏缓存已准备，但有部分资源不可用');
-      } else {
-        setLoadStatus('游戏缓存已准备');
-      }
-    } catch (e) {
-      console.warn('Cache warm error:', e);
-      const issue = {
-        kind: e?.code === 'TIMEOUT' ? 'cache-timeout' : 'cache-failure',
-        error: e,
-      };
-      startupIssues.push(issue);
-      setLoadStatus(`缓存准备${issue.kind === 'cache-timeout' ? '超时' : '失败'}：${errorText(e)}`);
-    }
+    setLoadStatus('正在加载 Three.js');
+    await threeReady;
+    await preloadAll();
   } catch (e) {
     console.error('Boot preparation failed:', e);
     showBootFailure(e);
     return;
   }
-
-  // The UI/game initialization below remains covered by the loader. The menu
-  // is inert until UI.showMenu() is called after dismissal at the end of boot.
 
   // 首次用户手势：resume + 重试未能开播的 BGM（移动端 suspended 时常见）
   let audioUnlocked = false;
@@ -416,42 +328,6 @@ async function boot() {
   window.addEventListener('keydown', unlockAudio, { once: true });
 
   try {
-    let background = null;
-
-    const elBgFallback = document.getElementById('bg3d-fallback');
-    const elBgErr = document.getElementById('bg3d-fallback-err');
-    const showBgFallback = (err) => {
-      if (!elBgFallback) return;
-      elBgFallback.classList.remove('hidden');
-      if (elBgErr) elBgErr.textContent = err?.message || String(err);
-    };
-    const hideBgFallback = () => elBgFallback?.classList.add('hidden');
-
-    const initBackground = () => {
-      const bg = new StageBackground(bgCanvas);
-      bg.setMode('s1_mid');
-      // 不再挂 idle rAF：菜单期 #screen-game 为 display:none，循环只会渲染不可见画布；
-      // 2D 兜底路径下对局中的左侧场景由 game.js 主循环驱动。
-      return bg;
-    };
-
-    try {
-      // three 加载失败时 loadThreeModule 抛聚合错误（含各镜像原因），占位 UI 展示
-      setLoadStatus('正在准备 Three 场景');
-      // 减压测试：左侧印象场景在版面 3D 启用时本就不渲染，可直接跳过其 WebGL 上下文
-      const skipLeft = typeof location !== 'undefined' && /[?&]no3dleft=1/.test(location.search);
-      await threeReady;
-      if (threeErr) throw threeErr;
-      if (!skipLeft) background = initBackground();
-      else background = { setMode() {}, setTendency() {}, update() {} };
-    } catch (err) {
-      console.warn('Three.js background failed:', err);
-      startupIssues.push({ kind: 'three', error: err });
-      setLoadStatus('Three 场景不可用，已启用简化背景');
-      showBgFallback(err);
-      background = { setMode() {}, setTendency() {}, update() {} };
-    }
-
     let game = null;
     /** 录像播放请求代际：异步载入返回后丢弃过期/已离开录像屏的结果 */
     let replayPlayToken = 0;
@@ -513,42 +389,18 @@ async function boot() {
       },
     });
 
-    game = new Game({ canvas, input, audio, background, ui });
+    game = new Game({ canvas, input, audio, ui, onFatal: showFatalError });
     activeGame = game;
     // 启动时套用本地设置
     game.applySettings();
     installDebug(game);
     bindScoreRanking(game);
-    // 版面背景素材/首章 3D 舞台放到菜单期预热（不阻塞启动；完成后 warmup 避免首次进关卡顿）
-    preloadPlayfieldBg()
-      .then(() => {
-        try { game.playBg?.warmup?.('s1_mid'); } catch (err) { console.warn('[playfield3d] warmup failed:', err); }
-        // 玩家在 plate 载入完成前开局：当前 3D 场景会缺绘卷贴图，素材到达后补建一次
-        try { game.playBg?.refresh?.(); } catch (err) { console.warn('[playfield3d] refresh failed:', err); }
-      })
-      .catch((err) => { console.warn('[playfield3d] preload failed:', err); });
-
-    // 印象场景加载失败占位：重试 → 重新加载 three 并替换 game 使用的背景
-    const retryBtn = document.getElementById('bg3d-fallback-retry');
-    retryBtn?.addEventListener('click', async () => {
-      if (retryBtn.disabled) return;
-      retryBtn.disabled = true;
-      try {
-        await loadThreeModule();
-        const nb = initBackground();
-        // 继承当前背景模式（setMode 在 initBackground 内已设默认 's1_mid'）
-        if (game?.background?.mode) {
-          nb.setMode(game.background.mode);
-        }
-        hideBgFallback();
-        if (game) game.background = nb;
-      } catch (err) {
-        console.warn('Three.js background retry failed:', err);
-        if (elBgErr) elBgErr.textContent = err?.message || String(err);
-      } finally {
-        retryBtn.disabled = false;
-      }
-    });
+    // 首章 3D 舞台在菜单前构建：WebGL/后处理/贴图任一失败立即暴露为启动失败。
+    setLoadStatus('正在准备关卡舞台');
+    game.playBg.warmup('s1_mid');
+    if (game.playBg.failed) throw game.playBg.error || new Error('关卡舞台初始化失败');
+    // 菜单之后运行期失败：显示错误面板并停住游戏（不再静默降级）。
+    game.playBg.onError = (err) => showFatalError(err);
 
     // Item / Bomb use Input's one-shot frame flags; Pause owns one pointer press.
     // Pointer events prevent touch compatibility mouse events from toggling twice.
@@ -660,8 +512,7 @@ async function boot() {
     window.addEventListener('keydown', unlockTrackPreload);
 
     applyVersionToDom();
-    const choice = await waitForLoaderChoice(startupIssues);
-    if (choice !== 'continue') return;
+    setLoadProgressVisible(false);
     dismissLoadScreen();
     ui.showMenu();
 
@@ -686,6 +537,7 @@ async function boot() {
   }
 }
 
+document.getElementById('fatal-reload')?.addEventListener('click', () => window.location.reload());
 installRotationGate(() => activeGame);
 boot().catch((e) => {
   console.error('Boot crashed:', e);

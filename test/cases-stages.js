@@ -16,7 +16,7 @@ import { asStageContext } from '../js/stages/stageContext.js';
 import { evaluateChapterEnd, chapterEndSnapFromGame } from '../js/chapterEnd.js';
 import { LOGICAL_W } from '../js/config.js';
 import { startChapter } from '../js/chapterFlow.js';
-import { test, assert, assertEqual } from './assert.js';
+import { test, assert, assertEqual, assertThrows } from './assert.js';
 import { ARCHETYPES, spawnArch } from '../js/stages/archetypes.js';
 import { createMockGame } from './mockGame.js';
 import {
@@ -127,7 +127,7 @@ test('有 letter 的章节必须 letterTime > 0', () => {
   }
 });
 
-test('bgModes 登记：stageKey 齐全、EX 用 ex_*、resolve 回落', () => {
+test('bgModes 登记：stageKey 齐全、EX 用 ex_*、未知 mode 严格报错', () => {
   for (const k of REQUIRED_STAGE_KEYS) {
     assert(BG_MODE_BY_STAGE[k] || BG_MODE_BY_STAGE[Number(k)], `missing BG_MODE_BY_STAGE ${k}`);
   }
@@ -138,8 +138,8 @@ test('bgModes 登记：stageKey 齐全、EX 用 ex_*、resolve 回落', () => {
   assert(isKnownBgMode('ex_mid'));
   assert(!isKnownBgMode('not_a_mode'));
   assertEqual(resolveBgMode('ex_boss'), 'ex_boss');
-  assertEqual(resolveBgMode('nope'), 's1_mid');
-  assertEqual(resolveBgMode(null), 's1_mid');
+  assertThrows(() => resolveBgMode('nope'), '未知 mode 不得静默回落');
+  assertThrows(() => resolveBgMode(null), '空 mode 不得静默回落');
   // 每个 stageKey 的 mid/boss 都在贴图表内
   for (const [key, pair] of Object.entries(BG_MODE_BY_STAGE)) {
     for (const m of pair) {

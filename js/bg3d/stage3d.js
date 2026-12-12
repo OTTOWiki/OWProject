@@ -4,15 +4,15 @@
  * 渲染链：PBR 场景（IBL 环境 + 阴影）→ HDR 半浮点 RT → 亮部提取 → 两级高斯泛光 →
  *         合成（ACES 色调映射 + 分级 + 色散 + 暗角 + 胶片颗粒）→ sRGB 输出。
  * 场景设计：持续深入的 3D 空间 + Billboard 绘卷 + 真 3D 物体 + 超现实构图。
- * 失败兜底：Three/WebGL/后处理任一失败 → 直出渲染；整体构造失败由工厂回退 2D 绘卷。
+ * 失败语义：构造/场景构建/后处理/贴图/运行期渲染任一失败 → throw 或 onError，
+ * 由包装层（js/playfieldBg.js）报错+重试；本文件不做直出渲染、不做 2D 回退。
  *
  * 设计说明：docs/level-backgrounds.md。
  */
-import { getThree } from '../backgrounds/threeLoader.js';
-import { resolveBgMode } from '../bgModes.js';
+import { getThree } from './threeLoader.js';
+import { resolveBgMode, stageForMode } from '../bgModes.js';
 import { SCENES3D } from './scenes/index.js';
-import { sceneFor } from '../bg/scenes/index.js';
-import { STAGE_PALETTES } from '../bg/scenes/_stub.js';
+import { STAGE_PALETTES } from './palettes.js';
 import * as K from './kit.js';
 import { makeCameraDirector } from './cameraDirectors.js';
 
@@ -20,17 +20,19 @@ const W = 450;
 const H = 600;
 const BLOOM_DIV = 4;
 
-/** 测试/低配减压参数（只缩内部渲染分辨率/阴影图，不改变构图与观感；缺省 1.0 / 1024） */
-function runtimeOptions() {
+/** 内部渲染分辨率与阴影图固定值（无玩家可见降级参数）。 */
+const RENDER_SCALE = 1;
+const SHADOW_SIZE = 1024;
+
+/**
+ * 仅测试/诊断：`?bgrender=0` 时舞台照常构建，但 update/draw 直接 return（不渲染）。
+ * E2E 在 headless/软件渲染下用它跑流程确定性；这不是自动兜底，正常玩家路径始终渲染。
+ */
+function renderEnabled() {
   try {
-    if (typeof location === 'undefined') return { scale: 1, shadowSize: 1024, post: true };
-    const q = new URLSearchParams(location.search);
-    const scale = Math.min(1, Math.max(0.5, Number(q.get('bgscale') || 1) || 1));
-    const shadowSize = Math.min(1024, Math.max(256, Number(q.get('bgshadow') || 1024) || 1024));
-    const post = q.get('bgpost') !== '0';
-    return { scale, shadowSize, post };
+    return !(typeof location !== 'undefined' && /[?&]bgrender=0/.test(location.search));
   } catch {
-    return { scale: 1, shadowSize: 1024, post: true };
+    return true;
   }
 }
 
@@ -55,9 +57,9 @@ function mixHex(a, b, t) {
 
 /** 按 mode 取该面调色板（boss 覆盖） */
 export function paletteForMode(mode) {
-  const scene = sceneFor(mode);
-  const stage = scene?.stage || 's1';
-  const base = STAGE_PALETTES[stage] || STAGE_PALETTES.s1;
+  const stage = stageForMode(mode);
+  const base = STAGE_PALETTES[stage];
+  if (!base) throw new Error(`缺少 stage 调色板: ${stage}`);
   const merged = /_boss$/.test(mode) ? { ...base, ...(base.boss || {}) } : base;
   return {
     skyTop: cssToHex(merged.sky?.[0] || '#07080c'),
@@ -212,9 +214,9 @@ export class PlayfieldStage3D {
     if (!canvas) throw new Error('missing 3d canvas');
     this.THREE = THREE;
     this.canvas = canvas;
-    this.runtime = runtimeOptions();
-    this._renderW = Math.round(W * this.runtime.scale);
-    this._renderH = Math.round(H * this.runtime.scale);
+    this._renderW = Math.round(W * RENDER_SCALE);
+    this._renderH = Math.round(H * RENDER_SCALE);
+    this._renderEnabled = renderEnabled();
     this.renderer = new THREE.WebGLRenderer({
       canvas, antialias: false, alpha: false, powerPreference: 'high-performance',
       preserveDrawingBuffer: false,
@@ -244,12 +246,9 @@ export class PlayfieldStage3D {
     this.pointSets = [];
     this.lights = [];
     this.ownedTextures = [];
-    /** 当前场景构建时是否缺 plate 绘卷贴图（素材晚到后 refresh 重建用） */
-    this._plateMissing = false;
     this.specials = { water: [], mist: [], beam: [], cloth: [] };
     this._lastRender = 0;
     this._renderEvery = 1000 / 40;
-    this._warned = false;
     this._contextLost = false;
     this._reduceMotion = typeof matchMedia === 'function'
       ? matchMedia('(prefers-reduced-motion: reduce)').matches : false;
@@ -257,49 +256,33 @@ export class PlayfieldStage3D {
     this._motion = null;
     this._approachGain = 1;
 
-    this._postOk = false;
-    if (this.runtime.post) {
-      try {
-        this._initPost();
-        this._postOk = true;
-      } catch (err) {
-        console.warn('[bg3d] post-processing unavailable, direct render:', err);
-      }
-    }
+    // 后处理是固定渲染链的一部分：初始化失败 = 舞台构建失败（throw），不降级直出
+    this._initPost();
 
     this.onContextLost = null;
     this.onContextRestored = null;
+    /** @type {((err: Error) => void) | null} 运行期错误回调（包装层接此报错+重试） */
+    this.onError = null;
     this._onLost = (e) => {
       e.preventDefault();
       this._contextLost = true;
-      try {
-        this.onContextLost?.();
-      } catch (err) {
-        console.warn('[bg3d] onContextLost callback failed:', err);
-      }
+      this.onContextLost?.();
     };
     this._onRestored = () => {
       this._contextLost = false;
       this.sceneReady = false;
       // 上下文丢失后 PMREM/IBL 的显存内容已不存在，缓存必须丢弃重建，否则光照全黑
-      try { K.disposeEnvironment?.(this.renderer); } catch (err) { /* ignore */ }
+      try { K.disposeEnvironment?.(this.renderer); } catch (err) { /* renderer 已失效时忽略 */ }
       try {
         this.setMode(this.mode || 's1_mid', { transition: false, rebuild: true });
+        this.onContextRestored?.();
       } catch (err) {
-        this._warn(err);
-      }
-      try { this.onContextRestored?.(); } catch (err) {
-        console.warn('[bg3d] onContextRestored callback failed:', err);
+        // 恢复后重建失败：上报包装层报错+重试，不静默回退
+        this.onError?.(err);
       }
     };
     this.canvas.addEventListener('webglcontextlost', this._onLost, false);
     this.canvas.addEventListener('webglcontextrestored', this._onRestored, false);
-  }
-
-  _warn(err) {
-    if (this._warned) return;
-    this._warned = true;
-    console.warn('[bg3d] scene failed:', err && err.stack ? err.stack : err);
   }
 
   _initPost() {
@@ -371,7 +354,7 @@ export class PlayfieldStage3D {
   _makeCtx() {
     const self = this;
     const THREE = this.THREE;
-    const stage = sceneFor(this.mode)?.stage || 's1';
+    const stage = stageForMode(this.mode);
     const palette = this.palette;
     const ctx = {
       THREE,
@@ -432,7 +415,7 @@ export class PlayfieldStage3D {
         return ps;
       },
       atmosphere(opts = {}) {
-        const lights = K.atmosphere(self.scene, { ...opts, shadowSize: self.runtime.shadowSize });
+        const lights = K.atmosphere(self.scene, { ...opts, shadowSize: SHADOW_SIZE });
         self.lights.push(lights.amb, lights.dir, lights.hemi, lights.rim);
         return lights;
       },
@@ -445,16 +428,11 @@ export class PlayfieldStage3D {
       },
       setSpeed(v) { self.speed = v; },
       setSway(x, y) { self.swayX = x; self.swayY = y; },
-      plateTexture() {
-        const tex = K.plateTexture(self.mode);
-        if (!tex) self._plateMissing = true;
-        return tex;
-      },
+      plateTexture() { return K.plateTexture(self.mode); },
       matTexture(name, color) { return K.matTexture(name, color); },
       plateCrop(sx, sy, sw, sh) {
-        const raw = K.plateTexture(self.mode);
-        const tex = raw ? K.cropTexture(raw, sx, sy, sw, sh) : null;
-        if (tex) self.ownedTextures.push(tex);
+        const tex = K.cropTexture(K.plateTexture(self.mode), sx, sy, sw, sh);
+        self.ownedTextures.push(tex);
         return tex;
       },
       textSprite(lines, opts = {}) {
@@ -507,28 +485,23 @@ export class PlayfieldStage3D {
 
   /** 捕获当前画面快照（后处理后的 sRGB），用于场景过渡 */
   _capturePrev() {
-    if (!this._postOk || !this.sceneReady) return false;
-    try {
-      const THREE = this.THREE;
-      // 过渡快照用半分辨率：切面时只多一次轻量 composite pass，降低转场首帧卡顿；
-      // present pass 会按 UV 采样并做轻微缩放，观感无差别。
-      if (!this._prevOutRT) {
-        this._prevSnapshotScale = 0.5;
-        this._prevOutRT = new THREE.WebGLRenderTarget(
-          Math.max(1, Math.floor(this._renderW * this._prevSnapshotScale)),
-          Math.max(1, Math.floor(this._renderH * this._prevSnapshotScale)),
-          {
-            type: THREE.UnsignedByteType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter,
-            depthBuffer: false, stencilBuffer: false,
-          },
-        );
-      }
-      this._renderPostTo(this._prevOutRT);
-      return true;
-    } catch (err) {
-      console.warn('[bg3d] transition capture failed:', err);
-      return false;
+    if (!this.sceneReady) return false;
+    const THREE = this.THREE;
+    // 过渡快照用半分辨率：切面时只多一次轻量 composite pass，降低转场首帧卡顿；
+    // present pass 会按 UV 采样并做轻微缩放，观感无差别。
+    if (!this._prevOutRT) {
+      this._prevSnapshotScale = 0.5;
+      this._prevOutRT = new THREE.WebGLRenderTarget(
+        Math.max(1, Math.floor(this._renderW * this._prevSnapshotScale)),
+        Math.max(1, Math.floor(this._renderH * this._prevSnapshotScale)),
+        {
+          type: THREE.UnsignedByteType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter,
+          depthBuffer: false, stencilBuffer: false,
+        },
+      );
     }
+    this._renderPostTo(this._prevOutRT);
+    return true;
   }
 
   /**
@@ -605,60 +578,38 @@ export class PlayfieldStage3D {
   setMode(mode, { transition = true, rebuild = false } = {}) {
     const next = resolveBgMode(mode);
     if (!rebuild && this.sceneReady && next === this.mode) return;
-    const canTrans = !!(transition && this.sceneReady && this._postOk && !this._reduceMotion && this.runtime.post);
+    const canTrans = !!(transition && this.sceneReady && !this._reduceMotion);
     const captured = canTrans ? this._capturePrev() : false;
     this._clear();
     this._transition = null;
     this.mode = next;
-    this.stage = sceneFor(next)?.stage || 's1';
+    this.stage = stageForMode(next);
     this.palette = paletteForMode(next);
-    this._plateMissing = false;
     const THREE = this.THREE;
-    try {
-      const builder = SCENES3D[next];
-      if (typeof builder !== 'function') throw new Error(`missing 3D scene: ${next}`);
-      builder(this._makeCtx());
-      // 真实 PBR 贴图尚未就绪：标记缺素材，预载完成后由 refresh() 重建一次
-      if (K.materialTexturesPending?.()) this._plateMissing = true;
-      // IBL 环境 + 可见天空（PMREM 失败则回退纯色）
-      try {
-        const env = K.environment(this.renderer, next, this.palette);
-        this.scene.environment = env.envMap;
-        this.scene.background = env.background;
-      } catch (err) {
-        console.warn('[bg3d] environment failed:', err);
-      }
-      this.sceneReady = true;
-      if (this._compositeMat) {
-        const accent = new THREE.Color(this.palette.accent);
-        const glow = new THREE.Color(this.palette.glow);
-        const ink = new THREE.Color(this.palette.ink);
-        this._compositeMat.uniforms.uShadow.value.set(0.92 + ink.r * 0.2, 0.94 + ink.g * 0.2, 1.0);
-        this._compositeMat.uniforms.uHigh.value.set(1.0, 0.98 + glow.g * 0.03, 0.94 + glow.b * 0.05);
-        this._compositeMat.uniforms.uTint.value.set(0.9 + accent.r * 0.12, 0.92 + accent.g * 0.1, 0.95 + accent.b * 0.1);
-      }
-      this._setupCameraMotion(next);
-      if (captured) {
-        this._transition = { t: 0, dur: 1.05, flash: 0.34 };
-        this._presentMat.uniforms.tPrev.value = this._prevOutRT.texture;
-        this._presentMat.uniforms.uMix.value = 0;
-        this._presentMat.uniforms.uFlash.value = 0.34;
-      } else if (transition) {
-        this.flash(0.5);
-      }
-    } catch (err) {
-      this._warn(err);
-      this.sceneReady = false;
+    const builder = SCENES3D[next];
+    if (typeof builder !== 'function') throw new Error(`missing 3D scene: ${next}`);
+    builder(this._makeCtx());
+    // IBL 环境 + 可见天空（PMREM 失败 = 场景构建失败，不降级纯色）
+    const env = K.environment(this.renderer, next, this.palette);
+    this.scene.environment = env.envMap;
+    this.scene.background = env.background;
+    this.sceneReady = true;
+    if (this._compositeMat) {
+      const accent = new THREE.Color(this.palette.accent);
+      const glow = new THREE.Color(this.palette.glow);
+      const ink = new THREE.Color(this.palette.ink);
+      this._compositeMat.uniforms.uShadow.value.set(0.92 + ink.r * 0.2, 0.94 + ink.g * 0.2, 1.0);
+      this._compositeMat.uniforms.uHigh.value.set(1.0, 0.98 + glow.g * 0.03, 0.94 + glow.b * 0.05);
+      this._compositeMat.uniforms.uTint.value.set(0.9 + accent.r * 0.12, 0.92 + accent.g * 0.1, 0.95 + accent.b * 0.1);
     }
-  }
-
-  /** 绘卷 plate 素材晚到后：仅当当前场景确实缺绘卷贴图时重建一次。 */
-  refresh() {
-    if (!this._plateMissing || !this.sceneReady || this._contextLost) return;
-    try {
-      this.setMode(this.mode, { transition: false, rebuild: true });
-    } catch (err) {
-      this._warn(err);
+    this._setupCameraMotion(next);
+    if (captured) {
+      this._transition = { t: 0, dur: 1.05, flash: 0.34 };
+      this._presentMat.uniforms.tPrev.value = this._prevOutRT.texture;
+      this._presentMat.uniforms.uMix.value = 0;
+      this._presentMat.uniforms.uFlash.value = 0.34;
+    } else if (transition) {
+      this.flash(0.5);
     }
   }
 
@@ -746,6 +697,8 @@ export class PlayfieldStage3D {
   }
 
   update(dt) {
+    // 仅测试/诊断开关：?bgrender=0 时不推进 3D 世界（不渲染，节省 headless GPU）
+    if (!this._renderEnabled) return;
     this.t += dt;
     if (!this.sceneReady) return;
     if (this._transition) {
@@ -783,42 +736,31 @@ export class PlayfieldStage3D {
     // 运镜：推近/保持/缓退 + 转场推镜 + 极轻微手持漂浮
     this._applyCameraMotion(dt);
     this._updateWorldFollow();
-    if (this._postOk && this._compositeMat) this._compositeMat.uniforms.uTime.value = t;
+    if (this._compositeMat) this._compositeMat.uniforms.uTime.value = t;
   }
 
   draw() {
+    // 仅测试/诊断开关：?bgrender=0 时建好场景但不渲染（E2E 确定性用，不是自动兜底）
+    if (!this._renderEnabled) return;
     if (!this.sceneReady || this._contextLost) return;
     const now = (typeof performance !== 'undefined' ? performance.now() : 0);
     if (now - this._lastRender < this._renderEvery) return;
     this._lastRender = now;
     const r = this.renderer;
-    if (!this._postOk) {
+    if (this._transition && this._prevOutRT) {
+      // 场景过渡：新画面渲染到 outRT，再与旧快照混合（推镜 + 闪白），不中断游戏绘制
+      this._renderPostTo(this._outRT);
+      const m = this._presentMat.uniforms;
+      const k = Math.min(1, this._transition.t / this._transition.dur);
+      m.tPrev.value = this._prevOutRT.texture;
+      m.tCurr.value = this._outRT.texture;
+      m.uMix.value = k;
+      m.uFlash.value = this._transition.flash * (1 - k) * (1 - k);
       r.setRenderTarget(null);
-      r.render(this.scene, this.camera);
-      return;
-    }
-    try {
-      if (this._transition && this._prevOutRT) {
-        // 场景过渡：新画面渲染到 outRT，再与旧快照混合（推镜 + 闪白），不中断游戏绘制
-        this._renderPostTo(this._outRT);
-        const m = this._presentMat.uniforms;
-        const k = Math.min(1, this._transition.t / this._transition.dur);
-        m.tPrev.value = this._prevOutRT.texture;
-        m.tCurr.value = this._outRT.texture;
-        m.uMix.value = k;
-        m.uFlash.value = this._transition.flash * (1 - k) * (1 - k);
-        r.setRenderTarget(null);
-        r.clear();
-        r.render(this._presentScene, this._quadCamera);
-      } else {
-        this._renderPostTo(null);
-      }
-    } catch (err) {
-      this._postOk = false;
-      this._transition = null;
-      console.warn('[bg3d] post render failed, fallback direct:', err);
-      r.setRenderTarget(null);
-      r.render(this.scene, this.camera);
+      r.clear();
+      r.render(this._presentScene, this._quadCamera);
+    } else {
+      this._renderPostTo(null);
     }
   }
 
@@ -847,7 +789,7 @@ export class PlayfieldStage3D {
     } catch (err) {
       /* ignore */
     }
-    // 真正放弃 3D 舞台（回退 2D）时释放 kit 共享纹理缓存，否则 GPU 纹理只涨不跌
+    // 销毁/重建 3D 舞台时释放 kit 共享纹理缓存，否则 GPU 纹理只涨不跌
     try { K.clearKitTextureCache?.(); } catch (err) { /* ignore */ }
     this.renderer?.dispose?.();
     this.is3D = false;

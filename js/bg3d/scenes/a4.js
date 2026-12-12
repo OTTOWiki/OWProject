@@ -358,7 +358,6 @@ function buildSalesGate(ctx, boss) {
   const crops = [[0.08, 0.1, 0.4, 0.5], [0.5, 0.12, 0.42, 0.5]];
   for (let i = 0; i < crops.length; i++) {
     const tex = ctx.plateCrop(...crops[i]);
-    if (!tex) continue;
     const side = i ? 1 : -1;
     const p = K.artPanel(tex, {
       x: side * (gw * 0.5 + 1.3), y: FLOOR_Y + gh * 0.5, z: gz + 0.4,

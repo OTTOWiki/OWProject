@@ -1,69 +1,94 @@
 /**
- * 关卡背景绘卷系统守卫（P6）。
+ * 背景素材契约（3D 唯一背景）。
  *
  * 覆盖：
- * - 21 mode 全部有合法 Scene2D（schema / 原子 / 粒子 / fx）；
- * - plate / backdrop 路径登记在 bgModes（唯一权威）且与 stage 对应；
- * - 共享 + 专属原子在 fake ctx 下可绘制（含素材缺失兜底分支）；
- * - 粒子配置确定性（同 seed 同结果）；
- * - 材质注册表路径合法。
+ * - mode/stage/plate/backdrop/mat 登记唯一且路径合法；
+ * - 严格模式解析：未知 mode / stageKey 一律 throw（不再静默回落 s1）；
+ * - 3D 调色板 11 stage 齐全；
+ * - Node（无 DOM/Image/Three）可 import 全部背景模块，预载类函数明确 reject；
+ * - 材质系统不接受未预载的照片 kind。
  *
  * 设计说明：docs/level-backgrounds.md。
  */
-import { getAllBgModes, PLAYFIELD_BG_TEX, STAGE_BACKDROP, backdropFor } from '../js/bgModes.js';
-import { getPlayfieldBgPaths, getPlayfieldBgModes } from '../js/playfieldBg.js';
-import { BackgroundRenderer } from '../js/bg/renderer.js';
-import { SCENES2D, SCENE_ATOMS, sceneFor, atomsFor } from '../js/bg/scenes/index.js';
-import { ATOMS } from '../js/bg/atoms.js';
-import { validateScene, sceneDefaults, STAGE_KEYS } from '../js/bg/schema.js';
-import { MATERIALS, MATERIAL_NAMES } from '../js/bg/materials.js';
-import { PARTICLE_KINDS, ParticleField } from '../js/bg/particles.js';
-import { test, assert, assertEqual } from './assert.js';
+import {
+  getAllBgModes, PLAYFIELD_BG_TEX, STAGE_BACKDROP,
+  backdropFor, bgModeFor, isKnownBgMode, resolveBgMode, stageForMode,
+} from '../js/bgModes.js';
+import { getPlayfieldBgPaths, getPlayfieldBgModes, preloadPlayfieldBg } from '../js/playfieldBg.js';
+import { getStageBackdropPaths, preloadStageBackdrops } from '../js/stageBackdrop.js';
+import {
+  MATERIALS, MATERIAL_NAMES, loadScenePlate, preloadMaterials,
+} from '../js/bg3d/assets.js';
+import { STAGE_PALETTES } from '../js/bg3d/palettes.js';
+import { materialTextureSet, preloadMaterialTextures } from '../js/bg3d/kit.js';
+import { test, assert, assertEqual, assertThrows } from './assert.js';
 
 const MODES = getAllBgModes();
+const STAGES = ['s1', 's2', 's3', 'patrol', 'a4', 'a5', 'a6', 'b4', 'b5', 'b6', 'ex'];
 
-test('背景场景：21 mode 全部登记且有合法 Scene2D', () => {
+function isNode() {
+  return typeof process !== 'undefined' && !!process.versions?.node;
+}
+
+test('背景登记：21 mode、11 stage，plate/backdrop 路径与 stage 一致', () => {
   assertEqual(MODES.length, 21, '应有 21 个 mode（11 stage × mid/boss，patrol 单 mode）');
-  assert(MODES.includes('patrol'), 'patrol 单 mode 必须存在');
-  for (const mode of MODES) {
-    const raw = SCENES2D[mode];
-    assert(raw, `${mode}: 缺少场景数据`);
-    assertEqual(raw.mode, mode, `${mode}: scene.mode 不一致`);
-    assert(STAGE_KEYS.includes(raw.stage), `${mode}: 非法 stage ${raw.stage}`);
-    const scene = sceneDefaults(raw);
-    const atoms = new Set([...Object.keys(ATOMS), ...Object.keys(atomsFor(mode))]);
-    const errs = validateScene(mode, scene, atoms);
-    assertEqual(errs.length, 0, `${mode}: ${errs.join('; ')}`);
-    assert(scene.layers.length > 0, `${mode}: layers 为空`);
-    assert(scene.palette.sky.length === 2, `${mode}: palette.sky 非法`);
+  assertEqual(new Set(MODES.map((m) => stageForMode(m))).size, 11, 'mode→stage 应覆盖 11 面');
+  for (const stage of STAGES) {
+    assert(MODES.some((m) => stageForMode(m) === stage), `stage ${stage} 无对应 mode`);
   }
-});
-
-test('背景场景：sceneFor / atomsFor 与注册表一致，未知 mode 兜底', () => {
   for (const mode of MODES) {
-    assertEqual(sceneFor(mode)?.mode, mode);
-    assert(typeof atomsFor(mode) === 'object');
-  }
-  assertEqual(sceneFor('__no_such_mode__')?.mode, SCENES2D.s1_mid.mode);
-  assertEqual(Math.max(1, Object.keys(SCENE_ATOMS).length), 11, '每个 stage 应有专属原子表（可为空对象）');
-});
-
-test('背景路径：plate / backdrop 由 bgModes 唯一登记且与 stage 对应', () => {
-  for (const mode of MODES) {
+    const stage = stageForMode(mode);
     const plate = PLAYFIELD_BG_TEX[mode];
     const backdrop = STAGE_BACKDROP[mode];
-    assert(plate?.startsWith('assets/bg/scene/'), `${mode}: plate 路径非法`);
-    assert(backdrop?.startsWith('assets/bg/backdrop/'), `${mode}: backdrop 路径非法`);
-    const scene = sceneFor(mode);
-    assert(plate.includes(`/${scene.stage}.avif`), `${mode}: plate 与 stage 不一致`);
-    assert(backdrop.includes(`/${scene.stage}.avif`), `${mode}: backdrop 与 stage 不一致`);
+    assert(plate === `assets/bg/scene/${stage}.avif`, `${mode}: plate 与 stage 不一致: ${plate}`);
+    assert(backdrop === `assets/bg/backdrop/${stage}.avif`, `${mode}: backdrop 与 stage 不一致: ${backdrop}`);
     assertEqual(backdropFor(mode), backdrop);
+    assertEqual(resolveBgMode(mode), mode);
   }
-  assertEqual(backdropFor('__no_such_mode__'), STAGE_BACKDROP.s1_mid);
+  assertEqual(new Set(Object.values(PLAYFIELD_BG_TEX)).size, 11, 'plate 应每 stage 一张（11 张）');
+  assertEqual(new Set(Object.values(STAGE_BACKDROP)).size, 11, 'backdrop 应每 stage 一张（11 张）');
 });
 
-test('背景材质：注册表字段与路径合法', () => {
-  assert(MATERIAL_NAMES.length >= 8, '至少 8 个材质');
+test('背景登记：兼容层导出与 bgModes 同源', () => {
+  assertEqual(getPlayfieldBgPaths().length, 11, '兼容层 plate 路径数');
+  const modes = getPlayfieldBgModes();
+  assertEqual(modes.length, MODES.length, '兼容层 mode 数');
+  for (const mode of MODES) assert(modes.includes(mode), `兼容层缺少 mode ${mode}`);
+  assertEqual(getStageBackdropPaths().length, 11, '外围底材路径数');
+  assertEqual(bgModeFor(1, false), 's1_mid');
+  assertEqual(bgModeFor(1, true), 's1_boss');
+  assertEqual(bgModeFor('EX', false), 'ex_mid');
+  assertEqual(bgModeFor('EX', true), 'ex_boss');
+  assert(isKnownBgMode('ex_boss'));
+  assert(!isKnownBgMode('nope'));
+});
+
+test('严格模式解析：未知 mode / stageKey 一律 throw', () => {
+  assertThrows(() => resolveBgMode('nope'), '未知 mode 必须 throw');
+  assertThrows(() => resolveBgMode(null), '空 mode 必须 throw');
+  assertThrows(() => resolveBgMode(undefined), 'undefined mode 必须 throw');
+  assertThrows(() => stageForMode('__no_such_mode__'), '未知 mode 的 stage 必须 throw');
+  assertThrows(() => bgModeFor('__no_such_stage__', false), '未知 stageKey 必须 throw');
+  assertThrows(() => backdropFor('__no_such_mode__'), '未知 mode 的 backdrop 必须 throw');
+});
+
+test('3D 调色板：11 stage 齐全，boss 可区分', () => {
+  for (const stage of STAGES) {
+    const p = STAGE_PALETTES[stage];
+    assert(p, `缺少 STAGE_PALETTES.${stage}`);
+    assert(Array.isArray(p.sky) && p.sky.length === 2, `${stage}: sky 必须 2 色`);
+    for (const key of ['ink', 'accent', 'accent2', 'seal', 'glow', 'fog']) {
+      assert(typeof p[key] === 'string' && p[key].startsWith('#'), `${stage}.${key} 非法`);
+    }
+    if (stage !== 'patrol') {
+      assert(p.boss && Array.isArray(p.boss.sky), `${stage}: boss 调色缺失`);
+      assert(p.boss.sky[1] !== p.sky[1], `${stage}: boss 应与 mid 可区分`);
+    }
+  }
+});
+
+test('背景材质：8 个 mat 注册路径合法', () => {
+  assertEqual(MATERIAL_NAMES.length, 8, '应有 8 个 mat 素材');
   for (const name of MATERIAL_NAMES) {
     const meta = MATERIALS[name];
     assert(meta.path.startsWith('assets/bg/mat/'), `${name}: 路径非法`);
@@ -72,127 +97,30 @@ test('背景材质：注册表字段与路径合法', () => {
   }
 });
 
-test('背景粒子：schema 依赖的 kind 集合可用', () => {
-  assert(PARTICLE_KINDS.size >= 8, '粒子 kind 过少');
-  for (const kind of ['paper', 'snow', 'petal', 'ember', 'coin', 'rain', 'bubble', 'binary']) {
-    assert(PARTICLE_KINDS.has(kind), `缺少粒子 kind=${kind}`);
-  }
+test('材质系统：未预载的照片 kind 直接 throw，未知 kind 直接 throw', () => {
+  assertThrows(() => materialTextureSet('wood'), 'PBR 未预载必须 throw');
+  assertThrows(() => materialTextureSet('__no_such_kind__'), '未知材质必须 throw');
 });
 
-function fakeCtx() {
-  const gradient = { addColorStop() {} };
-  const store = {
-    globalAlpha: 1,
-    fillStyle: '',
-    strokeStyle: '',
-    lineWidth: 1,
-    shadowBlur: 0,
-    globalCompositeOperation: 'source-over',
-    font: '',
-    textAlign: 'left',
-    textBaseline: 'alphabetic',
-  };
-  const gradientFactories = new Set(['createLinearGradient', 'createRadialGradient', 'createPattern']);
-  return new Proxy(store, {
-    get(t, k) {
-      if (k in t) return t[k];
-      if (gradientFactories.has(k)) return () => gradient;
-      if (k === 'measureText') return () => ({ width: 8 });
-      return () => {};
-    },
-    set(t, k, v) {
-      t[k] = v;
-      return true;
-    },
-  });
+test('Node 环境：背景模块可 import，预载类函数明确 reject（不 resolve null）', async () => {
+  if (!isNode()) return;
+  assertEqual(typeof preloadPlayfieldBg, 'function');
+  assertEqual(typeof preloadStageBackdrops, 'function');
+  assertEqual(typeof preloadMaterials, 'function');
+  assertEqual(typeof preloadMaterialTextures, 'function');
+  await assertRejects(preloadMaterials(), 'mat 预载');
+  await assertRejects(preloadStageBackdrops(), '外围底材预载');
+  await assertRejects(loadScenePlate('assets/bg/scene/s1.avif'), 'plate 预载');
+  await assertRejects(preloadMaterialTextures(), 'PBR 贴图预载');
+  await assertRejects(preloadPlayfieldBg(), '背景总预载');
+});
+
+async function assertRejects(promise, label) {
+  let rejected = false;
+  try {
+    await promise;
+  } catch {
+    rejected = true;
+  }
+  assert(rejected, `${label} 在 Node 下必须 reject（不得 resolve null）`);
 }
-
-function makeEnv(scene, mode) {
-  return {
-    W: 450,
-    H: 600,
-    t: 1.2,
-    dt: 1 / 60,
-    rand: (seed) => {
-      const x = Math.sin((seed | 0) * 12.9898 + 4.1414) * 43758.5453;
-      return x - Math.floor(x);
-    },
-    mat: () => null,
-    tint: () => null,
-    palette: scene.palette,
-    stage: scene.stage,
-    mode,
-    plate: null,
-  };
-}
-
-test('背景原子：21 mode 全层在 fake ctx（素材缺失）下可绘制', () => {
-  const ctx = fakeCtx();
-  for (const mode of MODES) {
-    const scene = sceneDefaults(sceneFor(mode));
-    const atoms = { ...ATOMS, ...atomsFor(mode) };
-    const env = makeEnv(scene, mode);
-    for (const layer of scene.layers) {
-      const fn = atoms[layer.atom];
-      assert(typeof fn === 'function', `${mode}: 原子 ${layer.atom} 不存在`);
-      fn(ctx, layer.params || {}, env);
-    }
-  }
-});
-
-test('背景原子：注册表均为函数（渲染器统一调用）', () => {
-  for (const [name, fn] of Object.entries(ATOMS)) {
-    assertEqual(typeof fn, 'function', `ATOMS.${name}`);
-  }
-  assert(Object.keys(ATOMS).length >= 18, '共享原子过少');
-});
-
-test('背景粒子：同 seed 配置确定，update/draw 不抛错', () => {
-  const ctx = fakeCtx();
-  const specs = [
-    { kind: 'paper', count: 6, colors: ['#fff'] },
-    { kind: 'rain', count: 5 },
-    { kind: 'binary', count: 4 },
-  ];
-  const make = () => {
-    const f = new ParticleField(450, 600);
-    f.configure(specs, { seed: 1234 });
-    return f;
-  };
-  const a = make();
-  const b = make();
-  assertEqual(a.items.length, 15, '粒子数量');
-  const sig = (f) => f.items.map((p) => `${p.kind}:${p.x.toFixed(3)}:${p.y.toFixed(3)}`).join('|');
-  assertEqual(sig(a), sig(b), '同 seed 粒子初始状态必须一致');
-  for (let i = 0; i < 30; i++) a.update(1 / 60);
-  a.draw(ctx);
-  assert(a.items.every((p) => Number.isFinite(p.x) && Number.isFinite(p.y)), '粒子坐标必须有限');
-});
-
-test('背景路径：11 stage 的 plate/backdrop 去重且完整，兼容层导出一致', () => {
-  const plates = new Set(Object.values(PLAYFIELD_BG_TEX));
-  const backdrops = new Set(Object.values(STAGE_BACKDROP));
-  assertEqual(plates.size, 11, 'plate 应每 stage 一张（11 张）');
-  assertEqual(backdrops.size, 11, 'backdrop 应每 stage 一张（11 张）');
-  assertEqual(getPlayfieldBgPaths().length, 11, '兼容层 plate 路径数');
-  assertEqual(getPlayfieldBgModes().length, MODES.length, '兼容层 mode 数与 bgModes 一致');
-  assertEqual(Object.keys(STAGE_BACKDROP).length, MODES.length, 'backdrop 登记覆盖全部 mode');
-});
-
-test('渲染器：node 环境可安全构造/更新/绘制（无 DOM 时不抛错）', () => {
-  const r = new BackgroundRenderer();
-  r.update(1 / 60);
-  const ctx = fakeCtx();
-  r.draw(ctx);
-  assert(r.mode === null || typeof r.mode === 'string');
-});
-
-test('场景数据：逐 mode 的静态/动态层数量在预算内', () => {
-  for (const mode of MODES) {
-    const scene = sceneDefaults(sceneFor(mode));
-    const anim = scene.layers.filter((l) => l.animate).length;
-    assert(anim <= 4, `${mode}: animate 层 ${anim} > 4`);
-    const pcount = scene.particles.reduce((n, p) => n + (p.count | 0), 0);
-    assert(pcount <= 110, `${mode}: 粒子 ${pcount} > 110`);
-  }
-});

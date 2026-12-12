@@ -55,6 +55,10 @@ halo × 弹色（lighter 加色，globalAlpha 0.85，画在弹体后面）
 预算：单文件 ≤120KB，全部 ≤1.6MB（当前整包约 137KB）。
 `body` 平均亮度控制在 **0.55–0.8**（过低会在深色 3D 背景上呈"暗星球"）。
 
+预载契约：`getBulletArtPaths()` 的 20 个文件（9 种 body/hi + `talisman-seal.avif` +
+`halo.avif`）全部是启动必需项；`preloadBulletArt()` 任一失败即 reject，启动流程按
+「启动失败」处理（报错 + 重新加载）并可重试。渲染端只走贴图 sprite，无程序化回退。
+
 ## 2. 素材（只用 Public Domain / CC0）
 
 机器可读清单：[`sources.json`](./sources.json)；许可证证据由 `fetch-sources.sh` 落到
@@ -99,8 +103,9 @@ python3 tools/bullet-assets/build-bullets.py --skip-encode
 # 已编码后仅重画审查图
 python3 tools/bullet-assets/build-bullets.py --sheet-only
 
-# 顺便复制一套到 .scratch/bullet-assets/work/preview/（未入库；真实浏览器 A/B：
-#   index.html?bulletartdir=/.scratch/bullet-assets/work/preview/）
+# 顺便复制一套到 .scratch/bullet-assets/work/preview/（未入库；真实浏览器预览：
+#   index.html?bulletartdir=/.scratch/bullet-assets/work/preview/
+#   预览目录必须含全部 20 个必需贴图；缺任一张即启动预载失败，不回退程序化绘制）
 python3 tools/bullet-assets/build-bullets.py --preview
 ```
 

@@ -419,7 +419,6 @@ function buildScene(ctx, boss) {
   // 地面上的倒伏海报（镜面拼贴）
   for (let i = 0; i < 3; i++) {
     const tex = ctx.plateCrop(posterCrops[i].at(0), 0.55, 0.3, 0.24);
-    if (!tex) continue;
     const p = K.artPanel(tex, {
       x: (i % 2 ? 1 : -1) * (7.5 + K.hash01(i * 23) * 2),
       y: FLOOR_Y + 0.04, z: -16 - i * 6,
@@ -535,7 +534,6 @@ function buildScene(ctx, boss) {
     storm.position.set(0, 21, -62);
     for (let i = 0; i < 8; i++) {
       const tex = ctx.plateCrop(...posterCrops[i % posterCrops.length]);
-      if (!tex) continue;
       const p = K.artPanel(tex, {
         x: Math.cos((i / 8) * Math.PI * 2) * 11, y: Math.sin((i / 8) * Math.PI * 2) * 4.2,
         z: Math.sin((i / 8) * Math.PI * 2) * 2.6, w: 3.2, h: 4.2,

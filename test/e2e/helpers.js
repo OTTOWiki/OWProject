@@ -4,23 +4,24 @@
  * - rAF 在后台标签可能节流：测试内用 expect.poll / waitForFunction，别用页内长 setTimeout 等帧。
  */
 
-/** 等待初始化和首次菜单演出完成；可恢复资源失败时选择继续，致命启动失败时抛出真实状态。 */
+/** 等待初始化和首次菜单演出完成；启动失败或运行期画面失败时抛出真实状态。 */
 export async function waitForGameReady(page) {
   for (;;) {
     const stateHandle = await page.waitForFunction(() => {
       const load = document.getElementById('load-screen');
       if (load) {
         const status = document.getElementById('load-status')?.textContent?.trim() || '';
-        const continueButton = document.getElementById('load-continue');
-        if (continueButton && !continueButton.hidden && !continueButton.disabled) {
-          return { kind: 'recoverable', status };
-        }
-
         const reloadButton = document.getElementById('load-reload');
         if (reloadButton && !reloadButton.hidden && status) {
           return { kind: 'fatal', status };
         }
         return false;
+      }
+
+      const fatal = document.getElementById('fatal-screen');
+      if (fatal && !fatal.classList.contains('hidden')) {
+        const message = document.getElementById('fatal-message')?.textContent?.trim() || '画面渲染失败';
+        return { kind: 'fatal', status: message };
       }
 
       const menu = document.getElementById('screen-menu');
@@ -38,10 +39,6 @@ export async function waitForGameReady(page) {
       throw new Error(`waitForGameReady: #load-status ${state.status}`);
     }
     if (state.kind === 'ready') return;
-
-    const continueButton = page.locator('#load-continue');
-    await continueButton.waitFor({ state: 'visible' });
-    await continueButton.click();
   }
 }
 

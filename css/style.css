@@ -365,13 +365,59 @@ input, select, textarea {
   outline: 2px solid var(--gold2);
   outline-offset: 2px;
 }
-.load-action-secondary {
-  border-color: rgba(143, 191, 194, 0.58);
-  background: rgba(143, 191, 194, 0.08);
-}
 @media (hover: hover) and (pointer: fine) {
   .load-action:hover { background: rgba(212, 181, 106, 0.18); }
-  .load-action-secondary:hover { background: rgba(143, 191, 194, 0.18); }
+}
+
+/* 运行期画面失败：全屏阻断 + 只提供重新加载，不静默降级 */
+#fatal-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  color: var(--text);
+  background: rgba(8, 9, 14, 0.94);
+}
+#fatal-screen.hidden { display: none; }
+.fatal-panel {
+  width: min(520px, 100%);
+  padding: 24px;
+  border: 1px solid rgba(212, 181, 106, 0.5);
+  background: rgba(24, 20, 30, 0.96);
+}
+.fatal-panel h2 {
+  margin: 0 0 12px;
+  font: 600 18px var(--font);
+  color: var(--gold2);
+  letter-spacing: 0.04em;
+}
+#fatal-message {
+  margin: 0 0 18px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+#fatal-reload {
+  appearance: none;
+  min-height: 38px;
+  padding: 8px 16px;
+  color: #f2e6d4;
+  border: 1px solid rgba(212, 181, 106, 0.58);
+  background: rgba(212, 181, 106, 0.08);
+  font: 600 13px var(--font);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+#fatal-reload:focus-visible {
+  outline: 2px solid var(--gold2);
+  outline-offset: 2px;
+}
+@media (hover: hover) and (pointer: fine) {
+  #fatal-reload:hover { background: rgba(212, 181, 106, 0.18); }
 }
 
 @keyframes loadBgDrift {
@@ -1716,7 +1762,7 @@ input, select, textarea {
     linear-gradient(90deg, rgba(8, 26, 35, 0.2), transparent 22%, transparent 78%, rgba(8, 26, 35, 0.28)),
     linear-gradient(180deg, rgba(255, 248, 226, 0.1), transparent 34%, rgba(10, 22, 28, 0.22));
 }
-/* 每面舞台底材（关卡背景系统 P6）：叠在 battle-print 兜底之上，淡入切换 */
+/* 每面舞台底材（关卡背景系统 P6）：叠在 battle-print 底材之上，淡入切换 */
 .stage-bg {
   position: absolute;
   inset: 0;
@@ -1731,7 +1777,7 @@ input, select, textarea {
 
 .stage-bg.has-bg { opacity: 1; }
 
-/* 双层交叉淡入：stage-bg-next 在后（DOM 中更靠后，自然叠在前层之上）；#bg3d 画布仍保持在其上 */
+/* 双层交叉淡入：stage-bg-next 在后（DOM 中更靠后，自然叠在前层之上） */
 .stage-bg-next { z-index: 0; }
 
 /* Boss / 巡查面：底材略提饱和与对比，与版面场景升级呼应 */
@@ -1741,48 +1787,6 @@ input, select, textarea {
   .stage-bg { transition: none; }
 }
 
-#bg3d {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  display: block;
-  opacity: 0.1;
-}
-#bg3d-fallback {
-  position: absolute;
-  top: 12px;
-  right: 12px;
-  z-index: 50;
-  width: min(300px, calc(100% - 24px));
-  max-height: 45%;
-  overflow: auto;
-  touch-action: pan-y;
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: 0.55rem;
-  padding: 1rem;
-  color: #294d53;
-  background: #e2e8d9;
-  font-size: 12px;
-  text-align: left;
-  pointer-events: auto;
-}
-#bg3d-fallback p { margin: 0; max-width: 32em; }
-#bg3d-fallback-err { color: #4e6462; overflow-wrap: anywhere; }
-#bg3d-fallback button {
-  min-height: 44px;
-  padding: 0.55rem 1rem;
-  color: #f6eed6;
-  background: rgba(43, 86, 99, 0.86);
-  border: 1px solid rgba(238, 211, 145, 0.66);
-  border-radius: 2px;
-  cursor: pointer;
-  touch-action: manipulation;
-}
-#bg3d-fallback button:hover,
-#bg3d-fallback button:focus-visible { background: rgba(62, 111, 120, 0.94); }
 .overlay-fx {
   position: absolute;
   inset: 0;
@@ -1990,8 +1994,8 @@ input, select, textarea {
   margin: 0;
   border: 0;
   outline: 0;
-  /* 2D 版面必须透明，才能看到其下方的 3D 舞台（#playfield-bg3d）；
-     2D 兜底背景每帧整幅绘制，不依赖此底色 */
+  /* 2D 版面必须透明，才能看到其下方的 3D 舞台（#playfield-bg3d，唯一背景）；
+     舞台画面每帧在 WebGL 层出画，不依赖此底色 */
   background: transparent;
   image-rendering: auto;
   touch-action: none;
@@ -2508,8 +2512,6 @@ input, select, textarea {
 }
 @media (pointer: coarse) {
   #screen-game { overscroll-behavior: none; }
-  /* 触屏上 3D 印象场景只是低透明度装饰；失败提示不遮挡 HUD/操作区。 */
-  #bg3d-fallback { display: none !important; }
 }
 /* ===== 移动端横屏战斗：全屏版面 + 不可滚动 HUD + HUD 下方操作条 ===== */
 @media (orientation: landscape) and (max-height: 560px),
@@ -2525,7 +2527,6 @@ input, select, textarea {
     overflow: hidden;
     overflow: clip;
   }
-  #bg3d-fallback { display: none !important; }
   .panel-left { display: none; }
   .panel-right-wrap { grid-column: 2; gap: 6px; }
   .panel-center {
@@ -2983,11 +2984,6 @@ body.bullet-showcase .boss-enemy-marker { display: none; }
 #screen-game .game-backdrop::before,
 #screen-game .game-backdrop::after {
   content: none;
-}
-#screen-game #bg3d {
-  opacity: 0.025;
-  mix-blend-mode: normal;
-  filter: grayscale(0.55) sepia(0.35) contrast(1.05);
 }
 #screen-game .overlay-fx {
   background: none;

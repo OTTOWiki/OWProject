@@ -10,9 +10,8 @@ async function finishSelectionAnimations(page) {
   });
 }
 
-test('boot 可恢复态：可选图片失败后 helper 选择继续进入菜单', async ({ page }) => {
-  // BGM 改为 playTrack 按需解码后，启动预载阶段只剩图片资源；这里用一张版面绘卷失败
-  // 触发同一套“可恢复失败 → 继续进入”路径。
+test('boot 致命态：图片失败时只能重新加载，不能带病进入菜单', async ({ page }) => {
+  // 玩家可见图片资源任一失败即启动失败：不允许“继续进入”后看降级画面。
   let failedImageRequest = false;
   await page.route('**/assets/bg/scene/**', async (route) => {
     if (!failedImageRequest) {
@@ -25,17 +24,12 @@ test('boot 可恢复态：可选图片失败后 helper 选择继续进入菜单'
 
   await page.goto('/');
   await expect.poll(() => failedImageRequest).toBe(true);
-  await expect(page.locator('#load-status')).toContainText(/图片加载(?:失败|超时)/);
-  await expect(page.locator('#load-continue')).toBeVisible();
+  await expect(page.locator('#load-status')).toContainText(/启动失败|加载失败/);
   await expect(page.locator('#load-reload')).toBeVisible();
+  await expect(page.locator('#load-continue')).toHaveCount(0);
 
-  // waitForGameReady owns the recovery choice; the test must not bypass it.
-  await waitForGameReady(page);
-
-  await expect(page.locator('#load-screen')).toHaveCount(0);
-  await expect(page.locator('#screen-menu')).toHaveClass(/active/);
-  await expect(page.locator('#screen-menu')).not.toHaveClass(/menu-entering/);
-  await expect(page.locator('#screen-difficulty')).not.toHaveClass(/active/);
+  page.setDefaultTimeout(5000);
+  await expect(waitForGameReady(page)).rejects.toThrow(/启动失败/);
 });
 
 test('game start failure stops initialized game and restores usable player screen', async ({ page }) => {
@@ -50,7 +44,7 @@ test('game start failure stops initialized game and restores usable player scree
   await page.route('**/js/main.js', async (route) => {
     const response = await route.fetch();
     const source = await response.text();
-    const construction = 'game = new Game({ canvas, input, audio, background, ui });';
+    const construction = 'game = new Game({ canvas, input, audio, ui, onFatal: showFatalError });';
     if (!source.includes(construction)) throw new Error('Game construction hook not found');
     await route.fulfill({
       response,
@@ -106,7 +100,7 @@ test('reduced-motion game start failure restores the source screen', async ({ pa
   await page.route('**/js/main.js', async (route) => {
     const response = await route.fetch();
     const source = await response.text();
-    const construction = 'game = new Game({ canvas, input, audio, background, ui });';
+    const construction = 'game = new Game({ canvas, input, audio, ui, onFatal: showFatalError });';
     if (!source.includes(construction)) throw new Error('Game construction hook not found');
     await route.fulfill({
       response,
@@ -134,7 +128,7 @@ test('boot 致命态：核心模块失败时 helper 显式报告 load-status', a
   await page.goto('/');
 
   await expect(page.locator('#load-reload')).toBeVisible();
-  await expect(page.locator('#load-continue')).toBeHidden();
+  await expect(page.locator('#load-continue')).toHaveCount(0);
   const statusText = (await page.locator('#load-status').textContent()).trim();
   expect(statusText).not.toBe('');
 

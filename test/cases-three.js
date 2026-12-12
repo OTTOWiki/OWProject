@@ -1,15 +1,13 @@
 /**
  * threeLoader 懒代理契约（Node / 浏览器均跑）。
  *
- * 回归背景：main.js 曾在未调用 loadThreeModule 的情况下直接 new StageBackground，
- * 此时懒代理 THREE.Xxx 全部为 undefined，`new THREE.WebGLRenderer(...)` 抛
- * TypeError → 左侧印象场景刷新后永远无显示且无占位提示。
- * 本用例锁定代理契约：加载（setThree）前不可用、加载后即时解析、镜像回退顺序。
+ * 3D 舞台构建前必须先 loadThreeModule：加载前 THREE.Xxx 全部 undefined，
+ * 构建期才会 TypeError。本用例锁定代理契约：加载（setThree）前不可用、
+ * 加载后即时解析、镜像回退顺序、相对依赖解析、失败后可重试。
  */
 import {
   THREE, getThree, setThree, threeMirrors, loadThreeModule, relativeModuleDeps,
-} from '../js/backgrounds/threeLoader.js';
-import { StageBackground } from '../js/backgrounds/StageBackground.js';
+} from '../js/bg3d/threeLoader.js';
 import { test, assert, assertEqual } from './assert.js';
 
 test('未 setThree 时 THREE.Xxx 为 undefined（构造场景前必须先加载 three）', () => {
@@ -55,40 +53,5 @@ test('loadThreeModule：已加载时直接复用缓存模块，不再发起网�
     assertEqual(await loadThreeModule(), fake);
   } finally {
     setThree(null);
-  }
-});
-
-test('StageBackground 初始 mode 为 null：首次 setMode（含 s1_mid）必触发重建', () => {
-  const hadWindow = typeof globalThis.window !== 'undefined';
-  if (!hadWindow) {
-    // CI Node 无 window：StageBackground 构造器注册 resize 监听，需最小 shim（勿用 globalThis，它没有 addEventListener）
-    globalThis.window = { addEventListener() {}, removeEventListener() {} };
-  }
-  try {
-    // 最小 THREE 假实现：只覆盖构造器 _resize 所需成员，不跑真实场景构建
-    setThree({
-      WebGLRenderer: class { setPixelRatio() {} setSize() {} render() {} },
-      Scene: class { add() {} },
-      PerspectiveCamera: class {
-        constructor() { this.position = {}; }
-        updateProjectionMatrix() {}
-      },
-      Group: class {},
-      Timer: class { update() {} getElapsed() { return 0; } getDelta() { return 0; } },
-    });
-    const bg = new StageBackground({ clientWidth: 300, clientHeight: 500 });
-    assert(bg.mode === null, '构造后 mode 应为 null（尚未构建任何场景）');
-
-    let rebuilt = 0;
-    bg._rebuild = () => { rebuilt += 1; };
-    bg.setMode('s1_mid');
-    assertEqual(rebuilt, 1, '首次 setMode("s1_mid") 必须触发重建（修复刷新后第一面空白）');
-    bg.setMode('s1_mid');
-    assertEqual(rebuilt, 1, '同 mode 重复 setMode 仍应去重');
-    bg.setMode('s1_boss');
-    assertEqual(rebuilt, 2, '切换 mode 应触发重建');
-  } finally {
-    setThree(null);
-    if (!hadWindow) delete globalThis.window;
   }
 });

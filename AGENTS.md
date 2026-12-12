@@ -19,7 +19,7 @@
 | 任何代码改动 | [`docs/architecture.md`](docs/architecture.md)：坐标硬约束、目录、模块职责、状态机、章节流、存档、版本 |
 | `js/config.js`、`js/stages/**`、`js/patterns.js`、`js/entities.js`、`js/collision.js`、`js/gameCombat.js`、`js/input.js`；玩法/难度/手感/弹幕改动 | [`docs/gameplay.md`](docs/gameplay.md) |
 | `css/**`、`index.html`、`js/ui.js`、`js/gameDraw.js`、`js/draw/**`、`js/assets.js`、`js/audio.js`、各级 UI 屏幕；视觉/音频改动与截图验收 | [`docs/ui-visual.md`](docs/ui-visual.md) |
-| `js/bg3d/**`、`js/bg/**`、`js/backgrounds/**`、`js/bgModes.js`、`js/playfieldBg.js` | [`docs/level-backgrounds.md`](docs/level-backgrounds.md) |
+| `js/bg3d/**`、`js/bgModes.js`、`js/playfieldBg.js`、`js/stageBackdrop.js` | [`docs/level-backgrounds.md`](docs/level-backgrounds.md) |
 | 运行、调试、测试、E2E、CI、新增用例 | [`docs/testing.md`](docs/testing.md) |
 | 分支/PR/提交/发版/hooks | [`CONTRIBUTING.md`](CONTRIBUTING.md)（版本字段语义见 architecture） |
 | 仓库外引用/原提交者环境（⚠️ 未入库） | [`docs/local-environment.md`](docs/local-environment.md)（⚠️ 非规格） |
@@ -36,7 +36,7 @@
 | `js/config.js` 平衡、`js/stages/**`、`patterns.js`、`entities.js` | `npm test` + 手测相关章；跨难度改动抽查多个难度 | `docs/gameplay.md` |
 | `js/input.js`、`js/settingsForm.js`、键位/触屏 | `npm test` + 桌面与横屏触屏手测 | `docs/gameplay.md`（操作） |
 | `css/**`、`index.html`、`js/ui.js`、`js/gameDraw.js`、`js/draw/**`、`js/assets.js`、`js/audio.js`、屏幕模块 | `npm test` + 按 `docs/ui-visual.md` 实拍截图对比；触屏改动加横屏实拍 | `docs/ui-visual.md` |
-| `js/bg3d/**`、`js/bg/**`、`js/backgrounds/**`、`js/bgModes.js`、`js/playfieldBg.js` | `npm test` + 实拍截图 + `?bg2d=1` 降级抽查 | `docs/level-backgrounds.md` |
+| `js/bg3d/**`、`js/bgModes.js`、`js/playfieldBg.js`、`js/stageBackdrop.js` | `npm test` + 实拍截图 + 断网/缺素材时「错误 + 重新加载」抽查 | `docs/level-backgrounds.md` |
 | `assets/**` | 对应界面实拍加载冒烟；AVIF 格式与来源核对 | `assets/NOTICE.md`；表现变化同步 `docs/ui-visual.md` |
 | 玩家可见文案（`MANUAL_CHAPTERS`、`dialogue.js`、结算/横幅/提示） | 手测对应界面显示；不写版本说明/修复列表 | `docs/ui-visual.md`（玩家可见文案红线） |
 | `test/**`、`playwright.config.mjs`、`package.json`（scripts/devDependencies）、`.github/workflows/**` | `npm test`；E2E 改动跑对应 spec | `docs/testing.md` |

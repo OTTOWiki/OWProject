@@ -8,15 +8,16 @@
  * 约定：
  * - 顶层不访问 THREE.Xxx（node 导入安全）；所有 THREE 使用都在函数调用期；
  * - 随机全部走 hash01/rr（确定性、不消费玩法种子流）；
- * - 材质贴图为真实照片 PBR（assets/bg/tex，CC0）优先、程序化 Canvas 兜底；
- * - 现有素材（绘制绘卷 plate / 材质 strip）继续作为「真实表面上的绘卷/壁毯/招牌」使用。
+ * - 材质贴图为真实照片 PBR（assets/bg/tex，CC0），必须预载成功；缺失即 throw，无程序化回退；
+ *   唯一例外是水面法线：`waterFloor` 使用逐帧滚动 offset 的程序化法线（动画，不是照片材质）；
+ * - 现有素材（绘图绘卷 plate / mat strip）继续作为「真实表面上的绘卷/壁毯/招牌」使用，
+ *   未预载/缺失即 throw，由包装层报错+重试。
  *
  * 设计说明：docs/level-backgrounds.md。
  */
-import { THREE } from '../backgrounds/threeLoader.js';
-import { makeTextTexture } from '../backgrounds/textTexture.js';
-import { plateImage } from '../bg/renderer.js';
-import { getMaterialImage, getTintedMaterial } from '../bg/materials.js';
+import { THREE } from './threeLoader.js';
+import { makeTextTexture } from './textTexture.js';
+import { plateImage, getMaterialImage, getTintedMaterial } from './assets.js';
 import { PLAYFIELD_BG_TEX } from '../bgModes.js';
 
 /** 确定性随机 [0,1) */
@@ -34,7 +35,7 @@ export function rr(seed, min, max) {
 }
 
 // ===========================================================================
-// 0. 程序化材质（超写实的核心：albedo / normal / roughness 三张图）
+// 0. 材质贴图工具（噪声 / 高度场烘焙；仅程序化水面法线使用）
 // ===========================================================================
 
 function makeCanvas(w, h) {
@@ -85,21 +86,6 @@ function valueNoise(w, h, seed, cells, octaves = 4, persistence = 0.55) {
   return out;
 }
 
-/** 方向性条纹噪声（木纹/拉丝金属） */
-function streakNoise(w, h, seed, freq = 26, wobble = 0.35) {
-  const out = new Float32Array(w * h);
-  const base = valueNoise(w, h, seed, 6, 4, 0.6);
-  for (let y = 0; y < h; y++) {
-    const shift = Math.sin((y / h) * Math.PI * 2 * 3) * wobble;
-    for (let x = 0; x < w; x++) {
-      const nx = (x / w + shift) % 1;
-      const grain = Math.sin(nx * Math.PI * 2 * freq + base[y * w + x] * 4.2);
-      out[y * w + x] = 0.55 + grain * 0.28 + (base[y * w + x] - 0.5) * 0.4;
-    }
-  }
-  return out;
-}
-
 /** 高度场 → 切线空间法线贴图（RGBA） */
 function heightToNormal(height, w, h, strength = 2.2) {
   const data = new Uint8Array(w * h * 4);
@@ -122,18 +108,6 @@ function heightToNormal(height, w, h, strength = 2.2) {
       data[i + 2] = Math.round((nz * 0.5 + 0.5) * 255);
       data[i + 3] = 255;
     }
-  }
-  return data;
-}
-
-function grayTexture(height, w, h, lo = 0.25, hi = 0.95) {
-  const data = new Uint8Array(w * h * 4);
-  for (let i = 0; i < w * h; i++) {
-    const v = Math.round((lo + height[i] * (hi - lo)) * 255);
-    data[i * 4] = v;
-    data[i * 4 + 1] = v;
-    data[i * 4 + 2] = v;
-    data[i * 4 + 3] = 255;
   }
   return data;
 }
@@ -171,7 +145,8 @@ const MATERIAL_KINDS = {
 
 // ===========================================================================
 // 0b. 真实照片 PBR 贴图（assets/bg/tex/<kind>-{albedo,normal,rough}.avif）
-//     就绪时优先于程序化贴图；未就绪/加载失败回退上面的程序化版本。
+//     启动期必须预载成功；未就绪/加载失败 = 场景构建失败（throw）。
+//     例外：water 使用程序化法线（逐帧滚动动画水面，不属于照片材质）。
 // ===========================================================================
 
 const PHOTO_MAP_KINDS = [
@@ -185,18 +160,20 @@ const PHOTO_NORMAL_SCALE = { lacquer: 0.9, ceramic: 0.8, glass: 0.3 };
 /** @type {Map<string, {imgs: {albedo: HTMLImageElement|null, normal: HTMLImageElement|null, rough: HTMLImageElement|null}, ready: boolean, promise: Promise<void>}>} */
 const PHOTO_STATE = new Map();
 let photoPreload = null;
-let photoAllSettled = false;
 
 function canUseImage() {
   return typeof Image !== 'undefined';
 }
 
 function loadPhotoImage(src) {
-  return new Promise((resolve) => {
-    if (!canUseImage()) { resolve(null); return; }
+  return new Promise((resolve, reject) => {
+    if (!canUseImage()) {
+      reject(new Error(`PBR 贴图加载需要 DOM 环境: ${src}`));
+      return;
+    }
     const img = new Image();
     img.onload = () => resolve(img);
-    img.onerror = () => resolve(null);
+    img.onerror = () => reject(new Error(`PBR 贴图加载失败: ${src}`));
     img.src = src;
   });
 }
@@ -210,27 +187,27 @@ function photoKindState(kind) {
     loadPhotoImage(`${PHOTO_MAP_DIR}/${kind}-normal.avif`),
     loadPhotoImage(`${PHOTO_MAP_DIR}/${kind}-rough.avif`),
   ]).then(([albedo, normal, rough]) => {
+    if (!albedo || !normal || !rough) throw new Error(`PBR 贴图集不完整: ${kind}`);
     rec.imgs = { albedo, normal, rough };
-    rec.ready = !!(albedo && normal && rough);
+    rec.ready = true;
   });
   PHOTO_STATE.set(kind, rec);
   return rec;
 }
 
-/** 预载全部真实 PBR 贴图（失败项静默回退程序化；永不 reject） */
+/**
+ * 预载全部真实 PBR 贴图；任一失败即 reject（供包装层报错+重试）。
+ * 失败后清空缓存，允许重试重新加载。
+ */
 export function preloadMaterialTextures() {
   if (!photoPreload) {
-    photoPreload = Promise.all(PHOTO_MAP_KINDS.map((k) => photoKindState(k).promise))
-      .catch(() => {})
-      .then(() => { photoAllSettled = true; });
+    photoPreload = Promise.all(PHOTO_MAP_KINDS.map((k) => photoKindState(k).promise));
+    photoPreload.catch(() => {
+      photoPreload = null;
+      PHOTO_STATE.clear();
+    });
   }
   return photoPreload;
-}
-
-/** 贴图是否仍在加载（stage3d 据此在素材晚到后重建当前场景） */
-export function materialTexturesPending() {
-  if (photoAllSettled) return false;
-  return canUseImage();
 }
 
 function imageTexture(img, repeat, srgb) {
@@ -249,7 +226,7 @@ function imageTexture(img, repeat, srgb) {
 
 function photoTextureSet(kind) {
   const rec = PHOTO_STATE.get(kind);
-  if (!rec?.ready) return null;
+  if (!rec?.ready) throw new Error(`PBR 材质未预载完成: ${kind}`);
   const cfg = MATERIAL_KINDS[kind];
   const repeat = cfg.repeat;
   return {
@@ -268,67 +245,40 @@ function disposeTextureSet(set) {
   set?.roughnessMap?.dispose?.();
 }
 
-/** 取某类材质的三张贴图（缓存；同 kind 共享）：照片 PBR 就绪时优先，否则程序化 */
-export function materialTextureSet(kind = 'stone') {
-  const cfg = MATERIAL_KINDS[kind] || MATERIAL_KINDS.stone;
-  const cached = MATERIAL_TEXTURE_CACHE.get(kind);
-  if (cached?.photo) return cached.set;
-  if (PHOTO_MAP_KINDS.includes(kind)) {
-    const photo = photoTextureSet(kind);
-    if (photo) {
-      disposeTextureSet(cached?.set);
-      MATERIAL_TEXTURE_CACHE.set(kind, { set: photo, photo: true });
-      return photo;
-    }
-  }
-  if (cached) return cached.set;
+/** 程序化水面法线（动画水面例外：`waterFloor` 逐帧滚动 offset）。 */
+function buildWaterTextureSet(cfg) {
   const S = 256;
-  const isStreak = kind === 'wood' || kind === 'metal';
-  const height = isStreak
-    ? streakNoise(S, S, cfg.seed, 30, 0.3)
-    : valueNoise(S, S, cfg.seed, cfg.cells, 5, 0.58);
-  // 补一层细颗粒，避免拉伸模糊
-  const grain = valueNoise(S, S, cfg.seed + 7, 64, 2, 0.5);
-  for (let i = 0; i < height.length; i++) height[i] = Math.min(1, Math.max(0, height[i] * 0.82 + grain[i] * 0.18));
-
-  const albedo = makeCanvas(S, S);
-  const ac = albedo.getContext('2d');
-  const img = ac.createImageData(S, S);
-  const alb = grayTexture(height, S, S, cfg.srgbLo, cfg.srgbHi);
-  img.data.set(alb);
-  ac.putImageData(img, 0, 0);
-
+  const height = valueNoise(S, S, cfg.seed, cfg.cells, 5, 0.58);
   const normal = makeCanvas(S, S);
   const nc = normal.getContext('2d');
   const nData = nc.createImageData(S, S);
   nData.data.set(heightToNormal(height, S, S, cfg.normal));
   nc.putImageData(nData, 0, 0);
-
-  const rough = makeCanvas(S, S);
-  const rc = rough.getContext('2d');
-  const roughData = new Uint8Array(S * S * 4);
-  for (let i = 0; i < S * S; i++) {
-    const v = Math.round(cfg.rough[0] + height[i] * (cfg.rough[1] - cfg.rough[0]));
-    roughData[i * 4] = v;
-    roughData[i * 4 + 1] = v;
-    roughData[i * 4 + 2] = v;
-    roughData[i * 4 + 3] = 255;
-  }
-  const rData = rc.createImageData(S, S);
-  rData.data.set(roughData);
-  rc.putImageData(rData, 0, 0);
-
-  const set = {
-    map: canvasTexture(albedo, cfg.repeat, true),
+  return {
+    map: null,
     normalMap: canvasTexture(normal, cfg.repeat, false),
-    roughnessMap: canvasTexture(rough, cfg.repeat, false),
+    roughnessMap: null,
     metalness: cfg.metal,
+    normalScale: 1,
+    photo: false,
   };
-  MATERIAL_TEXTURE_CACHE.set(kind, { set, photo: false });
+}
+
+/**
+ * 取某类材质的三张贴图（缓存；同 kind 共享）。
+ * 12 类照片 kind 必须已预载，否则 throw；water 走程序化法线（动画水面例外）。
+ */
+export function materialTextureSet(kind = 'stone') {
+  const cfg = MATERIAL_KINDS[kind];
+  if (!cfg) throw new Error(`未知材质类型: ${kind}`);
+  const cached = MATERIAL_TEXTURE_CACHE.get(kind);
+  if (cached) return cached.set;
+  const set = kind === 'water' ? buildWaterTextureSet(cfg) : photoTextureSet(kind);
+  MATERIAL_TEXTURE_CACHE.set(kind, { set, photo: kind !== 'water' });
   return set;
 }
 
-/** PBR 材质：默认带程序化 albedo/normal/roughness；envMapIntensity 打开 IBL 反应 */
+/** PBR 材质：使用已预载的真实照片 albedo/normal/roughness（未就绪即 throw）；envMapIntensity 打开 IBL 反应 */
 export function pbr(color, opts = {}) {
   const kind = opts.kind || 'stone';
   const tex = materialTextureSet(kind);
@@ -407,10 +357,10 @@ function texFromImage(img) {
 /** 版面绘卷 plate 纹理（共享缓存，不要 dispose） */
 export function plateTexture(mode) {
   const path = PLAYFIELD_BG_TEX[mode];
-  if (!path) return null;
+  if (!path) throw new Error(`未知背景 mode: ${String(mode)}`);
   if (plateTexCache.has(path)) return plateTexCache.get(path);
   const img = plateImage(path);
-  if (!img) return null; // 不缓存 null：预热/弱网恢复后再次 setMode 仍可取得纹理
+  if (!img) throw new Error(`绘卷 plate 未预载: ${path}`);
   const tex = texFromImage(img);
   plateTexCache.set(path, tex);
   return tex;
@@ -421,7 +371,7 @@ export function matTexture(name, color = null) {
   const key = color ? `${name}|${color}` : name;
   if (matTexCache.has(key)) return matTexCache.get(key);
   const img = color ? getTintedMaterial(name, color, 0.85) : getMaterialImage(name);
-  if (!img) return null; // 不缓存 null，允许素材晚到后重建
+  if (!img) throw new Error(`背景材质未预载: ${name}`);
   const tex = texFromImage(img);
   matTexCache.set(key, tex);
   return tex;

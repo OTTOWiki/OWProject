@@ -54,7 +54,6 @@ function floatingArt(ctx, { boss = false } = {}) {
   ];
   for (let i = 0; i < (boss ? 7 : 5); i++) {
     const tex = ctx.plateCrop(...crops[i % crops.length]);
-    if (!tex) continue;
     const side = i % 2 ? 1 : -1;
     const p = K.artPanel(tex, {
       x: side * (7 + K.hash01(i * 17) * 8),
