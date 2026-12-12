@@ -6,8 +6,9 @@ import { test, assert, assertEqual } from './assert.js';
 
 function deferred() {
   let resolve;
-  const promise = new Promise((r) => { resolve = r; });
-  return { promise, resolve };
+  let reject;
+  const promise = new Promise((yes, no) => { resolve = yes; reject = no; });
+  return { promise, resolve, reject };
 }
 
 function makeGain() {
@@ -65,8 +66,9 @@ test('playTrack：加载期间换曲时只有最后一次请求启动 source', a
   };
 
   const first = engine.playTrack('s1_mid');
+  for (let i = 0; i < 8 && calls.length < 1; i++) await Promise.resolve();
+  assertEqual(calls[0], 's1_mid', '首曲应在换曲前已进入加载');
   const second = engine.playTrack('s1_boss');
-  // 两个请求都走过 await ensure 之后才会进入 loadAudioBuffer
   for (let i = 0; i < 8 && calls.length < 2; i++) await Promise.resolve();
   assertEqual(calls.join(','), 's1_mid,s1_boss');
 
@@ -78,6 +80,44 @@ test('playTrack：加载期间换曲时只有最后一次请求启动 source', a
   assertEqual(started.length, 1, '只应启动最新请求的循环源');
   assertEqual(started[0].buffer.duration, 120, '启动的应是后请求的曲目');
   assertEqual(engine.currentId, 's1_boss');
+});
+
+test('stopMusic 撤销尚在准备音频环境的播放请求', async () => {
+  const { engine, started } = makeEngine();
+  const ready = deferred();
+  engine._ensureSafe = () => ready.promise;
+  const pending = engine.playTrack('s1_mid');
+  engine.stopMusic(0);
+  ready.resolve(true);
+  await pending;
+  assertEqual(started.length, 0);
+  assertEqual(engine._pendingTrackId, null);
+  assertEqual(engine.currentId, null);
+});
+
+test('stopMusic 撤销加载中曲目，迟到成功与失败均不重播', async () => {
+  for (const shouldFail of [false, true]) {
+    const { engine, started } = makeEngine();
+    const loading = deferred();
+    let loadingStarted = false;
+    engine.loadAudioBuffer = () => { loadingStarted = true; return loading.promise; };
+    const pending = engine.playTrack('s1_mid');
+    for (let i = 0; i < 8 && !loadingStarted; i++) await Promise.resolve();
+    assert(loadingStarted, '停止前应已发起音频加载');
+    engine.stopMusic(0);
+    const warn = console.warn;
+    console.warn = () => {};
+    try {
+      if (shouldFail) loading.reject(new Error('offline'));
+      else loading.resolve(buffer(120));
+      await pending;
+    } finally {
+      console.warn = warn;
+    }
+    assertEqual(started.length, 0);
+    assertEqual(engine._pendingTrackId, null);
+    assertEqual(engine.currentId, null);
+  }
 });
 
 test('_pruneAudioBufferCache：解码缓存只保留当前与上一首', () => {

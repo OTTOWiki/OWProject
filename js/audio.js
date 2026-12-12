@@ -247,6 +247,12 @@ export class AudioEngine {
   }
 
   stopMusic(fade = 0.4) {
+    this._playReq += 1;
+    this._pendingTrackId = null;
+    this._stopCurrentMusic(fade);
+  }
+
+  _stopCurrentMusic(fade) {
     if (!this.ctx) return;
 
     const src = this._audioSourceNode;
@@ -271,19 +277,17 @@ export class AudioEngine {
 
   async playTrack(id) {
     if (!this.enabled) return;
-    if (!(await this._ensureSafe())) return;
     const musicId = id || 's1_mid';
+    if (!AUDIO_FILE_MAP[musicId]) return;
+    const req = ++this._playReq;
+    if (!(await this._ensureSafe()) || req !== this._playReq) return;
     if (this.currentId === musicId) {
       this._pendingTrackId = null;
       return;
     }
 
-    if (!AUDIO_FILE_MAP[musicId]) return;
-
-    // 加载期间可能已经换了下一首：只有最新请求允许启动 source，
-    // 否则两个请求都会起循环源，先起的那个不再被 stopMusic 跟踪（BGM 叠放/错曲）。
-    const req = ++this._playReq;
-    this.stopMusic(0.25);
+    // 换曲只淡出旧 source；公开 stopMusic 则同时撤销所有未完成的播放意图。
+    this._stopCurrentMusic(0.25);
 
     let audioBuf;
     try {
