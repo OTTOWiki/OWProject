@@ -1,15 +1,14 @@
 import {
   MANUAL_CHAPTERS, displayKey, DEFAULT_KEYS, DEFAULT_SETTINGS,
-  BALANCE, DIFFICULTIES, DIFFICULTY_ORDER, MENU_REPEAT,
+  DIFFICULTIES, DIFFICULTY_ORDER, MENU_REPEAT,
 } from './config.js';
 import { createRepeatScheduler } from './menuRepeat.js';
 import {
   loadKeys, saveKeys, loadSettings, saveSettings,
-  loadPracticePrefs, savePracticePrefs,
-  loadPracticeBest, loadNomissProgress,
+  loadNomissProgress,
 } from './storage.js';
 import { RESERVED_BIND_CODES } from './input.js';
-import { stageSelectEntries, practiceChapterGroups } from './stages/index.js';
+import { stageSelectEntries } from './stages/index.js';
 import { stageSelectStartMode, isExtraRestrictedMode, extraDifficultyIds } from './startMode.js';
 import {
   handleListScreen,
@@ -19,7 +18,7 @@ import {
   adjustFocusItem,
   activateFocusItem,
   clampIndex,
-  wrapIndex,
+  itemIndex, focusItem, nativeActivation, screenMotion,
   highlightButtons,
   isConfirm,
   isBack,
@@ -32,7 +31,9 @@ import { HistoryScreen } from './historyScreen.js';
 import { SettingsForm } from './settingsForm.js';
 import { RankingScreen } from './rankingScreen.js';
 import { ReplayScreen } from './replayScreen.js';
-import { loadImage } from './assets.js';
+import { PracticeForm } from './practiceForm.js';
+import { SceneCurtain } from './sceneCurtain.js';
+import { SelectionMotion } from './selectionMotion.js';
 
 function isCoarsePointer() {
   return typeof window !== 'undefined'
@@ -61,17 +62,14 @@ const UI_ACTION_HANDLERS = {
     ui.pendingStart = { startChapter: 1, mode: 'story' };
     ui.modeIndex = 0;
     ui.modeBandAngle = 0;
-    ui._difficultyBackTarget = 'mode';
     ui.playerIndex = 0;
     ui.show('mode');
   },
   'extra-start'(ui) {
     ui.pendingStart = { startChapter: ui._extraStartChapter(), mode: 'extra' };
-    ui._difficultyBackTarget = 'menu';
     ui.show('difficulty');
   },
   'stage-select'(ui) {
-    ui._difficultyBackTarget = 'stage';
     ui.show('stage');
   },
   manual(ui) {
@@ -79,7 +77,6 @@ const UI_ACTION_HANDLERS = {
   },
   history(ui) {
     ui.show('history');
-    ui.history.load();
   },
   'history-refresh'(ui) {
     ui.history.load(true);
@@ -95,10 +92,6 @@ const UI_ACTION_HANDLERS = {
   },
   settings(ui) {
     ui.settingsReturn = null;
-    ui.binding = null;
-    document.querySelectorAll('.key-row').forEach((r) => r.classList.remove('listening'));
-    ui.refreshSettingsForm();
-    ui.refreshKeyLabels();
     ui.show('settings');
   },
   'key-config'(ui) {
@@ -108,26 +101,14 @@ const UI_ACTION_HANDLERS = {
     ui.show('practice');
   },
   'practice-start'(ui) {
-    const rawLives = document.getElementById('practice-lives').value.trim();
-    // 空/非法回落 2；有效值下限 0、不封顶（number 输入的 value 为空串时不能当 0）
-    const parsedLives = rawLives === '' ? NaN : Number(rawLives);
-    const lives = Number.isFinite(parsedLives) ? Math.max(0, Math.floor(parsedLives)) : 2;
-    const unstable = document.getElementById('practice-unstable').checked;
-    ui.pendingStart = {
-      startChapter: ui.practiceChapterId,
-      mode: 'practice',
-      lives,
-      unstable,
-      singleChapter: true,
-    };
-    ui.pendingDifficulty = ui.practiceDiffId;
-    ui._playerBackTarget = 'practice';
+    ui.pendingStart = ui.practice.startOptions();
+    ui.pendingDifficulty = ui.practice.diffId;
     ui.playerIndex = 0;
     ui.show('player');
   },
   'settings-reset'(ui) {
     const next = saveSettings({ ...DEFAULT_SETTINGS });
-    ui.refreshSettingsForm();
+    ui.settingsForm.refresh();
     ui.onSettingsChange?.(next);
     // 对局暂停中同样不允许改键（见 _initKeys）：只恢复通用设置，键位回主菜单再恢复
     if (ui.settingsReturn) {
@@ -154,30 +135,23 @@ const UI_ACTION_HANDLERS = {
     ui.show('menu');
   },
   'back-difficulty'(ui) {
-    if (ui._difficultyBackTarget === 'mode') ui.show('mode');
-    else if (ui._difficultyBackTarget === 'stage') ui.show('stage');
-    else ui.show('menu');
+    ui.show(ui._difficultyBackTarget);
   },
   'back-diff'(ui) {
-    if (ui._playerBackTarget === 'practice' || ui.pendingStart?.mode === 'practice') {
-      ui.show('practice');
-    } else {
-      ui.show('difficulty');
-    }
+    ui.show(ui.pendingStart.mode === 'practice' ? 'practice' : 'difficulty');
   },
 };
 
 export class UI {
-  constructor({ onStartGame, onSettingsChange, audio, onPlayReplay }) {
+  constructor({ onStartGame, onSettingsChange, audio, onPlayReplay, onFatal }) {
     this.onStartGame = onStartGame;
     this.onSettingsChange = onSettingsChange || null;
-    this.onPlayReplay = onPlayReplay || null;
     this.audio = audio;
     this.menuIndex = 0;
     this.menuEntering = false;
     this._menuAnimations = [];
     this._menuAnimationGeneration = 0;
-    this._menuStarted = false;
+    this.activeScreen = null;
     this._menuHeldConfirm = null;
     this._menuSkipPointer = null;
     /** H9：菜单按住重复（与 OS 连发解耦） */
@@ -198,16 +172,7 @@ export class UI {
     this.practiceIndex = 0;
     this.settingsIndex = 0;
     this._difficultyBackTarget = 'menu';
-    this._playerBackTarget = 'difficulty';
-    this._selectionTransition = null;
-    this._sceneMaskSerial = 0;
-    /** 与 assets.preloadArtAssets 共享缓存（启动预载必须成功；未就绪即 throw） */
-    this._sceneMaskImage = loadImage('assets/ui/scene-wipe-mask.avif');
-    this._playerConfirmTransition = null;
-    /** 练习：所选章节 id（默认第 1 章） */
-    this.practiceChapterId = 1;
-    /** 练习：所选难度 id（DIFFICULTIES，默认 normal） */
-    this.practiceDiffId = 'normal';
+    this.curtain = new SceneCurtain(onFatal);
     /** 从暂停菜单进入设置时的返回回调 */
     this.settingsReturn = null;
     this.settingsForm = new SettingsForm({
@@ -234,32 +199,32 @@ export class UI {
 
     this.history = new HistoryScreen({
       audio,
-      isActive: () => !!this.screens.history?.classList.contains('active'),
+      isActive: () => this.activeScreen === 'history',
       onBack: () => this._action('back'),
     });
 
     this.ranking = new RankingScreen({
       audio,
-      isActive: () => !!this.screens.ranking?.classList.contains('active'),
+      isActive: () => this.activeScreen === 'ranking',
       onBack: () => this._action('back'),
     });
 
     this.replay = new ReplayScreen({
       audio,
-      isActive: () => !!this.screens.replay?.classList.contains('active'),
+      isActive: () => this.activeScreen === 'replay',
       onBack: () => this._action('back'),
-      onPlay: (replayId) => this.onPlayReplay?.(replayId),
+      onPlay: onPlayReplay,
     });
 
-    this._navHandlers = this._buildNavHandlers();
+    this.motion = new SelectionMotion(this.screens, name => this._prepareSelection(name), name => this._activate(name));
 
     this._initManual();
     this._initStageGrid();
-    this._initPractice();
+    this.practice = new PracticeForm(audio);
     this._initMode();
-    this._initDifficulty();
     this._initKeys();
     this.settingsForm.init();
+    this._navHandlers = this._buildNavHandlers();
     this._bindClicks();
     this._bindKeyboardNav();
     this.refreshKeyLabels();
@@ -271,18 +236,62 @@ export class UI {
     this.audio.sfx(name);
   }
 
-  _activeScreenName() {
-    for (const [name, el] of Object.entries(this.screens)) {
-      if (el?.classList.contains('active')) return name;
-    }
-    return null;
-  }
-
-  /**
-   * 屏描述符 → keydown。
-   * 列表：handleListScreen；表单：handleFormScreen。
-   */
+  /** 焦点和按键使用同一项表。键盘移动时对齐真实焦点；Tab/指针只更新下标。 */
   _buildNavHandlers() {
+    const bind = (screen, key, getItems, highlight, handle, back = 'back') => {
+      const root = this.screens[screen];
+      const select = (index, dir) => {
+        if (screen === 'mode' && this[key] !== index) {
+          this.modeBandAngle += (dir || Math.sign(index - this[key])) * 180;
+        }
+        this[key] = index;
+      };
+      root.addEventListener('focusin', ({ target }) => {
+        const items = getItems();
+        const index = itemIndex(items, target);
+        if (index < 0 || index === this[key]) return;
+        select(index);
+        highlight(items);
+      });
+      return (e) => {
+        const items = getItems();
+        handle(e, {
+          items,
+          getItems: () => items,
+          index: this[key],
+          setIndex: i => select(i, isNavRight(e) || isNavNext(e) ? 1 : -1),
+          highlight: () => {
+            highlight(items);
+            if (!root.inert) focusItem(items[this[key]]);
+          },
+          onBack: () => this._action(back),
+          sfx: n => this._sfx(n),
+        });
+      };
+    };
+    const form = (mode, key, getItems) => bind(mode, key, getItems,
+      items => this._highlightForm(items, this[key]), (e, nav) => handleFormScreen(e, {
+        ...nav, mode,
+        adjustItem: (item, dir, mods) => {
+          if (mode === 'practice' && this.practice.adjust(item.type, dir)) return;
+          adjustFocusItem(item, dir, mods, {
+            sfx: nav.sfx, adjustFps: (d, m) => this.settingsForm.adjustFps(d, m),
+          });
+        },
+        activateItem: item => activateFocusItem(item, {
+          sfx: nav.sfx,
+          toggleFps: () => { this.settingsForm.toggleFpsUnlimited(); this._sfx('ok'); },
+        }),
+      }));
+    this.screens.history.addEventListener('focusin', ({ target }) => {
+      const h = this.history;
+      const row = h._listButtons().indexOf(target);
+      const action = h._actionButtons().indexOf(target);
+      if (row >= 0) { h.index = row; h.focus = 'list'; }
+      else if (action >= 0) { h.actionIndex = action; h.focus = 'actions'; }
+      else return;
+      h.highlight();
+    });
     return {
       menu: (e) => handleListScreen(e, {
         getItems: () => [...document.querySelectorAll('#main-menu-nav .menu-btn')],
@@ -298,88 +307,33 @@ export class UI {
           this._action('back');
         }
       },
-      mode: (e) => {
-        const dir = (isNavNext(e) || isNavRight(e)) ? 1 : (isNavPrev(e) || isNavLeft(e)) ? -1 : 0;
-        handleListScreen(e, {
-          getItems: () => this._modeItems(),
-          index: this.modeIndex,
-          setIndex: (i) => {
-            if (dir) this.modeBandAngle += dir * 180;
-            this.modeIndex = i;
-          },
-          highlight: () => this._highlightMode(),
-          onBack: () => this._action('back-mode'),
-          sfx: (n) => this._sfx(n),
-          useHorizontal: true,
-        });
+      mode: bind('mode', 'modeIndex', () => this._modeItems(), () => this._highlightMode(), handleListScreen, 'back-mode'),
+      difficulty: bind('difficulty', 'diffIndex', () => this._diffItems(), () => this._highlightDiff(), handleListScreen, 'back-difficulty'),
+      player: bind('player', 'playerIndex', () => this._playerItems(), () => this._highlightPlayer(), handleListScreen, 'back-diff'),
+      stage: bind('stage', 'stageIndex', () => this._stageItems(), () => this._highlightStage(),
+        (e, nav) => handleStageGridKey(e, {
+          ...nav, onConfirm: () => nav.items[nav.index].el.click(), gridEl: document.getElementById('stage-grid'),
+        })),
+      practice: form('practice', 'practiceIndex', () => this.practice.items()),
+      settings: form('settings', 'settingsIndex', () => this.settingsForm.items),
+      manual: bind('manual', 'manualIndex', () => this._manualItems(), () => this._highlightManual(), handleManualKey),
+      history: (e) => {
+        const h = this.history;
+        if (h.handleKey(e) && (isNavNext(e) || isNavPrev(e) || isNavLeft(e) || isNavRight(e))) {
+          const button = h.focus === 'list' ? h._listButtons()[h.index] : h._actionButtons()[h.actionIndex];
+          button?.focus({ preventScroll: true });
+        }
       },
-      difficulty: (e) => handleListScreen(e, {
-        getItems: () => this._diffItems(),
-        index: this.diffIndex,
-        setIndex: (i) => { this.diffIndex = i; },
-        highlight: () => this._highlightDiff(),
-        onBack: () => this._action('back-difficulty'),
-        sfx: (n) => this._sfx(n),
-      }),
-      player: (e) => handleListScreen(e, {
-        getItems: () => this._playerItems(),
-        index: this.playerIndex,
-        setIndex: (i) => { this.playerIndex = i; },
-        highlight: () => this._highlightPlayer(),
-        onBack: () => this._action('back-diff'),
-        sfx: (n) => this._sfx(n),
-      }),
-      stage: (e) => {
-        const items = this._stageItems();
-        handleStageGridKey(e, {
-          items,
-          index: this.stageIndex,
-          setIndex: (i) => { this.stageIndex = i; },
-          highlight: () => this._highlightStage(),
-          onConfirm: () => items[this.stageIndex]?.el?.click(),
-          onBack: () => this._action('back'),
-          sfx: (n) => this._sfx(n),
-          gridEl: document.getElementById('stage-grid'),
-        });
+      ranking: (e) => {
+        const focused = document.activeElement;
+        const tabs = focused.closest('#ranking-diffs');
+        if (tabs && (isNavLeft(e) || isNavRight(e))) {
+          // Tab 只移焦点，不重绘列表；方向键从聚焦的标签开始切换。
+          this.ranking.diffIndex = [...tabs.children].indexOf(focused);
+          this.ranking.handleKey(e);
+          tabs.children[this.ranking.diffIndex]?.focus({ preventScroll: true });
+        } else this.ranking.handleKey(e);
       },
-      practice: (e) => handleFormScreen(e, {
-        mode: 'practice',
-        getItems: () => this._practiceItems(),
-        index: this.practiceIndex,
-        setIndex: (i) => { this.practiceIndex = i; },
-        highlight: () => this._highlightPractice(),
-        adjustItem: (item, dir, mods) => this._adjustFocusItem(item, dir, mods),
-        activateItem: (item) => this._activateFocusItem(item),
-        onBack: () => this._action('back'),
-        sfx: (n) => this._sfx(n),
-      }),
-      settings: (e) => handleFormScreen(e, {
-        mode: 'settings',
-        getItems: () => this._settingsItems(),
-        index: this.settingsIndex,
-        setIndex: (i) => { this.settingsIndex = i; },
-        highlight: () => this._highlightSettings(),
-        adjustItem: (item, dir, mods) => this._adjustFocusItem(item, dir, mods),
-        activateItem: (item) => this._activateFocusItem(item),
-        onBack: () => {
-          this.binding = null;
-          document.querySelectorAll('.key-row').forEach((r) => r.classList.remove('listening'));
-          this._action('back');
-        },
-        sfx: (n) => this._sfx(n),
-      }),
-      manual: (e) => {
-        const items = this._manualItems();
-        handleManualKey(e, {
-          items,
-          index: this.manualIndex,
-          setIndex: (i) => { this.manualIndex = i; },
-          highlight: () => this._highlightManual(),
-          onBack: () => this._action('back'),
-        });
-      },
-      history: (e) => this.history.handleKey(e),
-      ranking: (e) => this.ranking.handleKey(e),
       replay: (e) => this.replay.handleKey(e),
     };
   }
@@ -405,13 +359,14 @@ export class UI {
     if (!list) return;
     [...list.querySelectorAll('.mode-btn')].forEach((btn, index) => {
       btn.addEventListener('click', () => {
-        if ((this._selectionTransition && !this._selectionDispatch) || this._playerConfirmTransition) return;
+        if (this.curtain.busy || this.motion.playerFlash) return;
         const wasSelected = index === this.modeIndex;
         const dir = wasSelected ? 0 : index > this.modeIndex ? 1 : -1;
         this.modeIndex = index;
         this.modeBandAngle += dir * 180;
         this._highlightMode();
         if (isCoarsePointer() && !wasSelected) {
+          btn.focus({ preventScroll: true });
           this._sfx('select');
           return;
         }
@@ -426,7 +381,6 @@ export class UI {
     this.pendingStart = mode === 'nomiss'
       ? { startChapter: loadNomissProgress() ?? 1, mode: 'nomiss' }
       : { startChapter: 1, mode: 'story' };
-    this._difficultyBackTarget = 'mode';
     this.show('difficulty');
   }
 
@@ -457,10 +411,6 @@ export class UI {
     return DIFFICULTY_ORDER;
   }
 
-  _initDifficulty() {
-    this._rebuildDifficulty();
-  }
-
   _rebuildDifficulty() {
     const list = document.getElementById('diff-list');
     list.innerHTML = '';
@@ -482,17 +432,17 @@ export class UI {
         <div class="diff-desc">${d.desc}</div>
       `;
       btn.addEventListener('click', () => {
-        if (this._selectionTransition && !this._selectionDispatch) return;
+        if (this.curtain.busy || this.motion.playerFlash) return;
         const wasSelected = this.diffIndex === i;
         this.pendingDifficulty = id;
         this.diffIndex = i;
         this._highlightDiff();
         if (isCoarsePointer() && !wasSelected) {
+          btn.focus({ preventScroll: true });
           this._sfx('select');
           return;
         }
         this._sfx('ok');
-        this._playerBackTarget = 'difficulty';
         this.show('player');
       });
       list.appendChild(btn);
@@ -575,7 +525,6 @@ export class UI {
         this._sfx('ok');
         this.stageIndex = i;
         this._highlightStage();
-        this._difficultyBackTarget = 'stage';
         this.pendingStart = {
           startChapter: s.startChapter,
           mode: stageSelectStartMode(s.id),
@@ -584,188 +533,6 @@ export class UI {
       });
       grid.appendChild(btn);
     }
-  }
-
-  _initPractice() {
-    this._practiceStages = practiceChapterGroups();
-    this._practiceStageKeys = this._practiceStages.map((g) => String(g.chapters[0].stageKey));
-
-    const diffBox = document.getElementById('practice-diffs');
-    if (diffBox) {
-      diffBox.innerHTML = '';
-      for (const id of DIFFICULTY_ORDER) {
-        const d = DIFFICULTIES[id];
-        const tab = document.createElement('button');
-        tab.type = 'button';
-        tab.className = 'ptab';
-        tab.dataset.diff = id;
-        tab.role = 'radio';
-        tab.setAttribute('aria-checked', 'false');
-        tab.style.setProperty('--dc', d.color);
-        tab.textContent = `${d.rank} ${d.name}`;
-        tab.addEventListener('click', () => this._selectPracticeDiff(id));
-        diffBox.appendChild(tab);
-      }
-    }
-    const stageBox = document.getElementById('practice-stages');
-    if (stageBox) {
-      stageBox.innerHTML = '';
-      this._practiceStages.forEach((g, i) => {
-        const chip = document.createElement('button');
-        chip.type = 'button';
-        chip.className = 'ptab';
-        chip.dataset.stage = this._practiceStageKeys[i];
-        chip.role = 'radio';
-        chip.setAttribute('aria-checked', 'false');
-        chip.textContent = g.label;
-        chip.addEventListener('click', () => this._selectPracticeStage(this._practiceStageKeys[i]));
-        stageBox.appendChild(chip);
-      });
-    }
-    this._restorePracticePrefs();
-    this._rebuildPracticeChapters();
-    const unstableCb = document.getElementById('practice-unstable');
-    const unstableVal = document.getElementById('practice-unstable-val');
-    const syncUnstableLabel = () => {
-      if (unstableVal) unstableVal.textContent = unstableCb?.checked ? '开启' : '关闭';
-    };
-    unstableCb?.addEventListener('change', syncUnstableLabel);
-    syncUnstableLabel();
-    this._refreshPracticeChapter();
-    this._refreshPracticeStage();
-    this._refreshPracticeDiff();
-  }
-
-  /** 恢复上次选择（难度/关卡/章节）；无存档或数据失效回落默认 */
-  _restorePracticePrefs() {
-    this.practiceDiffId = 'normal';
-    this.practiceStageKey = this._practiceStageKeys[0] ?? null;
-    this.practiceChapterId = this._practiceStages[0]?.chapters[0]?.id ?? 1;
-    const prefs = loadPracticePrefs();
-    if (!prefs) return;
-    if (DIFFICULTY_ORDER.includes(prefs.diff)) this.practiceDiffId = prefs.diff;
-    const stageIdx = this._practiceStages.findIndex((g) => g.chapters.some((c) => c.id === prefs.chapter));
-    if (stageIdx >= 0) {
-      this.practiceStageKey = this._practiceStageKeys[stageIdx];
-      this.practiceChapterId = prefs.chapter;
-    }
-  }
-
-  /** 只渲染当前关卡的章节列表（短列表，无需整表滚动） */
-  _rebuildPracticeChapters() {
-    const list = document.getElementById('practice-chapter-list');
-    if (!list) return;
-    list.innerHTML = '';
-    const stage = this._practiceStages.find(
-      (g) => String(g.chapters[0].stageKey) === this.practiceStageKey,
-    ) || this._practiceStages[0];
-    for (const ch of stage?.chapters || []) {
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'pc-item';
-      btn.dataset.id = ch.id;
-      btn.role = 'option';
-      btn.setAttribute('aria-selected', 'false');
-      btn.innerHTML = `#${ch.id} ${ch.name}<span class="pc-best"></span>`;
-      btn.addEventListener('click', () => this._selectPracticeChapter(ch.id));
-      list.appendChild(btn);
-    }
-    this._refreshPracticeBests();
-  }
-
-  _practiceChapterIds() {
-    return [...document.querySelectorAll('#practice-chapter-list .pc-item')].map((b) => Number(b.dataset.id));
-  }
-
-  _selectPracticeStage(key) {
-    this.practiceStageKey = key;
-    const stage = this._practiceStages.find((g) => String(g.chapters[0].stageKey) === key);
-    this.practiceChapterId = stage?.chapters[0]?.id ?? this.practiceChapterId;
-    this._rebuildPracticeChapters();
-    this._refreshPracticeChapter();
-    this._refreshPracticeStage();
-    this._savePracticePrefs();
-    this._sfx('ok');
-  }
-
-  _cyclePracticeStage(dir) {
-    const keys = this._practiceStageKeys;
-    if (!keys.length) return;
-    const i = keys.indexOf(this.practiceStageKey);
-    this._selectPracticeStage(keys[wrapIndex(i < 0 ? 0 : i + dir, keys.length)]);
-  }
-
-  _refreshPracticeStage() {
-    document.querySelectorAll('#practice-stages .ptab').forEach((b) => {
-      const isSelected = b.dataset.stage === this.practiceStageKey;
-      b.classList.toggle('selected', isSelected);
-      b.setAttribute('aria-checked', String(isSelected));
-    });
-  }
-
-  _selectPracticeChapter(id) {
-    this.practiceChapterId = Number(id);
-    this._refreshPracticeChapter();
-    this._savePracticePrefs();
-    this._sfx('ok');
-  }
-
-  _cyclePracticeChapter(dir) {
-    const ids = this._practiceChapterIds();
-    if (!ids.length) return;
-    const i = ids.indexOf(this.practiceChapterId);
-    this.practiceChapterId = ids[wrapIndex(i < 0 ? 0 : i + dir, ids.length)];
-    this._refreshPracticeChapter();
-    this._savePracticePrefs();
-    this._sfx('ok');
-  }
-
-  _refreshPracticeChapter() {
-    document.querySelectorAll('#practice-chapter-list .pc-item').forEach((b) => {
-      const isSelected = Number(b.dataset.id) === this.practiceChapterId;
-      b.classList.toggle('selected', isSelected);
-      b.setAttribute('aria-selected', String(isSelected));
-    });
-    document.querySelector(`#practice-chapter-list .pc-item[data-id="${this.practiceChapterId}"]`)
-      ?.scrollIntoView?.({ block: 'nearest' });
-    this._refreshPracticeBests();
-  }
-
-  /** 刷新练习章节列表里的各章最佳（当前难度） */
-  _refreshPracticeBests() {
-    const bests = loadPracticeBest();
-    document.querySelectorAll('#practice-chapter-list .pc-item').forEach((b) => {
-      const rec = bests[Number(b.dataset.id)]?.[this.practiceDiffId];
-      const span = b.querySelector('.pc-best');
-      if (!span) return;
-      span.textContent = rec ? `最佳 ${rec.score}${rec.perfect ? ' · NMNB' : ''}` : '';
-    });
-  }
-
-  _selectPracticeDiff(id) {
-    this.practiceDiffId = id;
-    this._refreshPracticeDiff();
-    this._refreshPracticeBests();
-    this._savePracticePrefs();
-    this._sfx('ok');
-  }
-
-  _cyclePracticeDiff(dir) {
-    const i = DIFFICULTY_ORDER.indexOf(this.practiceDiffId);
-    const newId = DIFFICULTY_ORDER[wrapIndex(i < 0 ? 0 : i + dir, DIFFICULTY_ORDER.length)];
-    this._selectPracticeDiff(newId);
-  }
-
-  _refreshPracticeDiff() {
-    document.querySelectorAll('#practice-diffs .ptab').forEach((b) => {
-      const isSelected = b.dataset.diff === this.practiceDiffId;
-      b.classList.toggle('selected', isSelected);
-      b.setAttribute('aria-checked', String(isSelected));
-    });
-  }
-
-  _savePracticePrefs() {
-    savePracticePrefs({ chapter: this.practiceChapterId, diff: this.practiceDiffId });
   }
 
   /** 复用设置页提示行做即时反馈（键位冲突 / 对局中不可改键），到时恢复原文 */
@@ -784,7 +551,7 @@ export class UI {
   _initKeys() {
     document.querySelectorAll('.key-row').forEach((row) => {
       row.addEventListener('click', () => {
-        if (!this.screens.settings?.classList.contains('active')) return;
+        if (this.activeScreen !== 'settings') return;
         // 对局暂停中打开设置：本局键位已参与录像帧编码，中途改键会让录像头的键位表
         // 与已录帧不一致（回放错位），因此限制为回到主菜单后再改。
         if (this.settingsReturn) {
@@ -797,7 +564,7 @@ export class UI {
       });
     });
     window.addEventListener('keydown', (e) => {
-      if (!this.binding || !this.screens.settings?.classList.contains('active')) return;
+      if (!this.binding || this.activeScreen !== 'settings' || document.getElementById('app').inert) return;
       e.preventDefault();
       e.stopImmediatePropagation();
       if (e.code === 'Escape') {
@@ -832,23 +599,8 @@ export class UI {
     document.getElementById('key-item').textContent = displayKey(keys.item);
   }
 
-  _adjustFpsSetting(dir, mods = {}) {
-    this.settingsForm.adjustFps(dir, mods);
-  }
-
-  _toggleFpsUnlimited() {
-    this.settingsForm.toggleFpsUnlimited();
-    this._sfx('ok');
-  }
-
-  refreshSettingsForm() {
-    this.settingsForm.refresh();
-  }
-
   openSettingsFromPause(onBack) {
     this.settingsReturn = typeof onBack === 'function' ? onBack : null;
-    this.refreshSettingsForm();
-    this.refreshKeyLabels();
     this.show('settings');
   }
 
@@ -856,360 +608,39 @@ export class UI {
     document.querySelectorAll('[data-action]').forEach((btn) => {
       btn.addEventListener('click', () => this._action(btn.dataset.action));
     });
+    // 先按点击前的选中态判断两段式触屏，避免 mousedown 提前 focus 导致一次误确认。
+    for (const screen of [this.screens.mode, this.screens.difficulty, this.screens.player]) {
+      screen.addEventListener('mousedown', e => {
+        if (e.target.closest('.mode-btn, .diff-btn, .player-card')) e.preventDefault();
+      });
+    }
     document.querySelectorAll('.player-card').forEach((card) => {
       card.addEventListener('click', () => {
-        if (this._sceneTransition || (this._selectionTransition && !this._selectionDispatch) || this._playerConfirmTransition) return;
+        if (this.curtain.busy || this.motion.playerFlash) return;
         if (!card.classList.contains('current-player')) {
-          this.playerIndex = [...document.querySelectorAll('.player-card')].indexOf(card);
-          this._highlightPlayer();
+          card.focus({ preventScroll: true });
           this._sfx('select');
           return;
         }
-        if (this._selectionTransition) this._finishSelectionForScene('player');
-        this._confirmPlayer(card);
+        this.motion.settle(this.motion.interrupt(), this.screens.player, true);
+        const start = () => this._startGameForPlayer(card);
+        if (this._menuMotionQuery.matches) start();
+        else void this.motion.confirmPlayer(card, start);
       });
     });
   }
 
   _startGameForPlayer(card) {
     this._sfx('ok');
-    const playerId = card.dataset.player;
-    const sourceName = this._activeScreenName();
-    const start = this.pendingStart || { startChapter: 1, mode: 'story' };
-    const begin = (presentation) => {
-      try {
-        return this.onStartGame({
-          playerId, startChapter: start.startChapter, mode: start.mode,
-          lives: start.lives, unstable: start.unstable, singleChapter: start.singleChapter,
-          difficulty: this.pendingDifficulty || 'normal',
-        }, presentation);
-      } catch (error) {
-        if (presentation?.deferLoop) throw error;
-        this._cancelPlayerConfirm();
-        console.error('[game start]', error);
-        this.show(sourceName, true);
-      }
-    };
-    if (this._menuMotionQuery.matches) { this.showGame(); begin(); }
-    else void this._transitionScene('game', begin);
+    this.show('game', presentation => this.onStartGame({
+      ...this.pendingStart,
+      playerId: card.dataset.player,
+      difficulty: this.pendingDifficulty,
+    }, presentation));
   }
-
-  /**
-   * 取场景转场遮罩 sprite。遮罩图由 assets.loadImage 缓存、boot 已 await preloadArtAssets；
-   * 未就绪/合成失败直接 throw（不回退白色矩形）。
-   * @returns {string} 128×128 PNG dataURL
-   */
-  _ensureSceneMaskSprite() {
-    const path = 'assets/ui/scene-wipe-mask.avif';
-    const maskImage = this._sceneMaskImage || loadImage(path);
-    if (!maskImage || !maskImage.complete || !maskImage.naturalWidth || !maskImage.naturalHeight) {
-      throw new Error(`场景转场遮罩未就绪: ${path}；启动预载必须成功`);
-    }
-    if (this._sceneMaskSpriteUrl) return this._sceneMaskSpriteUrl;
-    const tileCanvas = document.createElement('canvas');
-    tileCanvas.width = 64;
-    tileCanvas.height = 64;
-    const tileContext = tileCanvas.getContext('2d', { willReadFrequently: true });
-    if (!tileContext) throw new Error(`场景转场遮罩合成失败: ${path}（canvas 2d 不可用）`);
-    tileContext.drawImage(maskImage, 0, -1, 64, 64);
-    const tilePixels = tileContext.getImageData(0, 0, 64, 64);
-    for (let y = 0; y < 64; y += 1) {
-      const first = (y * 64) * 4 + 3;
-      const last = (y * 64 + 63) * 4 + 3;
-      const edgeAlpha = Math.round((tilePixels.data[first] + tilePixels.data[last]) / 2);
-      tilePixels.data[first] = edgeAlpha;
-      tilePixels.data[last] = edgeAlpha;
-    }
-    tileContext.putImageData(tilePixels, 0, 0);
-
-    const spriteCanvas = document.createElement('canvas');
-    spriteCanvas.width = 128;
-    spriteCanvas.height = 128;
-    const spriteContext = spriteCanvas.getContext('2d');
-    if (!spriteContext) throw new Error(`场景转场遮罩合成失败: ${path}（canvas 2d 不可用）`);
-    spriteContext.drawImage(tileCanvas, 0, 0);
-    spriteContext.drawImage(tileCanvas, 64, 0);
-    spriteContext.drawImage(
-      maskImage,
-      0, maskImage.naturalHeight - 1, maskImage.naturalWidth, 1,
-      0, 63, 128, 65,
-    );
-    this._sceneMaskSpriteUrl = spriteCanvas.toDataURL('image/png');
-    return this._sceneMaskSpriteUrl;
-  }
-
-  async _transitionScene(targetName, onReady) {
-    if (this._sceneTransition) return;
-    const sourceName = this._activeScreenName();
-    const source = this.screens[sourceName];
-    const target = this.screens[targetName];
-    if (!source || !target || source === target) return;
-    // 遮罩是转场主视觉素材：未就绪/合成失败直接报错（boot 预载必须成功），
-    // 不回退白色矩形；校验放在任何 DOM 变更之前，避免留下半成品转场层。
-    const maskSpriteUrl = this._ensureSceneMaskSprite();
-
-    const app = document.getElementById('app');
-    const returning = targetName === 'menu';
-    const scene = {
-      curtain: document.createElement('div'),
-      raf: 0,
-      cancel: null,
-      timers: new Set(),
-      maskSvg: null,
-    };
-    this._sceneTransition = scene;
-    source.inert = true;
-    this._finishMenuEntrance();
-
-    const curtain = scene.curtain;
-    curtain.className = 'scene-curtain';
-    curtain.dataset.phase = 'cover';
-    curtain.dataset.direction = returning ? 'backward' : 'forward';
-    app?.classList.add('scene-transitioning');
-
-    const svgNs = 'http://www.w3.org/2000/svg';
-    const maskId = `scene-wipe-mask-${++this._sceneMaskSerial}`;
-
-    const backgroundProperties = [
-      'backgroundColor', 'backgroundImage', 'backgroundRepeat', 'backgroundPosition',
-      'backgroundSize', 'backgroundAttachment', 'backgroundOrigin', 'backgroundClip',
-      'backgroundBlendMode',
-    ];
-    const copyBackground = (from, to) => {
-      if (!from || !to) return;
-      const style = getComputedStyle(from);
-      backgroundProperties.forEach((property) => { to.style[property] = style[property]; });
-    };
-
-    const menuScreen = this.screens.menu;
-    const menuFar = menuScreen?.querySelector('.menu-far');
-    const gameBackdrop = target.querySelector('.game-backdrop');
-    const backgroundSource = targetName === 'game' ? (gameBackdrop || target) : target;
-    const backdrop = document.createElement('div');
-    backdrop.className = `scene-curtain-backdrop scene-curtain-backdrop-${targetName === 'menu' ? 'menu' : targetName === 'game' ? 'game' : 'selection'}`;
-    copyBackground(backgroundSource, backdrop);
-    if (targetName === 'menu') {
-      const farClone = menuFar?.cloneNode(true);
-      if (farClone) copyBackground(menuFar, farClone);
-      if (farClone) {
-        farClone.removeAttribute('id');
-        farClone.setAttribute('aria-hidden', 'true');
-        backdrop.appendChild(farClone);
-      }
-    } else if (targetName !== 'game') {
-      const originalOverlay = target.querySelector('.menu-bg');
-      const menuBg = originalOverlay?.cloneNode(false);
-      if (menuBg) copyBackground(originalOverlay, menuBg);
-      if (menuBg) {
-        menuBg.removeAttribute('id');
-        menuBg.setAttribute('aria-hidden', 'true');
-        backdrop.appendChild(menuBg);
-      }
-    }
-    curtain.appendChild(backdrop);
-    app?.appendChild(curtain);
-
-    // TH20 screen-space setup: callback root offset (320,240), then one
-    // viewport scale. Each image remains a 128x128 sprite before 3x12 scale.
-    const rootX = 320;
-    const rootY = 240;
-    const addRoot = ([x, y]) => [x + rootX, y + rootY];
-    const coverSpecs = [
-      { from: addRoot([-992, -512]), to: addRoot([160, -87.89502]), rotation: 110, delayFrames: 0 },
-      { from: addRoot([992, -512]), to: addRoot([-96, -161.77138]), rotation: -110, delayFrames: 5 },
-      { from: addRoot([-1056, 0]), to: addRoot([160, 215.32375]), rotation: 100, delayFrames: 10 },
-      { from: addRoot([1088, 0]), to: addRoot([64, 177.81573]), rotation: -100, delayFrames: 15 },
-    ];
-    // C++ event 1 binds script7,8,9,10 to panels 0..3 for reveal.
-    const revealSpecs = [
-      { from: addRoot([160, -328.10498]), to: addRoot([-1024, 96]), rotation: 70, delayFrames: 0 },
-      { from: addRoot([-96, -254.22862]), to: addRoot([1024, 96]), rotation: -70, delayFrames: 5 },
-      { from: addRoot([160, 104.67626]), to: addRoot([-1056, 320]), rotation: 80, delayFrames: 10 },
-      { from: addRoot([-96, 142.18427]), to: addRoot([1088, 320]), rotation: -80, delayFrames: 15 },
-    ];
-    const viewportWidth = Math.max(1, window.innerWidth);
-    const viewportHeight = Math.max(1, window.innerHeight);
-    const logicalScale = Math.max(viewportWidth / 640, viewportHeight / 480);
-    const logicalOriginX = (viewportWidth - 640 * logicalScale) / 2;
-    const logicalOriginY = (viewportHeight - 480 * logicalScale) / 2;
-    const toViewport = ([x, y]) => ({
-      x: logicalOriginX + x * logicalScale,
-      y: logicalOriginY + y * logicalScale,
-    });
-    const frameMs = 1000 / 60;
-    const moveDuration = 30 * frameMs;
-    const phaseDuration = 45 * frameMs;
-    const panelWidthScale = 3;
-    const clamp01 = (value) => Math.max(0, Math.min(1, value));
-    const easeInQuad = (value) => value * value;
-    const panels = [];
-
-    {
-      const maskSvg = document.createElementNS(svgNs, 'svg');
-      maskSvg.classList.add('scene-curtain-mask-defs');
-      maskSvg.setAttribute('aria-hidden', 'true');
-      maskSvg.setAttribute('width', String(viewportWidth));
-      maskSvg.setAttribute('height', String(viewportHeight));
-      maskSvg.setAttribute('viewBox', `0 0 ${viewportWidth} ${viewportHeight}`);
-      const mask = document.createElementNS(svgNs, 'mask');
-      mask.id = maskId;
-      mask.setAttribute('maskUnits', 'userSpaceOnUse');
-      mask.setAttribute('maskContentUnits', 'userSpaceOnUse');
-      mask.setAttribute('x', '0');
-      mask.setAttribute('y', '0');
-      mask.setAttribute('width', String(viewportWidth));
-      mask.setAttribute('height', String(viewportHeight));
-      mask.setAttribute('style', 'mask-type: alpha');
-      maskSvg.appendChild(mask);
-      curtain.appendChild(maskSvg);
-      scene.maskSvg = maskSvg;
-      backdrop.style.webkitMaskImage = `url("#${maskId}")`;
-      backdrop.style.maskImage = `url("#${maskId}")`;
-      backdrop.style.webkitMaskMode = 'alpha';
-      backdrop.style.maskMode = 'alpha';
-      backdrop.style.webkitMaskRepeat = 'no-repeat';
-      backdrop.style.maskRepeat = 'no-repeat';
-      backdrop.style.webkitMaskSize = '100% 100%';
-      backdrop.style.maskSize = '100% 100%';
-
-      for (let index = 0; index < 4; index += 1) {
-        const group = document.createElementNS(svgNs, 'g');
-        const image = document.createElementNS(svgNs, 'image');
-        image.setAttribute('x', '-64');
-        image.setAttribute('y', '-64');
-        image.setAttribute('width', '128');
-        image.setAttribute('height', '128');
-        image.setAttribute('href', maskSpriteUrl);
-        image.setAttribute('preserveAspectRatio', 'none');
-        group.appendChild(image);
-        mask.appendChild(group);
-        panels.push({ group, image });
-      }
-    }
-
-    const prayer = targetName === 'game' ? document.createElement('div') : null;
-    if (prayer) {
-      prayer.className = 'scene-prayer';
-      prayer.setAttribute('role', 'status');
-      prayer.innerHTML = '<strong>少女祈祷中…</strong><span>Now Loading...</span>';
-      curtain.appendChild(prayer);
-    }
-
-    const renderPhase = (kind, elapsed) => {
-      const sampledKind = returning ? (kind === 'cover' ? 'reveal' : 'cover') : kind;
-      const sampledTime = returning ? phaseDuration - elapsed : elapsed;
-      const specs = sampledKind === 'cover' ? coverSpecs : revealSpecs;
-      panels.forEach(({ group }, index) => {
-        const spec = specs[index];
-        const local = clamp01((sampledTime - spec.delayFrames * frameMs) / moveDuration);
-        const eased = easeInQuad(local);
-        const point = toViewport([
-          spec.from[0] + (spec.to[0] - spec.from[0]) * eased,
-          spec.from[1] + (spec.to[1] - spec.from[1]) * eased,
-        ]);
-        group.setAttribute('transform', `translate(${point.x} ${point.y}) rotate(${spec.rotation})`);
-        group.firstElementChild?.setAttribute('transform', `scale(${panelWidthScale * logicalScale} ${12 * logicalScale})`);
-      });
-      if (prayer) prayer.style.opacity = kind === 'reveal'
-        ? String(clamp01(1 - elapsed / 140)) : '1';
-    };
-
-    const runPhase = (kind) => new Promise((resolve) => {
-      let settled = false;
-      const finish = () => {
-        if (settled) return;
-        settled = true;
-        if (scene.raf) cancelAnimationFrame(scene.raf);
-        scene.raf = 0;
-        if (scene.cancel === finish) scene.cancel = null;
-        resolve();
-      };
-      scene.cancel = finish;
-      const started = performance.now();
-      renderPhase(kind, 0);
-      const tick = (now) => {
-        if (settled) return;
-        renderPhase(kind, Math.max(0, now - started));
-        const duration = phaseDuration;
-        if (now - started >= duration) finish();
-        else scene.raf = requestAnimationFrame(tick);
-      };
-      scene.raf = requestAnimationFrame(tick);
-    });
-    const wait = (duration) => new Promise((resolve) => {
-      const timer = window.setTimeout(() => {
-        scene.timers.delete(timer);
-        resolve();
-      }, duration);
-      scene.timers.add(timer);
-    });
-
-    try {
-      await runPhase('cover');
-      if (targetName === 'difficulty') this._rebuildDifficulty();
-      this.show(targetName, true);
-      target.inert = true;
-      if (targetName === 'difficulty') this._fitExtraBand();
-      if (targetName === 'player') this._fitPlayerBand();
-      let release = null;
-      if (targetName === 'game') {
-        curtain.dataset.phase = 'hold';
-        await wait(1500);
-        release = onReady?.({ deferLoop: true }) || null;
-      }
-      curtain.dataset.phase = 'reveal';
-      await runPhase('reveal');
-      release?.();
-    } catch (error) {
-      this._cancelPlayerConfirm();
-      console.error('[scene transition]', error);
-      this.show(sourceName, true);
-    } finally {
-      scene.cancel?.();
-      if (scene.raf) cancelAnimationFrame(scene.raf);
-      scene.timers.forEach((timer) => window.clearTimeout(timer));
-      scene.timers.clear();
-      curtain.remove();
-      this._sceneTransition = null;
-      app?.classList.remove('scene-transitioning');
-      target.inert = !target.classList.contains('active');
-      source.inert = !source.classList.contains('active');
-    }
-  }
-
-  _cancelPlayerConfirm() {
-    const transition = this._playerConfirmTransition;
-    if (!transition) return;
-    this._playerConfirmTransition = null;
-    transition.animations.forEach((animation) => animation.cancel());
-  }
-
-  _confirmPlayer(card) {
-    if (this._playerConfirmTransition) return;
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      this._startGameForPlayer(card);
-      return;
-    }
-    const transition = { animations: [] };
-    this._playerConfirmTransition = transition;
-    const animation = card.animate([
-      { opacity: 1, offset: 0, easing: 'steps(1, end)' },
-      { opacity: 0, offset: .5, easing: 'steps(1, end)' },
-      { opacity: 1, offset: 1 },
-    ], { fill: 'both', duration: 120, iterations: 3 });
-    transition.animations.push(animation);
-    animation.finished.then(() => {
-      if (this._playerConfirmTransition !== transition) return;
-      this._cancelPlayerConfirm();
-      this._startGameForPlayer(card);
-    }).catch(() => {
-      if (this._playerConfirmTransition === transition) this._cancelPlayerConfirm();
-    });
-  }
- 
 
   _action(action) {
-    if (this._sceneTransition) return;
+    if (this.curtain.busy) return;
     // 返回类只播 cancel；确认/进入类播 ok（避免 back 叠两声）
     const isCancel = action.startsWith('back');
     this._sfx(isCancel ? 'cancel' : 'ok');
@@ -1217,95 +648,10 @@ export class UI {
     if (handler) handler(this);
   }
 
-  _practiceItems() {
-    return [
-      { type: 'diffs', el: document.getElementById('practice-diffs'), wrap: null },
-      { type: 'stages', el: document.getElementById('practice-stages'), wrap: null },
-      { type: 'chapters', el: document.getElementById('practice-chapter-list'), wrap: null },
-      // max: null = 左右调值不封顶（练习可自定义任意残机）
-      { type: 'number', el: document.getElementById('practice-lives'), min: 0, max: null, wrap: null },
-      { type: 'checkbox', el: document.getElementById('practice-unstable'), wrap: null },
-      { type: 'button', el: document.querySelector('#screen-practice [data-action="practice-start"]') },
-      { type: 'button', el: document.querySelector('#screen-practice [data-action="back"]') },
-    ].filter((it) => it.el).map((it) => {
-      if (it.type !== 'button') {
-        it.wrap = it.el.closest('.settings-row') || it.el.closest('label') || it.el;
-      }
-      return it;
-    });
-  }
-
-  _settingsItems() {
-    return [
-      { type: 'range', el: document.getElementById('set-music-volume'), wrap: null },
-      { type: 'range', el: document.getElementById('set-bullet-opacity'), wrap: null },
-      { type: 'fps', el: document.getElementById('set-fps-limit'), wrap: null },
-      { type: 'checkbox', el: document.getElementById('set-shot-toggle'), wrap: null },
-      { type: 'keybind', el: document.querySelector('#key-list .key-row[data-bind="shot"]') },
-      { type: 'keybind', el: document.querySelector('#key-list .key-row[data-bind="bomb"]') },
-      { type: 'keybind', el: document.querySelector('#key-list .key-row[data-bind="item"]') },
-      { type: 'button', el: document.querySelector('#screen-settings [data-action="settings-reset"]') },
-      { type: 'button', el: document.querySelector('#screen-settings [data-action="back"]') },
-    ].filter((it) => it.el).map((it) => {
-      if (it.type === 'range' || it.type === 'checkbox' || it.type === 'fps') {
-        it.wrap = it.el.closest('.settings-row') || it.el.closest('label') || it.el;
-      }
-      return it;
-    });
-  }
-
-  _highlightPractice() {
-    const items = this._practiceItems();
-    if (!items.length) return;
-    this.practiceIndex = clampIndex(this.practiceIndex, items.length);
-    items.forEach((it, i) => {
-      const on = i === this.practiceIndex;
-      it.el.classList.toggle('selected', on && (it.type === 'button' || it.type === 'keybind'));
-      it.wrap?.classList.toggle('selected', on);
-    });
-    const cur = items[this.practiceIndex];
-    (cur?.wrap || cur?.el)?.scrollIntoView?.({ block: 'nearest' });
-  }
-
-  _highlightSettings() {
-    const items = this._settingsItems();
-    if (!items.length) return;
-    this.settingsIndex = clampIndex(this.settingsIndex, items.length);
-    items.forEach((it, i) => {
-      const on = i === this.settingsIndex;
-      if (it.type === 'button' || it.type === 'keybind') {
-        it.el.classList.toggle('selected', on);
-      }
-      it.wrap?.classList.toggle('selected', on);
-    });
-    const cur = items[this.settingsIndex];
-    (cur?.wrap || cur?.el)?.scrollIntoView?.({ block: 'nearest' });
-  }
-
-  _adjustFocusItem(item, dir, mods = {}) {
-    if (item?.type === 'diffs') {
-      this._cyclePracticeDiff(dir);
-      return true;
-    }
-    if (item?.type === 'stages') {
-      this._cyclePracticeStage(dir);
-      return true;
-    }
-    if (item?.type === 'chapters') {
-      this._cyclePracticeChapter(dir);
-      return true;
-    }
-    return adjustFocusItem(item, dir, mods, {
-      sfx: (n) => this._sfx(n),
-      adjustFps: (d, m) => this._adjustFpsSetting(d, m),
-    });
-  }
-
-  _activateFocusItem(item) {
-    activateFocusItem(item, {
-      sfx: (n) => this._sfx(n),
-      toggleFps: () => this._toggleFpsUnlimited(),
-    });
+  _highlightForm(items, index) {
+    items.forEach(({ wrap, el }, i) => (wrap || el).classList.toggle('selected', i === index));
+    const current = items[index];
+    (current.wrap || current.el).scrollIntoView({ block: 'nearest' });
   }
 
   _bindKeyboardNav() {
@@ -1353,27 +699,19 @@ export class UI {
       this._menuRepeat.stop();
     });
     window.addEventListener('keydown', (e) => {
-      if (this._sceneTransition) { e.preventDefault(); e.stopImmediatePropagation(); return; }
-      if (this._selectionTransition || this._playerConfirmTransition) {
+      // 致命错误面板在 #app 外；横竖屏门禁不能吞掉原生重载操作。
+      if (e.target?.id === 'fatal-reload') return;
+      if (document.getElementById('app')?.inert) {
         e.preventDefault();
         e.stopImmediatePropagation();
-        const transition = this._selectionTransition;
-        if (transition) {
-          if (e.repeat) return;
-          const forward = transition.direction * (transition.reversed ? -1 : 1) > 0;
-          if (forward ? isBack(e) : isConfirm(e)) this._reverseSelectionTransition();
-          else if (!transition.moving) {
-            if (isConfirm(e)) transition.animations.forEach(animation => animation.finish());
-          } else {
-            const endpoint = transition.reversed ? transition.fromName : transition.toName;
-            this._selectionDispatch = endpoint;
-            try { this._navHandlers[endpoint]?.(e); }
-            finally { this._selectionDispatch = null; }
-          }
-        } else if (isBack(e)) { this._cancelPlayerConfirm(); this._action('back-diff'); }
         return;
       }
-      const name = this._activeScreenName();
+      if (this.curtain.busy) { e.preventDefault(); e.stopImmediatePropagation(); return; }
+      if (this.motion.busy) {
+        this.motion.handleKey(e, (name, key) => this._navHandlers[name](key), () => this._action('back-diff'));
+        return;
+      }
+      const name = this.activeScreen;
       if (!name || name === 'game') return;
       if (name === 'menu' && menu.inert) return;
 
@@ -1409,6 +747,8 @@ export class UI {
           this._finishMenuEntrance();
         }
       }
+      // 瞬时切屏后，浏览器下一次焦点更新前的按键仍可能发往已隐藏的按钮。
+      if (nativeActivation(e) && this.screens[name].contains(e.target)) return;
       this._navHandlers[name]?.(e);
 
       // 设置屏的左右是调值：允许单次调整，不进入自动重复，避免连续写盘
@@ -1427,11 +767,9 @@ export class UI {
   /** 定时器驱动的菜单重复：屏幕/转场/抓键变化时立即停止 */
   _repeatNav(screen, code) {
     const stop = () => this._menuRepeat.stop();
-    if (this._activeScreenName() !== screen) return stop();
-    if (this._sceneTransition || this._selectionTransition || this._playerConfirmTransition) return stop();
+    if (this.activeScreen !== screen || this.curtain.busy || this.motion.busy) return stop();
     if (screen === 'menu' && (this.menuEntering || this.screens.menu?.inert)) return stop();
     if (screen === 'settings' && this.binding) return stop();
-    const before = this._activeScreenName();
     this._navHandlers[screen]?.({
       code,
       repeat: true,
@@ -1439,7 +777,7 @@ export class UI {
       preventDefault() {},
       stopImmediatePropagation() {},
     });
-    if (this._activeScreenName() !== before) stop();
+    if (this.activeScreen !== screen) stop();
   }
 
   _highlightMenu(list, focus = true) {
@@ -1462,7 +800,6 @@ export class UI {
 
   _enterMenu() {
     this._finishMenuEntrance();
-    this._menuStarted = true;
     this._highlightMenu([...document.querySelectorAll('#main-menu-nav .menu-btn')]);
     if (this._menuMotionQuery.matches) return;
     this.menuEntering = true;
@@ -1496,238 +833,6 @@ export class UI {
     band.style.height = `${text.offsetHeight}px`;
   }
 
-  _reverseSelectionTransition() {
-    const transition = this._selectionTransition;
-    if (!transition) return;
-    if (!transition.moving) {
-      this._cancelSelectionTransition({ restore: true });
-      return;
-    }
-    transition.reversed = !transition.reversed;
-    const frames = transition.segments.map(({ el, start }) => {
-      const style = getComputedStyle(el);
-      return Object.fromEntries(Object.keys(start).map(key => [key, style.getPropertyValue(key)]));
-    });
-    transition.generation += 1;
-    transition.animations.forEach(animation => animation.cancel());
-    transition.animations = transition.segments.map((segment, index) => segment.el.animate([
-      frames[index], transition.reversed ? segment.start : segment.end,
-    ], { duration: 760, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'both' }));
-  }
-
-  _captureSelectionMotion() {
-    const transition = this._selectionTransition;
-    const frames = new Map();
-    for (const { el, start } of transition.segments) {
-      const style = getComputedStyle(el);
-      frames.set(el, Object.fromEntries(Object.keys(start).map(key => [key, style.getPropertyValue(key)])));
-    }
-    return { frames, band: transition.band && frames.get(transition.band),
-      paint: transition.band && frames.get(transition.band.firstElementChild) };
-  }
-
-  _finishSelectionForScene(endpoint) {
-    const snapshot = this._captureSelectionMotion();
-    this._cancelSelectionTransition();
-    this.show(endpoint, true);
-    for (const [el, frame] of snapshot.frames) {
-      if (this.screens[endpoint].contains(el)) {
-        el.animate([frame, { translate: '0px 0px', opacity: getComputedStyle(el).opacity }],
-          { duration: 360, easing: 'cubic-bezier(.22,1,.36,1)' });
-      }
-    }
-  }
-
-  _continueSelectionTo(name) {
-    const old = this._selectionTransition;
-    const endpoint = old.reversed ? old.fromName : old.toName;
-    const snapshot = this._captureSelectionMotion();
-    this._cancelSelectionTransition();
-    this.show(endpoint, true);
-    if (['mode', 'difficulty', 'player'].includes(name)) {
-      const order = ['mode', 'difficulty', 'player'];
-      void this._transitionSelection(endpoint, name, order.indexOf(name) > order.indexOf(endpoint) ? 1 : -1, snapshot);
-    } else {
-      for (const [el, frame] of snapshot.frames) {
-        if (this.screens[endpoint].contains(el)) el.animate([frame, frame], { duration: 750 });
-      }
-      this.show(name);
-    }
-  }
-
-  _cancelSelectionTransition({ restore = false } = {}) {
-    const transition = this._selectionTransition;
-    if (!transition) return;
-    this._selectionTransition = null;
-    transition.animations.forEach((animation) => animation.cancel());
-    transition.band?.remove();
-    transition.backdrop?.remove();
-    transition.from.classList.remove('selection-in-motion');
-    transition.to.classList.remove('selection-in-motion', 'selection-preparing');
-    transition.from.querySelector('.selection-focus-band')?.classList.remove('selection-band-hidden');
-    transition.to.querySelector('.selection-focus-band')?.classList.remove('selection-band-hidden');
-    transition.to.classList.remove('selection-arriving');
-    transition.from.inert = false;
-    transition.to.inert = true;
-    if (restore) {
-      transition.to.classList.remove('active');
-      transition.from.classList.add('active');
-    }
-  }
-
-  _selectionParts(screen, name) {
-    if (name === 'mode') return [...screen.querySelectorAll('.mode-btn')];
-    if (name === 'difficulty') return [...screen.querySelectorAll('.diff-btn')];
-    if (name === 'player') return [...screen.querySelectorAll('.player-portrait, .current-player h3, .current-player p')];
-    return [];
-  }
-
-  async _transitionSelection(fromName, toName, direction, snapshot = null) {
-    if (this._selectionTransition) return;
-    const from = this.screens[fromName];
-    const to = this.screens[toName];
-    if (!from || !to) {
-      this.show(toName, true);
-      return;
-    }
-    const transition = { fromName, toName, from, to, direction, animations: [], segments: [], generation: 0, moving: false, reversed: false };
-    this._selectionTransition = transition;
-    from.inert = true;
-    const animate = (el, frames, options) => {
-      if (!el) return null;
-      const settledStart = frames[0];
-      if (snapshot && transition.moving) {
-        const captured = snapshot.frames.get(el)
-          || (el === transition.band ? snapshot.band : el === transition.band?.firstElementChild ? snapshot.paint : null);
-        if (captured) frames[0] = { ...frames[0], ...captured };
-      }
-      const animation = el.animate(frames, { fill: 'both', ...options });
-      transition.animations.push(animation);
-      if (transition.moving) transition.segments.push({ el, start: settledStart, end: frames[frames.length - 1] });
-      return animation;
-    };
-    const wait = (animation) => animation?.finished || Promise.resolve();
-    try {
-      if (direction > 0 && !snapshot) {
-        const chosen = from.querySelector('.mode-btn.selected, .diff-btn.selected');
-        await wait(animate(chosen, [
-          { opacity: 1, offset: 0, easing: 'steps(1, end)' },
-          { opacity: 0, offset: .5, easing: 'steps(1, end)' },
-          { opacity: 1, offset: 1 },
-        ], { duration: 120, iterations: 3 }));
-      }
-      if (this._selectionTransition !== transition) return;
-      if (transition.reversed) {
-        this._cancelSelectionTransition({ restore: true });
-        return;
-      }
-      transition.animations.forEach(animation => animation.cancel());
-      transition.animations = [];
-      transition.moving = true;
-      to.classList.add('selection-preparing');
-      if (toName === 'difficulty') this._rebuildDifficulty();
-      if (toName === 'mode') this._highlightMode();
-      if (toName === 'difficulty') this._highlightDiff();
-      if (toName === 'player') this._highlightPlayer();
-      to.classList.add('active', 'selection-arriving');
-      if (toName === 'difficulty') this._fitExtraBand();
-      if (toName === 'player') this._fitPlayerBand();
-      to.inert = true;
-      const backdrop = document.createElement('div');
-      backdrop.className = 'selection-transition-backdrop';
-      backdrop.setAttribute('aria-hidden', 'true');
-      document.getElementById('app').appendChild(backdrop);
-      transition.backdrop = backdrop;
-      from.classList.add('selection-in-motion');
-      to.classList.add('selection-in-motion');
-      const easing = 'cubic-bezier(0.22, 1, 0.36, 1)';
-      const sourceBand = from.querySelector('.selection-focus-band');
-      const targetBand = to.querySelector('.selection-focus-band');
-      if (sourceBand && targetBand) {
-        const geometry = el => {
-          const style = getComputedStyle(el);
-          const rect = el.getBoundingClientRect();
-          const matrix = new DOMMatrixReadOnly(style.transform);
-          return { left: `${rect.x + rect.width / 2}px`, top: `${rect.y + rect.height / 2}px`,
-            width: style.width, height: style.height,
-            angle: Math.atan2(matrix.b, matrix.a) * 180 / Math.PI };
-        };
-        const source = geometry(sourceBand);
-        const target = geometry(targetBand);
-        const correction = ((target.angle - source.angle + 540) % 360) - 180;
-        const band = document.createElement('div');
-        band.className = 'selection-transition-band';
-        band.setAttribute('aria-hidden', 'true');
-        const paint = document.createElement('div');
-        band.appendChild(paint);
-        document.getElementById('app').appendChild(band);
-        transition.band = band;
-        sourceBand.classList.add('selection-band-hidden');
-        targetBand.classList.add('selection-band-hidden');
-        animate(band, [
-          { left: source.left, top: source.top, width: source.width, height: source.height },
-          { left: target.left, top: target.top, width: target.width, height: target.height },
-        ], { duration: 760, easing });
-        animate(paint, [
-          { rotate: `${source.angle}deg` },
-          { rotate: `${source.angle + direction * 360 + correction}deg` },
-        ], { duration: 760, easing });
-      }
-      to.classList.remove('selection-preparing');
-      const sourceParts = this._selectionParts(from, fromName);
-      const targetParts = this._selectionParts(to, toName);
-      const sourceX = direction > 0
-        ? (el) => `${-el.getBoundingClientRect().right - 40}px`
-        : (el) => `${innerWidth - el.getBoundingClientRect().left + 40}px`;
-      const targetX = direction > 0 ? () => `${innerWidth + 240}px` : () => `${-innerWidth - 240}px`;
-      const exit = sourceParts.map((el) => {
-        const rect = el.getBoundingClientRect();
-        const opacity = rect.right <= 0 || rect.left >= innerWidth || rect.bottom <= 0 || rect.top >= innerHeight
-          ? 0 : getComputedStyle(el).opacity;
-        return animate(el, [
-          { translate: '0px 0px', opacity },
-          { translate: `${sourceX(el)} ${innerHeight / 2 - rect.y - rect.height / 2}px`, opacity },
-        ], { duration: 760, easing });
-      });
-      const title = from.querySelector('.panel-title');
-      if (title) {
-        exit.push(animate(title, [
-          { opacity: 1, translate: '0px' },
-          { opacity: 0, translate: `${direction > 0 ? -180 : 180}px` },
-        ], { duration: 760, easing }));
-      }
-      const enter = targetParts.map((el) => {
-        const rect = el.getBoundingClientRect();
-        const y = direction < 0 ? innerHeight / 2 - rect.y - rect.height / 2 : 0;
-        return animate(el, [
-          { translate: `${targetX(el)} ${y}px` },
-          { translate: '0px 0px' },
-        ], { duration: 760, easing });
-      });
-      const targetTitle = to.querySelector('.panel-title');
-      if (targetTitle) {
-        enter.push(animate(targetTitle, [
-          { opacity: 0, translate: `${direction > 0 ? 180 : -180}px` },
-          { opacity: 1, translate: '0px' },
-        ], { duration: 760, easing }));
-      }
-      for (;;) {
-        const generation = transition.generation;
-        await Promise.allSettled(transition.animations.map(animation => animation.finished));
-        if (this._selectionTransition !== transition) return;
-        if (generation === transition.generation) break;
-      }
-      if (this._selectionTransition !== transition) return;
-      const destination = transition.reversed ? fromName : toName;
-      this._cancelSelectionTransition();
-      this.show(destination, true);
-    } catch (error) {
-      if (this._selectionTransition !== transition) return;
-      this._cancelSelectionTransition();
-      this.show(fromName, true);
-    }
-  }
-
   _highlightStage() {
     const items = this._stageItems();
     document.querySelectorAll('#stage-grid .stage-btn').forEach((b) => b.classList.remove('selected'));
@@ -1738,68 +843,81 @@ export class UI {
     items[this.stageIndex]?.el?.scrollIntoView?.({ block: 'nearest' });
   }
 
-  show(name, selectionComplete = false) {
-    this._menuRepeat?.stop();
-    if (!selectionComplete && this._selectionTransition && this._selectionDispatch) {
-      this._continueSelectionTo(name);
+  show(name, begin) {
+    if (this.curtain.busy) return;
+    this._menuRepeat.stop();
+    const snapshot = this.motion.interrupt();
+    const from = this.activeScreen;
+    if (from === name) return;
+    if (name === 'difficulty' && from !== 'player') this._difficultyBackTarget = from;
+    const source = this.screens[from];
+    const motion = screenMotion(from, name, this._menuMotionQuery.matches);
+    if (motion === 'forward' || motion === 'backward') {
+      void this.motion.run(from, name, motion === 'forward' ? 1 : -1, snapshot);
       return;
     }
-    this._cancelPlayerConfirm();
-    const active = this._activeScreenName();
-    const selectionScreens = ['mode', 'difficulty', 'stage', 'practice'];
-    const menuScene = (active === 'menu' && selectionScreens.includes(name))
-      || (name === 'menu' && selectionScreens.includes(active));
-    if (!selectionComplete && !this._menuMotionQuery.matches && menuScene) {
-      void this._transitionScene(name);
+    const activate = () => {
+      this._activate(name);
+      this._prepareSelection(name);
+    };
+    if (motion === 'curtain') {
+      this._finishMenuEntrance();
+      this.motion.settle(snapshot, source);
+      void this.curtain.run({
+        source, target: this.screens[name], targetName: name, activate, begin,
+        restore: () => { if (this.activeScreen !== from) this._activate(from); },
+      });
       return;
     }
-    if (!selectionComplete && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      const forward = (active === 'mode' && name === 'difficulty')
-        || (active === 'difficulty' && name === 'player');
-      const reverse = (active === 'player' && name === 'difficulty')
-        || (active === 'difficulty' && name === 'mode');
-      if (forward || reverse) {
-        void this._transitionSelection(active, name, forward ? 1 : -1);
-        return;
+    activate();
+    if (begin) {
+      try { begin(); }
+      catch (error) {
+        console.error('[game start]', error);
+        this._activate(from);
       }
     }
-    this._cancelPlayerConfirm();
-    this._cancelSelectionTransition();
-    const enteringMenu = name === 'menu'
-      && (!this._menuStarted || this._activeScreenName() !== 'menu');
-    if (name !== 'menu') this._finishMenuEntrance();
-    if (name === 'difficulty' && !selectionComplete) this._rebuildDifficulty();
-    Object.entries(this.screens).forEach(([key, screen]) => {
-      if (!screen) return;
-      screen.classList.toggle('active', key === name);
-      screen.inert = key !== name;
-    });
-    if (enteringMenu) {
-      if (this._sceneTransition) {
-        this._finishMenuEntrance();
-        this._highlightMenu([...document.querySelectorAll('#main-menu-nav .menu-btn')], false);
-      } else this._enterMenu();
+  }
+
+  _prepareSelection(name) {
+    if (name === 'difficulty') {
+      this._rebuildDifficulty();
+      this._fitExtraBand();
     }
-    if (name === 'exit') this.screens.exit.querySelector('button')?.focus();
-    if (name === 'difficulty') this._highlightDiff();
     if (name === 'mode') this._highlightMode();
-    if (name === 'player') {
-      this._highlightPlayer();
+    if (name === 'player') this._highlightPlayer();
+  }
+
+  /** 唯一的页面提交点。移动中的目标页只预览，不触发进入或离开。 */
+  _activate(name) {
+    if (this.activeScreen === 'replay' && name !== 'replay') this.replay.leave();
+    const enteringMenu = name === 'menu' && this.activeScreen !== 'menu';
+    if (name !== 'menu') this._finishMenuEntrance();
+    this.activeScreen = name;
+    for (const [key, screen] of Object.entries(this.screens)) {
+      screen.classList.toggle('active', key === name);
+      screen.inert = key !== name || this.curtain.busy;
     }
+    if (enteringMenu) {
+      if (this.curtain.busy) this._highlightMenu([...document.querySelectorAll('#main-menu-nav .menu-btn')], false);
+      else this._enterMenu();
+    }
+    if (name === 'exit') this.screens.exit.querySelector('button').focus();
     if (name === 'stage') {
       this.stageIndex = 0;
       this._highlightStage();
     }
     if (name === 'practice') {
       this.practiceIndex = 0;
-      this._highlightPractice();
+      this._highlightForm(this.practice.items(), this.practiceIndex);
     }
     if (name === 'settings') {
       this.binding = null;
-      document.querySelectorAll('.key-row').forEach((r) => r.classList.remove('listening'));
+      document.querySelectorAll('.key-row').forEach(r => r.classList.remove('listening'));
+      this.settingsForm.refresh();
       this.refreshKeyLabels();
-      this.settingsIndex = Math.max(0, this._settingsItems().length - 1);
-      this._highlightSettings();
+      this.settingsIndex = this.settingsForm.items.length - 1;
+      this._highlightForm(this.settingsForm.items, this.settingsIndex);
     }
     if (name === 'manual') {
       this.manualIndex = 1;
@@ -1807,13 +925,13 @@ export class UI {
     }
     if (name === 'history') {
       this.history.resetFocus();
+      this.history.load();
     }
     if (name === 'ranking') {
       this.ranking.resetFocus();
       this.ranking.render();
     }
     if (name === 'replay') {
-      this.replay.resetFocus();
       this.replay.load();
     }
   }
