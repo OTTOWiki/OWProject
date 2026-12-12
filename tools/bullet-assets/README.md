@@ -27,7 +27,7 @@ halo × 弹色（lighter 加色，globalAlpha 0.85，画在弹体后面）
 
 > 这条链路会随渲染端迭代。`build-bullets.py` 的 `render_sprite()` / `render_laser()` 是它的 numpy 复刻，
 > 用于生成审查图（`contact-sheet.png`）；**改渲染链路时两者要同步改**，
-> 否则审查图与实机观感会漂移。资产本身只依赖 `body` / `hi` / `seal` / `halo`
+> 否则审查图与真实运行观感会漂移。资产本身只依赖 `body` / `hi` / `seal` / `halo`
 > 的语义（灰度明暗层 + 高光层 + 彩色朱印 + 光晕），不依赖具体合成权重。
 
 因此：
@@ -136,7 +136,7 @@ python3 tools/bullet-assets/build-bullets.py --preview
 本地审查图 `contact-sheet.png` 按 renderer 同一条链路在
 Canvas 语义下模拟（premultiplied 合成、emissive 底衬、lighter halo、screen hi），
 深色底展示每类 3 色 tint × 实际显示尺寸(1x) + 4x 放大；
-`rice` 行展示灰度材质本体（金属米粒的 tint 变体以实机截图为准，审查图不重复铺 3 色）。
+`rice` 行展示灰度材质本体（金属米粒的 tint 变体以真实运行截图为准，审查图不重复铺 3 色）。
 
 ## 5. 已知限制
 

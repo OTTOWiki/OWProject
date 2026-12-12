@@ -214,8 +214,8 @@ Rice 分区 0，不是通用编码器（不写 LPC、多声道、变块）。如
 - 高频触发类运行时接线：擦弹沿用 `gameCombat` 的 45 ms 节流；自机弹由
   `audio.sfx('shot')` 内部轮换 A/B；敌机弹 `game.spawnBullet` → `audio.enemyShot(type)`
   按弹种分 A/B/C 并 110 ms 节流。音频纯装饰，不影响逻辑、随机流或录像。
-- **未验证**：浏览器实机 `decodeAudioData` 播放与主观听感验收。
-  Chrome / Firefox / Safari 均支持原生 FLAC 的 `decodeAudioData`；若实机发现
+- **未验证**：真实浏览器 `decodeAudioData` 播放与主观听感验收。
+  Chrome / Firefox / Safari 均支持原生 FLAC 的 `decodeAudioData`；若实际浏览器发现
   不支持原生 FLAC 的浏览器需把脚本输出改为 WAV 并同步 `SFX_FILE_MAP` 后缀。
-- `select` 是唯一允许高频重复触发的音效：60 ms、单帧、低电平；若实机仍嫌吵，
+- `select` 是唯一允许高频重复触发的音效：60 ms、单帧、低电平；若实际运行仍嫌吵，
   优先降 `TARGET_LUFS['select']`，不要改菜单节流逻辑。
