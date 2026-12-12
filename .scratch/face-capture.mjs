@@ -10,7 +10,8 @@
  *   - 自机固定不动（脚本里的 oddAim/evenAim 得到的角度因此固定，但**发数与弹速不受影响**）；
  *   - 不跑碰撞、不跑掉落，只记录"发出来什么"。
  */
-import assert from 'node:assert/strict';
+import { resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { createMockGame } from '../test/mockGame.js';
 import { createRng } from '../js/rng.js';
 import { buildChapterList } from '../js/stages/index.js';
@@ -103,8 +104,8 @@ export function captureFace(stageKey) {
   return chapters.map((c) => captureChapter(c));
 }
 
-/** CLI：node tools/face-metrics.mjs [stageKey...] */
-if (import.meta.url === `file://${process.argv[1]}`) {
+/** CLI：node .scratch/face-capture.mjs [stageKey...] */
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const keys = process.argv.slice(2);
   const all = buildChapterList();
   const targets = keys.length ? all.filter((c) => keys.includes(String(c.stageKey))) : all;
@@ -125,5 +126,4 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     };
   });
   console.log(JSON.stringify(out));
-  assert.ok(out.length >= 0);
 }

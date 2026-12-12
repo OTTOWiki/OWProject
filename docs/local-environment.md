@@ -62,6 +62,7 @@ node .scratch/face-difficulty.mjs
 # TH20：ECL 开火提取（自检必须通过：自检 n601 == raw601）
 python3 .scratch/v3.py
 python3 .scratch/v3.py --ecl ~/Touhou20/scripts/recovered/ecl --out .scratch/th20-ecl-shots.json
+# 输入缺失、为空或自检不通过时非零退出，保留已有输出；成功才原子替换。
 
 # 重新提取原作加载素材（仅逆向参考，不得进 assets/）
 mkdir -p .scratch/th20-extract && cd .scratch/th20-extract

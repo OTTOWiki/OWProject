@@ -43,6 +43,7 @@ git push -u origin HEAD
 
 - 提交信息说明**为什么**（中英文均可）；聚焦本改动，勿混无关文件。
 - 启用 hooks 后普通 `git commit` 自动把 `js/version.js` 的 `VERSION` +1 并入**同一次**提交；amend / rebase / merge / cherry-pick / revert 过程中不 +1。
+- 普通提交前 `js/version.js` 必须已入索引且无未暂存改动；否则 hook 在升版前拒绝。先暂存或移开该文件的改动，不让自动升版夹带未选内容。
 - 营销版本只改 `VERSION_NAME`；**不必**手改 `VERSION`；跳过 hook 用 `git commit --no-verify`（仅在有理由时）。
 - **不要**提交含真实部署 hash 的 `js/git-hash.js`（仓库内保持 `DEPLOY_GIT_HASH = ''`）。
 - 版本字段语义与发版构建见 [`docs/architecture.md`](./docs/architecture.md)。

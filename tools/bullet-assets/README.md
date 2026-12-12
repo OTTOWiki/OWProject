@@ -16,7 +16,7 @@ halo × 弹色（lighter 加色，globalAlpha 0.85，画在弹体后面）
   → talisman-seal（唯一彩色层，不 tint）
   → hi × 高光色（screen，高光色向白偏移 55%）
 
-各层权重按弹种微调（`bulletArt.js` 的 `COMPOSE_ALPHA`，本脚本 `render_sprite()` 同步复刻）：
+各层权重按弹种微调（`bulletArt.js` 的 `COMPOSE_ALPHA`，`bullet_preview.py` 的 `render_sprite()` 同步复刻）：
 
 | 弹种 | 底衬 α | body α | body screen α | 说明 |
 |---|---|---|---|---|
@@ -25,7 +25,7 @@ halo × 弹色（lighter 加色，globalAlpha 0.85，画在弹体后面）
 | `talisman` | 0.80 | 0.90 | 0.18 | 纸面为主，底衬托亮纸纤维 |
 ```
 
-> 这条链路会随渲染端迭代。`build-bullets.py` 的 `render_sprite()` / `render_laser()` 是它的 numpy 复刻，
+> 这条链路会随渲染端迭代。`bullet_preview.py` 的 `render_sprite()` / `render_laser()` 是 numpy 复刻，
 > 用于生成审查图（`contact-sheet.png`）；**改渲染链路时两者要同步改**，
 > 否则审查图与真实运行观感会漂移。资产本身只依赖 `body` / `hi` / `seal` / `halo`
 > 的语义（灰度明暗层 + 高光层 + 彩色朱印 + 光晕），不依赖具体合成权重。
@@ -53,7 +53,7 @@ halo × 弹色（lighter 加色，globalAlpha 0.85，画在弹体后面）
 | `halo.avif` | 256×256 | 各弹 30–96 | 通用散景光晕 |
 
 预算：单文件 ≤120KB，全部 ≤1.6MB（当前整包约 137KB）。
-`body` 平均亮度控制在 **0.55–0.8**（过低会在深色 3D 背景上呈"暗星球"）。
+`body` 硬门槛为 **0.55–0.80**；激光特例 **0.50–0.95**。诊断与失败状态使用同一判定，越界退出 1。
 
 预载契约：`getBulletArtPaths()` 的 20 个文件（9 种 body/hi + `talisman-seal.avif` +
 `halo.avif`）全部是启动必需项；`preloadBulletArt()` 任一失败即 reject，启动流程按
@@ -90,8 +90,10 @@ Media Usage Guidelines）。**不使用** CC-BY / CC-BY-SA、stock 聚合站或�
 ## 3. 用法
 
 ```bash
-# 1) 下载源图 + 许可证证据（幂等；网络偶发 TLS EOF 已内置重试）
+# 1) 按锁定来源下载与核验；普通运行不更新 sources.json
 bash tools/bullet-assets/fetch-sources.sh
+# 显式刷新来源时才同时更新来源、内容标识和证据
+bash tools/bullet-assets/fetch-sources.sh --refresh
 
 # 2) 生成 assets/bullets/*.avif + 审查图
 python3 tools/bullet-assets/build-bullets.py
@@ -117,6 +119,9 @@ python3 tools/bullet-assets/build-bullets.py --preview
 - 本地审查图 `contact-sheet.png`（路径见 `docs/local-environment.md`，不入库）
 
 `build-bullets.py` 内置契约自检（尺寸、灰度、alpha 边距、亮度、体积），失败即退出码 1。
+
+- `build-bullets.py` 负责生成与 CLI，`bullet_preview.py` 负责预览合成，`bullet_verify.py` 负责规格及自检，原命令不变。
+- `tools/asset_sources.py` 共用于背景/弹幕下载：缓存与来源及内容标识绑定；`FORCE=1` 重取锁定来源，不等于更新来源；`--refresh` 才发布新的清单、字节及证据，失败恢复旧产物。
 
 ## 4. 处理要点（为什么看起来像实物）
 
@@ -153,4 +158,4 @@ Canvas 语义下模拟（premultiplied 合成、emissive 底衬、lighter halo�
 - `shot` 尾部剪影在 4x 下缘有等离子拉丝抖动，属有意为之。
 - 未做 HDR/晕影等后处理；tint 只靠 body 明度承载，极端亮色（如纯白弹）可能偏白。
 - 所有源图/证据不入库：在新机器上需先跑 `fetch-sources.sh`（需要网络）。
-- `rice` 的暗金侧腹/镜面白热芯受 body 平均亮度 0.5–0.78 与渲染端 emissive 底衬亮度共同约束。
+- `rice` 的暗腹和白热高光仍受统一 body 硬亮度区间及渲染端 emissive 底衬约束。

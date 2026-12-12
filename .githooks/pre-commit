@@ -39,6 +39,13 @@ if ! command -v node >/dev/null 2>&1; then
   exit 0
 fi
 
+# git add 会收下整个文件；有未暂存修改或文件不在索引里时，先退出，不升版。
+if ! git ls-files --error-unmatch -- js/version.js >/dev/null ||
+   ! git --no-optional-locks diff --quiet --no-ext-diff -- js/version.js; then
+  echo 'pre-commit: js/version.js has unstaged changes or is missing from the index; stage or set aside your edits before committing.' >&2
+  exit 1
+fi
+
 node tools/bump-build-version.mjs
 git add js/version.js
 

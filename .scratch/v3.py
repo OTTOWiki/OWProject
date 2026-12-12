@@ -1,6 +1,10 @@
 #!/usr/bin/env python3
 """TH20 ECL 开火提取 v3：单函数、内联打点、自检。"""
-import re, json, glob, os
+import glob
+import json
+import os
+import re
+import tempfile
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 # 路径可用 CLI 覆盖：--ecl / --out
@@ -20,21 +24,20 @@ def fnum(t):
 
 
 def call(line):
-    m = re.search(r'ins_(\d+)\s*\(', line)
+    m = re.search(r'\bins_(\d+)\s*\(', line)
     if not m:
         return None, None
-    d, cur, out = 1, '', []
+    closing, cur, out = [')'], '', []
     for ch in line[m.end():]:
         if ch in '([':
-            d += 1
+            closing.append(')' if ch == '(' else ']')
         elif ch in ')]':
-            d -= 1
-            if d == 0:
+            if ch != closing.pop():
+                return None, None
+            if not closing:
                 out.append(cur)
                 return int(m.group(1)), [x.strip() for x in out]
-            if d < 0:
-                d = 0
-        if ch == ',' and d == 1:
+        if ch == ',' and len(closing) == 1:
             out.append(cur); cur = ''
             continue
         cur += ch
@@ -42,12 +45,16 @@ def call(line):
 
 
 def extract(path):
+    with open(path, encoding='utf-8') as lines:
+        return _extract_lines(lines)
+
+
+def _extract_lines(lines):
     st = {'raw601': 0, 'spawn': 0, 'events': [], 'n601': 0, 'appended': 0, 'hdr': 0}
     q, pend, sub = {}, None, None
-    for ln, raw in enumerate(open(path, encoding='utf-8', errors='replace'), 1):
-        line = raw.rstrip('\n')
-        if 'ins_601(' in line:
-            st['raw601'] += 1
+    for ln, raw in enumerate(lines, 1):
+        line = raw.partition('//')[0].rstrip()
+        st['raw601'] += len(re.findall(r'\bins_601\b', line))
         m = re.match(r'^(?:void|int)\s+(\w+)\s*\(', line)
         if m:
             st['hdr'] += 1
@@ -58,6 +65,8 @@ def extract(path):
         if op is None:
             continue
         if op == 601:
+            if not a[0]:
+                raise SystemExit(f'{lines.name}:{ln}: ins_601 缺少参数')
             st['n601'] += 1
             if pend is not None:
                 st['events'].append(pend); st['appended'] += 1
@@ -94,8 +103,15 @@ def main():
     tot = {'raw601': 0, 'n601': 0, 'appended': 0, 'events': 0, 'spawn': 0, 'hdr': 0}
     all_ev = []
     print('%-20s %6s %6s %6s %7s %6s' % ('file', 'raw601', 'n601', 'append', 'events', 'hdr'))
-    for f in sorted(glob.glob(os.path.join(ECL, '*.ecl.txt'))):
+    paths = sorted(glob.glob(os.path.join(glob.escape(ECL), '*.ecl.txt')))
+    if not paths:
+        raise SystemExit(f'{ECL}: 没有 *.ecl.txt 输入文件')
+    for f in paths:
         st = extract(f)
+        if not (st['raw601'] == st['n601'] == len(st['events'])):
+            raise SystemExit(f'{f}: ins_601 自检失败，未写入结果')
+        if not (st['hdr'] or st['spawn'] or st['events']):
+            raise SystemExit(f'{f}: 文件为空或无法解析')
         for k in tot:
             tot[k] += st[k] if k != 'events' else len(st['events'])
         for e in st['events']:
@@ -105,12 +121,16 @@ def main():
     print('%-20s %6d %6d %6d %7d %6d' % ('合计', tot['raw601'], tot['n601'], tot['appended'],
                                          tot['events'], tot['hdr']))
     print()
-    ok = tot['n601'] == tot['raw601']
-    print('自检 n601 == raw601:', '通过' if ok else '失败')
+    if not all_ev:
+        raise SystemExit('未提取到 ins_601 事件，未写入结果')
+    print('自检 n601 == raw601: 通过')
 
     # ---- 分布统计（v2 原先承担的部分，合并进来以保持单一权威实现）
     radii_path = _arg('--radii', os.path.join(_HERE, 'th20-bullet-radii.json'))
-    radii = json.load(open(radii_path)) if os.path.exists(radii_path) else {}
+    radii = {}
+    if os.path.exists(radii_path):
+        with open(radii_path, encoding='utf-8') as src:
+            radii = json.load(src)
 
     def dist(vals):
         v = sorted(x for x in vals if x is not None)
@@ -133,8 +153,17 @@ def main():
     print('覆盖: speed %d/%d, count*rows %d/%d, wait %d/%d, radius %d/%d'
           % (len(speeds), len(all_ev), len(counts), len(all_ev),
              len(waits), len(all_ev), len(rads), len(all_ev)))
-    json.dump({'events': all_ev}, open(_arg('--out', os.path.join(_HERE, 'th20-ecl-shots.json')), 'w'))
-    print('已写', _arg('--out', os.path.join(_HERE, 'th20-ecl-shots.json')))
+    out = _arg('--out', os.path.join(_HERE, 'th20-ecl-shots.json'))
+    tmp = tempfile.NamedTemporaryFile(mode='w', encoding='utf-8', delete=False,
+                                      dir=os.path.dirname(os.path.abspath(out)))
+    try:
+        with tmp:
+            json.dump({'events': all_ev}, tmp, allow_nan=False)
+        os.replace(tmp.name, out)
+    finally:
+        if os.path.exists(tmp.name):
+            os.unlink(tmp.name)
+    print('已写', out)
 
 
 if __name__ == '__main__':
