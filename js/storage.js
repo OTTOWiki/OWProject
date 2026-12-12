@@ -152,7 +152,6 @@ export function normalizeFpsLimit(v) {
   return Math.max(FPS_LIMIT_MIN, Math.min(FPS_LIMIT_CAP, n));
 }
 
-/** 设置值 → 滑条 DOM 值（无限制 = FPS_SLIDER_UNLIMITED） */
 export function fpsLimitToSlider(fpsLimit) {
   const n = normalizeFpsLimit(fpsLimit);
   return n <= 0 ? FPS_SLIDER_UNLIMITED : n;
@@ -208,7 +207,7 @@ export function saveHiscore(score) {
   return false;
 }
 
-/** 进度记录（Stage Select 不门禁；见 docs/architecture.md 存档）。主键坏 → 回落 `<key>_bak` → 默认 */
+/** 进度记录（Stage Select 不门禁）。主键坏 → 回落 `<key>_bak` → 默认 */
 export function loadUnlocked() {
   return readWithBackup(unlocked) ?? { stage: 1, routes: { A: false, B: false } };
 }
@@ -324,7 +323,6 @@ export function recordLetterCapture(chapterId) {
   return writeStored(STORAGE_KEYS.letterRate, JSON.stringify(rate));
 }
 
-/** Letter 收取率文案；无记录时显示占位 */
 export function letterRateText(tries, captures) {
   if (!(tries > 0)) return '暂无收取记录';
   return `成功 ${captures} / 尝试 ${tries} = ${Math.round((captures / tries) * 100)}%`;

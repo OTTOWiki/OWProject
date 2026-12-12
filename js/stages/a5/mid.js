@@ -1,6 +1,3 @@
-/**
- * A5 道中 / midboss（E06b 从 a5_rival.js 拆出，数值不变）
- */
 import {
   mob, elite, timer, installMidWave, pushBossRef,
 } from '../_shared.js';
@@ -252,4 +249,3 @@ export function chapter_a5_mid_8(g) {
     },
   });
 }
-

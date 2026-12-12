@@ -1,6 +1,3 @@
-/**
- * storage clamp / spawnScale
- */
 import { FPS_LIMIT_MIN, FPS_LIMIT_CAP, FPS_SLIDER_UNLIMITED, STORAGE_KEYS } from '../js/config.js';
 import {
   normalizeFpsLimit, fpsLimitToSlider, sliderToFpsLimit,

@@ -424,14 +424,14 @@ test('菜单按住导航：首延迟内不动，超过后重复，松手停止',
     const rows = [...document.querySelectorAll('#ranking-list .ranking-row')];
     return rows.findIndex((row) => row.classList.contains('selected'));
   });
-  expect(afterFirstPress).toBe(1); // 首次按下只走一格，首延迟内不重复
+  expect(afterFirstPress).toBe(1);
 
   // 按住超过首延迟后进入重复：轮询等待（不固定 sleep）；精确节拍由 menu-repeat 单测覆盖。
   await expect.poll(selectedIndex, { timeout: 5000 }).toBeGreaterThanOrEqual(2);
   await release();
   const stopped = await selectedIndex();
   await page.waitForTimeout(300);
-  expect(await selectedIndex()).toBe(stopped); // 松手后停止
+  expect(await selectedIndex()).toBe(stopped);
 });
 
 test('练习页按住方向键转竖屏停止调值，回横屏不续用旧按键', async ({ page }) => {

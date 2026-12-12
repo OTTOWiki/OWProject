@@ -1,13 +1,10 @@
 /**
- * 自机 / 敌机 / Boss 贴图
- *
- * Boss 贴图策略（T18）：
+ * Boss 贴图策略：
  * - DEDICATED_BOSS_BY_KIND：角色 kind → 专用 sprite key（文件一一对应）
  * - PLACEHOLDER_BOSS_SPRITES：暂无专用图时的**显式**占位（注释写清借了谁的图）
  * - 未登记 kind：返回 null → 绘制走几何，**禁止**静默回落 boss_alice（避免误读成爱丽丝）
  */
 
-/** 磁盘上存在、与角色对应的专用 sprite key */
 export const DEDICATED_BOSS_SPRITE_KEYS = new Set([
   'boss_alice',
   'boss_icebin',
@@ -15,9 +12,6 @@ export const DEDICATED_BOSS_SPRITE_KEYS = new Set([
   'boss_patrol',
 ]);
 
-/**
- * boss.kind → 专用 sprite key（有独立美术）
- */
 export const DEDICATED_BOSS_BY_KIND = {
   alice: 'boss_alice',
   icebin: 'boss_icebin',
@@ -156,13 +150,11 @@ export function spriteKeyForEnemy(e) {
   return 'enemy_mob';
 }
 
-/** 该 boss kind 是否使用显式占位贴图（非专用脸） */
 export function isPlaceholderBossKind(kind) {
   return Object.prototype.hasOwnProperty.call(PLACEHOLDER_BOSS_SPRITES, kind)
     && PLACEHOLDER_BOSS_SPRITES[kind] != null;
 }
 
-/** 该 boss kind 是否走纯几何（登记为 null 或未登记） */
 export function isGeometryBossKind(kind) {
   if (DEDICATED_BOSS_BY_KIND[kind]) return false;
   if (Object.prototype.hasOwnProperty.call(PLACEHOLDER_BOSS_SPRITES, kind)) {
@@ -176,8 +168,8 @@ export function spriteKeyForPlayer(player) {
 }
 
 /**
- * 圆形裁剪贴图 sprite 缓存（#49：clip + shadowBlur 描边每帧光栅化 → 按 img/size/glow 预渲染一次）。
- * 光晕与本体一起烘焙：烘焙时本体 alpha=1、光晕 alpha=0.45，调用方整体乘 alpha 与改前等价。
+ * 圆形裁剪贴图 sprite 缓存（clip + shadowBlur 描边每帧光栅化 → 按 img/size/glow 预渲染一次）。
+ * 光晕与本体一起烘焙：烘焙时本体 alpha=1、光晕 alpha=0.45，调用方整体乘 alpha 时按同一倍率变化。
  */
 const _circSprites = new Map();
 const CIRC_CACHE_MAX = 48;
@@ -234,7 +226,6 @@ function circSprite(img, size, opts) {
   return entry;
 }
 
-/** 圆形裁剪绘制贴图（去掉方底） */
 export function drawSpriteCirc(ctx, img, x, y, size, opts = {}) {
   if (!img || !img.complete || !img.naturalWidth) return false;
   const r = size / 2;
@@ -263,7 +254,6 @@ export function drawSpriteCirc(ctx, img, x, y, size, opts = {}) {
   ctx.drawImage(img, -s / 2, -s / 2, s, s);
   ctx.restore();
 
-  // 外圈光晕
   if (opts.glow) {
     ctx.save();
     ctx.translate(x, y);

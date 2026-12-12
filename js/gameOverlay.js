@@ -1,5 +1,4 @@
 /**
- * 暂停 / 结果叠加层（从 Game 抽出，行为与原先一致）
  * @param {import('./game.js').Game} game
  */
 import { saveHiscore, saveNomissProgress } from './storage.js';
@@ -369,7 +368,6 @@ export function runOverlayAction(game, action) {
 }
 
 /**
- * 叠加层键盘/暂停导航。
  * @param {boolean} wantPause 调用方已 consumePause 的结果
  * @returns {boolean} 已处理（调用方应 return）
  */

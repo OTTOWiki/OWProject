@@ -1,6 +1,3 @@
-/**
- * A4 道中 / midboss（E06b 从 a4_menbailiang.js 拆出，数值不变）
- */
 import {
   mob, elite, timer, installMidWave, pushBossRef,
 } from '../_shared.js';
@@ -9,8 +6,6 @@ import {
   spawnAimed, spawnRingAt, spawnHLaser, spawnGravityRain, spawnAimedLaser, spawnCrossFall,
 } from '../../patterns.js';
 import { acquireBullet } from '../../bulletPool.js';
-
-
 
 export function chapter_a4_mid_1(g) {
   installMidWave(g, {
@@ -184,4 +179,3 @@ export function chapter_a4_mid_6(g) {
     },
   });
 }
-

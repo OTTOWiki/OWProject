@@ -1,7 +1,3 @@
-/**
- * 排行榜屏：难度切换 + top10 列表 + 键盘导航。
- * 数据来自 ranking.js 的 localStorage（与录像完全独立）。
- */
 import { DIFFICULTIES, DIFFICULTY_ORDER } from './config.js';
 import { loadRanking, ROUTE_LABEL } from './ranking.js';
 import { formatRunTime } from './runStats.js';

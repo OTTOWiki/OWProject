@@ -16,13 +16,11 @@ export function bindScoreRanking(game) {
   document.querySelector('[data-sr-action="cancel"]')?.addEventListener('click', () => cancel(game));
 }
 
-/** 是否正在展示成绩排行弹层 */
 export function isScoreRankingOpen() {
   const el = document.getElementById('score-ranking');
   return !!el && !el.classList.contains('hidden');
 }
 
-/** 打开成绩排行弹层；未入榜则直接 onDone */
 export function openScoreRanking(game, onDone) {
   const res = game._rankingResult;
   if (!res || !res.qualifies) {
@@ -47,7 +45,6 @@ export function openScoreRanking(game, onDone) {
   highlight(game);
 }
 
-/** 键盘导航：↑↓ 选择 · Z/Enter 确认 · Esc/X 取消。返回是否已处理。 */
 export function handleScoreRankingKey(game) {
   const active = document.activeElement;
   if (active?.classList.contains('sr-name-input')) return false;

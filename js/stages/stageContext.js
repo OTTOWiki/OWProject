@@ -1,5 +1,4 @@
 /**
- * 关卡运行时窄 API（E07）
  * build 仍接收完整 Game，经 asStageContext 收窄出怪/出弹/波次/Boss。
  * patterns 可传 ctx（需 spawnBullet + bulletCountMul）。
  */

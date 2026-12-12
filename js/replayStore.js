@@ -69,7 +69,6 @@ function deleteFrame(replayId) {
   return withStore('readwrite', (store) => store.delete(replayId));
 }
 
-/** 保存录像（帧数据入 IndexedDB + 索引入 localStorage）。返回索引 meta。 */
 export async function saveReplay(replay) {
   // 在首次等待前固定本次保存的元数据；帧数组由录像构造阶段独立封装。
   replay = { ...replay };

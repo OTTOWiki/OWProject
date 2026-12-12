@@ -1,5 +1,5 @@
 /**
- * H9：菜单按住重复调度器（假计时器，不依赖 DOM/真实时间）。
+ * 菜单按住重复调度器（假计时器，不依赖 DOM/真实时间）。
  */
 import { createRepeatScheduler, MENU_REPEAT_DEFAULTS } from '../js/menuRepeat.js';
 import { handleListScreen } from '../js/menuNav.js';

@@ -7,12 +7,10 @@ import {
   bulletSprite, buildLaserSprite, laserVisualWidth,
 } from './bulletArt.js';
 
-/** 弹对象上的绘制缓存袋：对象池复用由 Bullet.reset 置空（#42/#44） */
+/** 弹对象上的绘制缓存袋：对象池复用由 Bullet.reset 置空 */
 function drawCache(b) {
   return b._dc || (b._dc = {});
 }
-
-/* ========== 写实贴图绘制：合成 sprite 缓存在弹对象 _dc，池复用由 Bullet.reset 清空 ========== */
 
 /** 取（并缓存到弹对象）写实合成 sprite；slot 区分擦弹色（紫）态。
  * 贴图未就绪/合成失败时 bulletSprite 直接 throw（不再回退程序化绘制）。 */
@@ -45,7 +43,7 @@ function artLaserFor(b, col, col2, grazeFx) {
   return tex;
 }
 
-/** 米弹取消多色变种：常态固定黑白（银白金属）外观；擦弹态仍用紫光反馈 */
+/** 米弹常态固定黑白（银白金属）外观；擦弹态仍用紫光反馈 */
 const RICE_MONO_COLOR = '#ffffff';
 const RICE_MONO_HI = '#ffffff';
 
@@ -114,7 +112,6 @@ export function drawBullet(ctx, b, alphaMul = 1, player = null) {
   }
 
   if (b.delay > 0) {
-    // 预显环
     ctx.save();
     ctx.globalAlpha = 0.35 * a;
     ctx.strokeStyle = b.color;
@@ -138,8 +135,8 @@ export function drawBullet(ctx, b, alphaMul = 1, player = null) {
     drawY += jy;
   }
 
-  // 旋转弹型（含自机弹：改前也随 angle 旋转）保留变换栈；
-  // dot/medium/large/option/bomb 直接绝对坐标绘制，省 save/translate/rotate/restore（#47）
+  // 旋转弹型（含自机弹）保留变换栈；dot/medium/large/option/bomb 直接绝对坐标绘制，
+  // 省 save/translate/rotate/restore
   if (b.type === 'rice' || b.type === 'talisman' || b.type === 'laser' || b.type === 'player') {
     ctx.save();
     ctx.globalAlpha = a;
@@ -158,7 +155,6 @@ export function drawBullet(ctx, b, alphaMul = 1, player = null) {
   if (b.type === 'dot' || b.type === 'medium' || b.type === 'large') {
     drawArtAt(ctx, artSpriteFor(b, b.type, col, col2, grazeFx), b.w, b.h, drawX, drawY);
   } else if (b.type === 'bomb') {
-    // Bomb 巨型追踪弹：大光球 + 外环（光球走贴图，圆环/十字用绝对坐标）
     const prevStroke = ctx.strokeStyle;
     const prevLineW = ctx.lineWidth;
     const rr = (b.w || 40) / 2;
@@ -173,7 +169,6 @@ export function drawBullet(ctx, b, alphaMul = 1, player = null) {
     ctx.beginPath();
     ctx.arc(drawX, drawY, rr * 1.35, 0, Math.PI * 2);
     ctx.stroke();
-    // 旋转十字：手算旋转端点，等价于改前的局部坐标 rotate(frameNow()/280)
     const crot = frameNow() / 280;
     const cr = Math.cos(crot);
     const sr = Math.sin(crot);

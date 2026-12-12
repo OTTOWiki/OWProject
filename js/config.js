@@ -1,5 +1,3 @@
-/** OWProject — 全局配置与平衡数值 */
-
 export const LOGICAL_W = 450;
 export const LOGICAL_H = 600;
 
@@ -60,7 +58,6 @@ export const FPS_SLIDER_UNLIMITED = 241;
  */
 export const TOUCH_DRAG_SCALE = 0.5;
 
-/** 玩家设置默认值 */
 export const DEFAULT_SETTINGS = {
   /** 音乐音量 0–1（默认 100%） */
   musicVolume: 1,
@@ -97,13 +94,12 @@ export const BALANCE = {
   playerShotDamage: 3.3,
   playerOptionDamage: 1.6,
   playerShotSpeed: 15,
-  optionHoming: 7.5,       // 子机追踪转向速度
+  optionHoming: 7.5,
   optionShotEvery: 1,      // 每发都带子机弹
 
   bombDuration: 1.6,
   bombInvuln: 2.2,
   deathBombWindow: 0.28,
-  /** Bomb 释放的巨型追踪弹 */
   bombOrbCount: 8,
   bombOrbDamage: 22,
   bombOrbSpeed: 7.2,
@@ -131,14 +127,13 @@ export const BALANCE = {
   combo: {
     perPercent: 0.01,
     window: 3,
-    /** 版面内 Combo 显示：半透明 / 自机避让距离 */
     display: { alpha: 0.88, evadeDist: 110 },
   },
   /** 续关：Game Over 后可续关次数 / 续关后残机 / Bomb（续关后分数清零，hiscore 保留） */
   continue: { max: 2, lives: 2, bombs: 2 },
 
   tendencyMaxPerChapter: 10,
-  /** 3 面结束后 |倾向| ≥ 此值进对应 A/B 线，否则巡查拦截。以代码为准（旧需求稿中的 14 已废弃） */
+  /** 3 面结束后 |倾向| ≥ 此值进对应 A/B 线，否则巡查拦截。 */
   tendencyThreshold: 70,
   tendencyMinPerChapter: 1,
   tendencySpeed: 2,
@@ -180,7 +175,6 @@ export const BALANCE = {
     unstableCompBombMin: 1.15,
     /** Miss 后 Bomb 至少补到的数量（Easy 档，全难度共用） */
     missBombFloor: 3,
-    /** 道中精英（midboss）击破是否掉 Bomb */
     midbossDrop: true,
   },
 
@@ -299,7 +293,6 @@ DIFFICULTIES.extra = {
   desc: '极限弹速与密度 · Extra / EX 专用',
 };
 
-/** 当前 baseScore 应对应的下一个 Extend 阈值 */
 export function nextExtendThreshold(extendCount) {
   const res = BALANCE.resource;
   const table = res.extendThresholds;
@@ -413,7 +406,6 @@ export function mergeUnstableEffects(list) {
   };
 }
 
-/** 负面 Unstable 的 NMNB 补偿倍率（无负面则为 1） */
 export function unstableCompMul(fx) {
   if (!fx) return 1;
   if (fx.stack) {
@@ -426,7 +418,6 @@ export function unstableCompMul(fx) {
   return fx.negative ? (fx.compMul ?? 1) : 1;
 }
 
-/** 从池中不放回抽取 count 个并合并 */
 export function rollUnstableEffects(count = 1) {
   const n = Math.max(1, Math.min(count, UNSTABLE_POOL.length));
   const pool = UNSTABLE_POOL.slice();
@@ -457,7 +448,6 @@ export function displayKey(code) {
   return map[code] || code;
 }
 
-/** 说明书章节（按序展示） */
 export const MANUAL_CHAPTERS = [
   {
     title: '一、操作说明',

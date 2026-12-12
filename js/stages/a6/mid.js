@@ -1,6 +1,3 @@
-/**
- * A6 道中 / midboss（E06b 从 a6_yimeige.js 拆出，数值不变）
- */
 import {
   mob, elite, timer, installMidWave, pushBossRef,
 } from '../_shared.js';
@@ -14,10 +11,6 @@ const PINK = '#e879f9';
 const PINK_L = '#f0abfc';
 const PINK_D = '#d946ef';
 const VIOLET = '#c084fc';
-
-
-/* ---------- 道中 ---------- */
-
 
 export function chapter_a6_mid_1(g) {
   installMidWave(g, {
@@ -307,6 +300,3 @@ export function chapter_a6_mid_10(g) {
     },
   });
 }
-
-/* ---------- Boss Letter（强度≈原版，保留 even 缝 / 主题） ---------- */
-

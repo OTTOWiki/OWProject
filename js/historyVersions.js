@@ -1,5 +1,4 @@
 /**
- * 拉取 Cloudflare Pages 历史部署列表（经 /api/versions 代理）。
  * 本地 serve 没有 Functions，会失败并返回可读错误。
  */
 
@@ -64,7 +63,6 @@ export function isCurrentDeployment(versionUrl) {
   }
 }
 
-/** ISO 时间 → 可读部署时间；非法日期原样返回 */
 export function formatDeployTime(iso) {
   if (!iso) return '—';
   const d = new Date(iso);

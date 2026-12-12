@@ -1,5 +1,4 @@
 /**
- * 本地排行榜：纯函数 + localStorage 持久化。
  * 结构：{ [difficultyId]: [entry...] }，每榜按 score 降序、最多 RANKING_LIMIT 条。
  * 与录像完全独立（排行榜不引用 replayId）。
  */
@@ -18,7 +17,6 @@ function clean(s) {
     .trim();
 }
 
-/** 昵称归一化：去控制字符、截断 3 字；空则回落 fallback，再空回落 'PLAYER'。 */
 export function normalizeName(name, fallback = '') {
   const n = clean(name);
   if (n) return Array.from(n).slice(0, MAX_NAME_CHARS).join('');
@@ -75,7 +73,6 @@ export function loadRanking() {
   return ranking;
 }
 
-/** 上次使用的 3 字昵称（默认回落自机名前 3 字） */
 export function loadName(fallbackName) {
   return normalizeName(readStoredString(STORAGE_KEYS.rankingName), fallbackName);
 }
@@ -88,7 +85,6 @@ export function saveName(name) {
 }
 
 /**
- * 结算界面「保存」入榜：填入昵称并写盘。
  * @param {{qualifies:boolean, difficultyId:string, entry:object}} result 即 game._rankingResult
  * @param {string} name 玩家输入的昵称
  * @returns {boolean} 排行榜是否成功写盘；失败时调用方不得关闭成绩排行面板

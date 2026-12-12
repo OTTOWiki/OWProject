@@ -1,18 +1,4 @@
 /**
- * Debug 模式（仅开发/自测）
- *
- * 控制台：
- *   owDebug()              开启并打开面板
- *   owDebug(false)         关闭
- *   owDebug.help()         说明
- *   owDebug.set({ … })     改选项
- *   owDebug.jump(id)       跳章节 id
- *   owDebug.showcase()     弹种调试台（9 种弹陈列 + 真实判定可视化）
- *   owDebug.kill()         清敌+清弹并章成功
- *   owDebug.clear()        仅清弹
- *
- * 游戏中：F8 开关面板 · F9 循环加速
- *
  * 面板 UI：Tweakpane（首次开启时 CDN 动态 import，正常游玩零请求）
  */
 
@@ -116,8 +102,6 @@ function mutableGame(requireRunning = true) {
 export function debugShowOverlay() {
   return state.enabled && state.showOverlay;
 }
-
-/* ---------- Game 绑定 ---------- */
 
 export function installDebug(game) {
   gameRef = game;
@@ -241,8 +225,6 @@ function debugShowcase() {
   const game = mutableGame(false);
   return game ? startBulletShowcase(game) : false;
 }
-
-/* ---------- Tweakpane 面板（懒加载） ---------- */
 
 /** @type {import('tweakpane').Pane | null} */
 let pane = null;
@@ -414,8 +396,6 @@ function refreshHudLine() {
     state.lockBombs ? '∞B' : '',
   ].filter(Boolean).join(' · ');
 }
-
-/* ---------- 开关 / 热键 / 控制台 ---------- */
 
 export function setDebugEnabled(on, { openPanel = true } = {}) {
   state.enabled = !!on;

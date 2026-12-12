@@ -69,7 +69,6 @@ test('续关：分数与 baseScore 清零、hiscore 保留、次数/录像/资�
   assert(['playing', 'stageTransit'].includes(g.state), `state=${g.state}`);
   assertEqual(g.player.lives, BALANCE.continue.lives);
   assertEqual(g.player.bombs, BALANCE.continue.bombs);
-  // startChapter 已执行（重开本章）
   assertEqual(g.chapterTime, 0);
   assertEqual(g.lastStageKey, '1');
 });
@@ -140,8 +139,6 @@ test('续关守卫：非结果叠加层（暂停）不可续关', () => {
   assertEqual(g.score, 50000, '暂停叠加层不触发续关');
   assertEqual(g.continuesLeft, 2);
 });
-
-/* ========== 审计修复回归（#3 / #38 / #39） ========== */
 
 /** 带最小 DOM 替身的叠加层 game mock（showOverlay/hideOverlay 不读真实文档） */
 function overlayGame(over = {}) {

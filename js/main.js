@@ -1,6 +1,3 @@
-/**
- * OWProject — 入口
- */
 import { Input } from './input.js';
 import { AudioEngine } from './audio.js';
 import { loadThreeModule } from './bg3d/threeLoader.js';
@@ -83,7 +80,6 @@ function errorText(error, fallback = '未知错误') {
 }
 
 /**
- * Updates the measurable resource progress indicator.
  * @param {number} pct - Processed-resource percentage, clamped to 0..100.
  */
 function setLoadProgress(pct) {
@@ -289,7 +285,7 @@ async function boot() {
   // Three.js 多 CDN 加载与图片预载并行（首个镜像成功即固化）；失败 = 启动失败。
   const threeReady = loadThreeModule();
 
-  // Audio 先于预载创建：boot 时尝试建立 context，BGM 改为首次 playTrack 按需解码。
+  // Audio 先于预载创建：boot 时尝试建立 context，BGM 首次 playTrack 按需解码。
   // ensure() 在部分移动端可能保持 suspended；未能开播的曲目在首次手势后重试。
   const audio = new AudioEngine();
   const input = new Input();
@@ -340,7 +336,7 @@ async function boot() {
         }
       },
       onSettingsChange(s) {
-        input.reloadKeys(); // 键位重绑后立即同步运行时输入
+        input.reloadKeys();
         if (game) game.applySettings(s);
         else {
           input.applySettings(s);
@@ -473,7 +469,7 @@ async function boot() {
 
     const dialogueBox = document.getElementById('dialogue-box');
     dialogueBox?.addEventListener('click', (e) => {
-      if (e.target.closest?.('a')) return; // 链接点击放行（不推进对话）
+      if (e.target.closest?.('a')) return;
       if (game.state === 'dialogue') setTap(1);
     });
     // 路线选择：对话层遮挡时也可点左右半区（触屏 pointer 兼容）
@@ -496,7 +492,7 @@ async function boot() {
     });
 
     const unlockTrackPreload = () => {
-      // 首次手势后补预载第一面 BGM（loadAudioBuffer 是现行 API；旧 loadTrackData 已不存在）
+      // 首次手势后补预载第一面 BGM
       audio.loadAudioBuffer('s1_mid').catch(() => {});
       window.removeEventListener('pointerdown', unlockTrackPreload);
       window.removeEventListener('keydown', unlockTrackPreload);

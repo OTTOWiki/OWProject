@@ -1,6 +1,3 @@
-/**
- * 对象池：acquire / release 身份与 double-release 安全
- */
 import {
   acquireBullet, releaseBullet, bulletPoolStats,
 } from '../js/bulletPool.js';

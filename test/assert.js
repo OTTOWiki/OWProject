@@ -1,9 +1,3 @@
-/**
- * 断言 / 用例注册
- * - Node CLI：桥接 node:test + node:assert/strict（由 Node 跑完并设 exit code）
- * - 浏览器：零依赖 suite + runAll（/test/ 结果页）
- */
-
 /** @typedef {{ name: string, fn: () => void | Promise<void> }} TestCase */
 
 const isNode = typeof process !== 'undefined' && !!process.versions?.node;
@@ -79,7 +73,6 @@ export function assertThrows(fn, message = 'expected throw') {
 }
 
 /**
- * 浏览器结果页用。Node CLI 勿调用（用例已交给 node:test）。
  * @param {{ onStart?: (t: TestCase) => void, onPass?: (t: TestCase, ms: number) => void, onFail?: (t: TestCase, err: Error, ms: number) => void }} [hooks]
  */
 export async function runAll(hooks = {}) {

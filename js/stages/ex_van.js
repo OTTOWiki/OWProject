@@ -1,8 +1,3 @@
-/**
- * Extra 单关 — van♂ 键政灌输
- * 流程：道中… → 1 midboss → van♂ Letter…（一气呵成）
- * 74 章 · 强度 ×0.8 · 章时 ×0.5 · 道中难度均匀
- */
 import { C, exDur, exLetter, pushMidboss, pushBossLetter } from './ex_shared.js';
 import { buildExMid } from './ex_mid.js';
 

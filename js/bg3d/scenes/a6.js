@@ -1,12 +1,4 @@
 /**
- * A线第6面「一美个 · 哈机密乐园崩坏」——超写实 · 超现实 3D 舞台。
- *
- * 画面：糖粉与薄荷色浸透的荒废乐园之夜。PBR 锈蚀摩天轮斜倚在湿滑的镜面广场上，
- * 旋转木马还在无休止地转，巨型糖果拱门横跨镜头；剥落的海报露出黑铁，
- * 气球群、糖纸与糖粒在月光里慢慢落下。
- * 超现实：摩天轮倒置且倾斜旋转、融化的糖果拉出长长的糖丝、糖衣剥落处露出锈铁。
- * boss：崩坏加剧——第二座倒悬摩天轮升上夜空，灯光故障明灭，气球在镜面上爆裂成糖玻璃。
- *
  * 构图：中心 60% 只保留湿滑广场的暗反射；车轮、木马、拱门与亮灯全部压在两侧/上缘。
  */
 import { addFogBillboards } from './_atmo.js';
@@ -29,10 +21,6 @@ function mixHex(a, b, t) {
     | (Math.round(ag + (bg - ag) * t) << 8)
     | Math.round(ab + (bb - ab) * t);
 }
-
-/* ------------------------------------------------------------------ *
- * 小工具
- * ------------------------------------------------------------------ */
 
 function glowBall(ctx, { x = 0, y = 0, z = -20, r = 0.3, color = SUGAR_HOT, intensity = 2.4, opacity = 1 } = {}) {
   const mat = ctx.K.emissive(color, intensity);
@@ -58,11 +46,9 @@ function floorGlow(ctx, { x = 0, z = -20, color = SUGAR, w = 6, d = 20, opacity 
   return m;
 }
 
-/** 融化的糖果（超现实：拉长的糖果滴 + 拉丝） */
 function meltedCandy(ctx, { x = 0, z = -20, color = SUGAR, scale = 1, slim = false } = {}) {
   const K = ctx.K;
   const g = new ctx.THREE.Group();
-  // 糖滴主体（拉长的车削形体）
   const profile = slim
     ? [[0.02, 0], [0.5, 0.4], [0.62, 1.4], [0.4, 2.6], [0.18, 3.6], [0.05, 4.4]]
     : [[0.02, 0], [1.1, 0.3], [1.45, 0.9], [1.16, 2.1], [0.72, 3.2], [0.36, 4.1], [0.1, 4.6]];
@@ -70,13 +56,11 @@ function meltedCandy(ctx, { x = 0, z = -20, color = SUGAR, scale = 1, slim = fal
     kind: 'ceramic', roughness: 0.22, metalness: 0.04, envMapIntensity: 1.35, seg: 22,
   });
   g.add(body);
-  // 糖浆摊开的底座
   const puddle = K.cylinder(2.5, 2.9, 0.18, color, {
     kind: 'ceramic', roughness: 0.18, metalness: 0.02, seg: 20, castShadow: false,
   });
   puddle.position.y = 0.09;
   g.add(puddle);
-  // 拉丝（细长糖丝，斜挂在边缘）
   const strand = K.cylinder(0.05, 0.02, (slim ? 3.2 : 2.4) * scale, color, {
     kind: 'ceramic', roughness: 0.2, seg: 6, castShadow: false,
   });
@@ -89,7 +73,6 @@ function meltedCandy(ctx, { x = 0, z = -20, color = SUGAR, scale = 1, slim = fal
   return g;
 }
 
-/** 气球（高光糖果膜 + 细绳） */
 function balloon(ctx, { x = 0, y = 8, z = -30, scale = 1, color = SUGAR } = {}) {
   const K = ctx.K;
   const g = new ctx.THREE.Group();
@@ -107,7 +90,6 @@ function balloon(ctx, { x = 0, y = 8, z = -30, scale = 1, color = SUGAR } = {}) 
   return g;
 }
 
-/** 气球群（漂浮 + 轻摆） */
 function balloonCluster(ctx, { x = 0, y = 8, z = -30, count = 6, seed = 1, scale = 1 } = {}) {
   const K = ctx.K;
   const g = new ctx.THREE.Group();
@@ -128,24 +110,19 @@ function balloonCluster(ctx, { x = 0, y = 8, z = -30, count = 6, seed = 1, scale
   return g;
 }
 
-/** 旋转木马（糖果顶棚 + 灯环 + 木马座） */
 function carousel(ctx, { x = 14, z = -40, scale = 1, tilt = 0 } = {}) {
   const K = ctx.K;
   const g = new ctx.THREE.Group();
-  // 台座
   const base = K.cylinder(4.8 * scale, 5.2 * scale, 0.6 * scale, 0x5a3028, { kind: 'wood', seg: 28 });
   base.position.y = 0.3 * scale;
   g.add(base);
-  // 围栏（低矮的糖果边）
   const rail = K.torus(4.7 * scale, 0.12 * scale, SUGAR, { kind: 'ceramic', roughness: 0.25, seg: 8, tubular: 36 });
   rail.rotation.x = Math.PI / 2;
   rail.position.y = 1.1 * scale;
   g.add(rail);
-  // 中心柱
   const pole = K.cylinder(0.3 * scale, 0.36 * scale, 6.2 * scale, AMBER, { kind: 'wood', seg: 12 });
   pole.position.y = 3.4 * scale;
   g.add(pole);
-  // 糖果顶棚（粉 + 薄荷双层）
   const canopy = K.cone(5.4 * scale, 2.4 * scale, SUGAR, {
     kind: 'fabric', roughness: 0.55, seg: 24, castShadow: true,
   });
@@ -158,13 +135,11 @@ function carousel(ctx, { x = 14, z = -40, scale = 1, tilt = 0 } = {}) {
   const tip = K.sphere(0.55 * scale, AMBER, { kind: 'gold', roughness: 0.3, castShadow: false });
   tip.position.y = 8.6 * scale;
   g.add(tip);
-  // 支柱
   for (let i = 0; i < 6; i++) {
     const a = (i / 6) * Math.PI * 2;
     const p = K.cylinder(0.09 * scale, 0.12 * scale, 4.6 * scale, 0x8a6a4a, { kind: 'wood', seg: 6, castShadow: false });
     p.position.set(Math.cos(a) * 4.1 * scale, 2.9 * scale, Math.sin(a) * 4.1 * scale);
     g.add(p);
-    // 木马座（简化几何：鞍座 + 竖杆）
     const saddle = K.box(1.05 * scale, 0.42 * scale, 0.52 * scale, i % 2 ? SUGAR : AMBER, {
       kind: 'ceramic', roughness: 0.3, castShadow: false,
     });
@@ -194,7 +169,6 @@ function carousel(ctx, { x = 14, z = -40, scale = 1, tilt = 0 } = {}) {
   return { group: g, bulbs };
 }
 
-/** 剥落的海报（锈框 + 绘卷裁片；部分倒置/斜挂 = 崩坏） */
 function peelingPoster(ctx, { x = 0, y = 0, z = -30, w = 5, h = 7, crop = null, tilt = 0, upside = false, opacity = 0.75 } = {}) {
   const K = ctx.K;
   const g = new ctx.THREE.Group();
@@ -216,7 +190,6 @@ function peelingPoster(ctx, { x = 0, y = 0, z = -30, w = 5, h = 7, crop = null, 
   return g;
 }
 
-/** 摩天轮支架（锈蚀 A 字架） */
 function wheelLegs(ctx, { x = -14, y = 9, z = -52, r = 10, side = 1 } = {}) {
   const K = ctx.K;
   for (const s of [-1, 1]) {
@@ -231,7 +204,6 @@ function wheelLegs(ctx, { x = -14, y = 9, z = -52, r = 10, side = 1 } = {}) {
   ctx.add(axle);
 }
 
-/** 糖果拱门（巨型半圆 + 糖灯 + 融化糖滴） */
 function candyArch(ctx, { z = -34, boss = false } = {}) {
   const K = ctx.K;
   const R = 13.5;
@@ -259,7 +231,6 @@ function candyArch(ctx, { z = -34, boss = false } = {}) {
   }
   ctx.add(K.lightString(ptsA, { color: 0xffb8d0, size: 0.11 }));
   ctx.add(K.lightString(ptsB, { color: 0xb8f0d8, size: 0.11 }));
-  // 融化糖滴自拱顶下垂（超现实：糖在往下流）
   for (let i = 0; i < 4; i++) {
     const a = 1.05 + i * 0.28;
     const px = Math.cos(a) * (R - 0.2);
@@ -276,10 +247,6 @@ function candyArch(ctx, { z = -34, boss = false } = {}) {
     ring3.rotation.z = 0.05;
   }
 }
-
-/* ------------------------------------------------------------------ *
- * 场景
- * ------------------------------------------------------------------ */
 
 function buildScene(ctx, boss) {
   const { palette, K } = ctx;
@@ -299,7 +266,6 @@ function buildScene(ctx, boss) {
     shadowSize: 1024,
   });
 
-  // 湿滑的镜面广场（糖水反光）
   // 夜空压暗帷幕（乐园要"月夜"而不是粉雾）
   const nightVeil = K.panel(null, {
     x: 0, y: 24, z: -122, w: 420, h: 400,
@@ -320,7 +286,6 @@ function buildScene(ctx, boss) {
   floorGlow(ctx, { x: 11, z: -34, color: AMBER, w: 7, d: 40, opacity: boss ? 0.055 : 0.038 });
   floorGlow(ctx, { x: 0, z: -52, color: MINT, w: 12, d: 40, opacity: 0.022 });
 
-  // 温暖的巨月（左上缘，超现实尺度）
   const moon = K.moon({
     x: -27, y: 24, z: -88, r: 8.6,
     color: 0xffefc8, halo: boss ? 0xffb080 : 0xffcf98, haloOpacity: boss ? 0.4 : 0.32,
@@ -341,7 +306,6 @@ function buildScene(ctx, boss) {
     ctx.add(tile);
   }
 
-  // 摩天轮（左）/ 支架 / 糖衣剥落
   const wheelX = -12;
   const wheelZ = -60;
   const wheel = K.ferrisWheel({
@@ -352,7 +316,6 @@ function buildScene(ctx, boss) {
   ctx.add(wheel);
   ctx.animate(wheel, { spinZ: boss ? 0.1 : 0.055 });
   wheelLegs(ctx, { x: wheelX, y: 11.5, z: wheelZ, r: 10.2, side: 1 });
-  // 糖衣（贴在轮缘的糖片）+ 剥落飞散的糖片
   for (let i = 0; i < 5; i++) {
     const a = 0.4 + i * 1.15;
     const plate = K.box(2.6, 1.1, 0.28, i % 2 ? SUGAR : RUST, {
@@ -375,7 +338,6 @@ function buildScene(ctx, boss) {
     ctx.add(shard);
     ctx.animate(shard, { spinX: 0.3 + K.hash01(i * 59) * 0.3, bob: { amp: 0.012, speed: 0.4 + i * 0.1, phase: i } });
   }
-  // boss：轮缘糖壳大面积剥落，露出黑铁（超现实：糖在掉、铁在露）
   if (boss) {
     for (let i = 0; i < 4; i++) {
       const a = 0.2 + i * 1.5;
@@ -387,7 +349,6 @@ function buildScene(ctx, boss) {
       wheel.add(rustPatch);
     }
   }
-  // boss：第二座倒悬摩天轮升上夜空（超现实）
   if (boss) {
     const inv = K.ferrisWheel({
       x: 14.5, y: 26, z: -74, r: 8.2,
@@ -398,13 +359,11 @@ function buildScene(ctx, boss) {
     ctx.animate(inv, { spinZ: -0.085 });
   }
 
-  // 旋转木马（右；boss 倾斜）
   const car = carousel(ctx, { x: 12.6, z: -39, scale: boss ? 1.05 : 1, tilt: boss ? 0.1 : 0 });
 
   // 糖果拱门（横跨镜头；只留细环与糖灯）
   candyArch(ctx, { z: boss ? -52 : -50, boss });
 
-  // 剥落海报（两侧，倒置/斜挂）
   const posterCrops = [[0.06, 0.08, 0.42, 0.5], [0.52, 0.1, 0.4, 0.5], [0.12, 0.52, 0.44, 0.42], [0.56, 0.54, 0.38, 0.4]];
   const posters = [[-11.2, 4.5, -27, 4.6, 6.6, 0, 0.14], [10.8, 6.5, -30, 4.2, 6, 1, -0.18],
     [-12.8, -1.5, -38, 5, 7, 2, 0.3], [12.6, -2.5, -44, 4.4, 6.4, 3, 2.1],
@@ -416,7 +375,6 @@ function buildScene(ctx, boss) {
       tilt, upside: i === 3, opacity: i === 3 ? 0.66 : 0.88,
     });
   }
-  // 地面上的倒伏海报（镜面拼贴）
   for (let i = 0; i < 3; i++) {
     const tex = ctx.plateCrop(posterCrops[i].at(0), 0.55, 0.3, 0.24);
     const p = K.artPanel(tex, {
@@ -429,12 +387,10 @@ function buildScene(ctx, boss) {
     ctx.add(p);
   }
 
-  // 气球群（漂浮在两侧上缘）
   balloonCluster(ctx, { x: -11.5, y: 11, z: -30, count: 6, seed: 3, scale: boss ? 1.15 : 1 });
   balloonCluster(ctx, { x: 13, y: 8.5, z: -34, count: 5, seed: 7 });
   if (boss) {
     balloonCluster(ctx, { x: 17, y: 16.5, z: -54, count: 7, seed: 11, scale: 1.1 });
-    // 气球爆裂的糖玻璃碎片
     const burst = K.shardField({ x: 13, y: 9, z: -33, count: 10, spread: 7, color: SUGAR_HOT, seed: 5 });
     ctx.add(burst);
     ctx.animate(burst, { spinY: 0.2, spinZ: -0.12, bob: { amp: 0.008, speed: 0.5 } });
@@ -443,7 +399,6 @@ function buildScene(ctx, boss) {
     ctx.animate(burst2, { spinY: -0.18, spinZ: 0.1 });
   }
 
-  // 融化糖果（贴边地面；boss 更多、糖丝更长）
   meltedCandy(ctx, { x: -8.6, z: -18, color: SUGAR, scale: boss ? 1.5 : 1.15 });
   meltedCandy(ctx, { x: 9.4, z: -23, color: MINT, scale: boss ? 1.3 : 1 });
   meltedCandy(ctx, { x: -7.6, z: -34, color: AMBER, scale: boss ? 1.1 : 0.85 });
@@ -456,7 +411,6 @@ function buildScene(ctx, boss) {
   ctx.add(K.hangingLights({ x: -10, y: 14, z: -26, count: 4, span: 13, sag: 1.4, color: 0xffb15c, lanternScale: 0.34, seed: 2 }));
   ctx.add(K.hangingLights({ x: 10, y: 15.5, z: -32, count: 4, span: 13, sag: 1.5, color: AMBER, lanternScale: 0.3, seed: 6 }));
 
-  // 灯光故障：大灯珠（boss 强烈明灭）
   const fault = [];
   for (let i = 0; i < 6; i++) {
     const b = glowBall(ctx, {
@@ -479,7 +433,6 @@ function buildScene(ctx, boss) {
         b.material.emissiveIntensity = base * drop * (0.6 + 0.6 * gate);
       }
     }
-    // 木马灯环故障
     for (let i = 0; i < car.bulbs.length; i++) {
       const b = car.bulbs[i];
       const base = b.userData.baseEmissive || 2.2;
@@ -490,7 +443,6 @@ function buildScene(ctx, boss) {
     }
   });
 
-  // 糖粒 / 糖纸 / 光尘
   ctx.points({
     count: boss ? 68 : 56, color: 0xffc8dc, size: 0.15, type: 'spark',
     xRange: 34, yRange: 24, zNear: -3, zFar: -90, speed: boss ? 3.0 : 2.2, seed: boss ? 81 : 21,
@@ -503,13 +455,11 @@ function buildScene(ctx, boss) {
     count: boss ? 44 : 36, color: 0xc8ffe8, size: 0.17, type: 'snow',
     xRange: 30, yRange: 24, zNear: -4, zFar: -80, speed: 1.5, seed: boss ? 87 : 29,
   });
-  // 锈屑（暗红細粒，落向地面）
   ctx.points({
     count: boss ? 30 : 22, color: 0x9a5a44, size: 0.13, type: 'snow',
     xRange: 36, yRange: 20, zNear: -6, zFar: -74, speed: 2.4, seed: boss ? 91 : 31,
   });
 
-  // 雾
   ctx.add(K.mistSheet({
     x: 0, y: 1, z: -70, w: 190, h: 48,
     color: mixHex(palette.fog, palette.ink, 0.56), opacity: boss ? 0.13 : 0.1, seed: 9, speed: 0.02,
@@ -519,7 +469,6 @@ function buildScene(ctx, boss) {
     w: 112, h: 26,
   });
 
-  // boss：地面崩裂的锈红裂纹 + 海报风暴（上缘）
   if (boss) {
     const cracks = [
       [[-9, FLOOR_Y + 0.03, -14], [-4, FLOOR_Y + 0.03, -22], [2, FLOOR_Y + 0.03, -18], [9, FLOOR_Y + 0.03, -26]],

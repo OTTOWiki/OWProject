@@ -1,12 +1,4 @@
 /**
- * A线第5面「主角组间冲突 · 署名权争夺」——超写实 · 超现实 3D 舞台。
- *
- * 画面：左蓝右粉的双生神社浮岛悬在镜面海上方，两座岛以相反方向缓缓旋转；
- * 中央一幅被撕成两半的巨型署名卷轴（左蓝右粉），裂口透出电光；
- * 蓝粉双色体积光自两侧天穹压向中心，镜片悬浮、花瓣与纸屑在涡流里对撞。
- * 超现实：天空中倒悬着镜面世界的第二对神社（上下互为倒影）、巨大的署名封印自天压落。
- * boss：双涡合并、镜面碎裂（镜片与裂纹铺满天空）、蓝粉光柱正面相撞。
- *
  * 构图：中心 60% 留给暗色卷轴与海面；双涡、浮岛、巨月全部压在两侧与上缘。
  */
 import { addFogBillboards } from './_atmo.js';
@@ -29,10 +21,6 @@ function mixHex(a, b, t) {
     | (Math.round(ag + (bg - ag) * t) << 8)
     | Math.round(ab + (bb - ab) * t);
 }
-
-/* ------------------------------------------------------------------ *
- * 小工具
- * ------------------------------------------------------------------ */
 
 function glowBall(ctx, { x = 0, y = 0, z = -20, r = 0.3, color = CREAM, intensity = 2.4, opacity = 1 } = {}) {
   const mat = ctx.K.emissive(color, intensity);
@@ -66,7 +54,6 @@ function aimedBeam(ctx, { x = 0, y = 16, z = -50, tilt = 0, color = BLUE_HOT, op
   return beam;
 }
 
-/** 双色涡旋（倾斜的发光环叠成漏斗） */
 function vortex(ctx, { x = 0, y = 12, z = -44, color = BLUE_HOT, dir = 1, count = 4, scale = 1 } = {}) {
   const K = ctx.K;
   const g = new ctx.THREE.Group();
@@ -90,19 +77,15 @@ function vortex(ctx, { x = 0, y = 12, z = -44, color = BLUE_HOT, dir = 1, count 
   return g;
 }
 
-/** 神社浮岛（浮岩基座 + 鸟居 + 小塔 + 岛底辉光） */
 function shrineIsland(ctx, { x = 0, y = 5, z = -46, scale = 1, color = BLUE, hot = BLUE_HOT, pink = false } = {}) {
   const K = ctx.K;
   const g = new ctx.THREE.Group();
-  // 浮岩基座（上宽下窄，超现实漂浮岛）
   const base = K.cylinder(4.6 * scale, 0.9 * scale, 3.4 * scale, 0x1a1e26, {
     kind: 'granite', seg: 9, roughness: 0.95, flatShading: true,
   });
   base.position.y = -1.7 * scale;
   g.add(base);
-  // 岛缘碎岩
   g.add(K.floatingRocks({ y: -2.6 * scale, count: 3, spread: 6 * scale, color: 0x181c22, seed: pink ? 8 : 3 }));
-  // 鸟居
   const torii = K.torii({
     y: 0.05 * scale, scale: 0.7 * scale,
     color: pink ? 0x8a4a62 : 0x3a5a8a,
@@ -110,7 +93,6 @@ function shrineIsland(ctx, { x = 0, y = 5, z = -46, scale = 1, color = BLUE, hot
   });
   torii.rotation.y = pink ? -0.24 : 0.24;
   g.add(torii);
-  // 小塔
   const pagoda = K.pagoda({
     x: -1.7 * scale, y: 0.1 * scale, z: -1.5 * scale,
     scale: 0.42 * scale, tiers: 2,
@@ -118,7 +100,6 @@ function shrineIsland(ctx, { x = 0, y = 5, z = -46, scale = 1, color = BLUE, hot
     window: pink ? PINK_HOT : BLUE_HOT, glow: true,
   });
   g.add(pagoda);
-  // 台阶
   for (let i = 0; i < 3; i++) {
     const step = K.box((3.2 - i * 0.7) * scale, 0.16 * scale, 0.5 * scale, 0x24242c, {
       kind: 'granite', castShadow: false,
@@ -131,13 +112,11 @@ function shrineIsland(ctx, { x = 0, y = 5, z = -46, scale = 1, color = BLUE, hot
   ctx.root.remove(under);
   under.position.set(0, -3.5 * scale, 0);
   g.add(under);
-  // 岛内暖灯（窗）
   g.position.set(x, y, z);
   ctx.add(g);
   return g;
 }
 
-/** 镜面世界：天空里倒悬的神社（超现实倒影） */
 function skyMirror(ctx, { boss = false } = {}) {
   const K = ctx.K;
   const specs = [
@@ -164,10 +143,8 @@ function skyMirror(ctx, { boss = false } = {}) {
     p.traverse((o) => { if (o.material) o.material.fog = false; });
     ctx.add(p);
   }
-  // 倒悬浮岩（镜像碎片）
   ctx.add(K.floatingRocks({ x: -19, y: 26, z: -76, count: 3, spread: 7, color: 0x121820, seed: 12 }));
   ctx.add(K.floatingRocks({ x: 19, y: 28, z: -88, count: 3, spread: 7, color: 0x1e141c, seed: 17 }));
-  // boss：镜面上空出现第二圈倒影涡旋
   if (boss) {
     const v = vortex(ctx, { x: -21, y: 27, z: -90, color: BLUE, dir: -1, count: 3, scale: 1.1 });
     v.rotation.z = Math.PI;
@@ -207,7 +184,6 @@ function tornScroll(ctx, { boss = false } = {}) {
     });
     ctx.add(glyph);
     ctx.animate(glyph, { bob: { amp: 0.006, speed: 0.3 + i * 0.1, phase: i * 2 } });
-    // 卷轴上下轴（暗木）
     const rod = K.cylinder(0.09, 0.11, 9.2, 0x1a1218, { kind: 'wood', seg: 8, castShadow: false });
     rod.rotation.z = Math.PI / 2;
     rod.position.set(h.x, y + 6.3, z);
@@ -216,7 +192,6 @@ function tornScroll(ctx, { boss = false } = {}) {
     rod2.position.y = y - 6.3;
     ctx.add(rod2);
   }
-  // 裂口电光（细加色条）
   const tearMat = K.basic(CREAM, {
     transparent: true, opacity: boss ? 0.2 : 0.1, depthWrite: false,
     blending: ctx.THREE.AdditiveBlending, side: ctx.THREE.DoubleSide, fog: false,
@@ -225,7 +200,6 @@ function tornScroll(ctx, { boss = false } = {}) {
   tear.position.set(0, y, z + 0.2);
   ctx.add(tear);
   ctx.updater((dt, t) => { tearMat.opacity = (boss ? 0.2 : 0.1) * (0.6 + 0.4 * Math.abs(Math.sin(t * 1.3))); });
-  // 卷轴下的落纸（torn 边缘碎片）
   for (let i = 0; i < 5; i++) {
     const shard = K.sprite(ctx.plateCrop(0.1 + i * 0.12, 0.6, 0.16, 0.2), {
       x: (i % 2 ? 1 : -1) * (1.5 + K.hash01(i * 13) * 3.5),
@@ -241,7 +215,6 @@ function tornScroll(ctx, { boss = false } = {}) {
   }
 }
 
-/** 巨大的署名封印（从天压落；boss 更近更大） */
 function giantSignatureSeal(ctx, { boss = false } = {}) {
   const K = ctx.K;
   const seal = K.giantSeal({
@@ -261,7 +234,6 @@ function giantSignatureSeal(ctx, { boss = false } = {}) {
   return seal;
 }
 
-/** 漂浮的镜片/玻璃碎片 */
 function shardCloud(ctx, { x = 0, y = 10, z = -34, count = 8, spread = 9, color = BLUE_HOT, dir = 1 } = {}) {
   const K = ctx.K;
   const g = K.shardField({ x, y, z, count, spread, color, seed: dir > 0 ? 4 : 9 });
@@ -269,10 +241,6 @@ function shardCloud(ctx, { x = 0, y = 10, z = -34, count = 8, spread = 9, color 
   ctx.animate(g, { spinY: dir * 0.12, spinZ: dir * 0.06, bob: { amp: 0.008, speed: 0.3 } });
   return g;
 }
-
-/* ------------------------------------------------------------------ *
- * 场景
- * ------------------------------------------------------------------ */
 
 function buildScene(ctx, boss) {
   const { palette, K } = ctx;
@@ -304,7 +272,6 @@ function buildScene(ctx, boss) {
   floorGlow(ctx, { x: 9, z: -30, color: pinkHot, w: 9, d: 46, opacity: boss ? 0.07 : 0.05 });
   floorGlow(ctx, { x: 0, z: -64, color: 0xd8d0f0, w: 10, d: 50, opacity: 0.025 });
 
-  // 双色巨月（左右上缘，超现实尺度）
   const moonL = K.moon({
     x: -27, y: 22, z: -88, r: 7.4,
     color: 0xd8e8ff, halo: blueHot, haloOpacity: boss ? 0.44 : 0.36,
@@ -318,15 +285,12 @@ function buildScene(ctx, boss) {
   moonR.traverse((o) => { if (o.material) o.material.fog = false; });
   ctx.add(moonR);
 
-  // 天空倒影世界（镜面世界：上下互为倒影）
   skyMirror(ctx, { boss });
 
-  // 双生神社浮岛（左右镜像；反向缓慢旋转）
   const islandL = shrineIsland(ctx, { x: -12.6, y: 4.8, z: -43, scale: 1.2, color: BLUE, hot: blueHot, pink: false });
   const islandR = shrineIsland(ctx, { x: 12.6, y: 5.2, z: -43, scale: 1.2, color: PINK, hot: pinkHot, pink: true });
   islandL.rotation.y = 0.34;
   islandR.rotation.y = -0.34;
-  // 浮岛悬链（自天而降，被镜面世界牵住）
   for (const side of [-1, 1]) {
     const chain = K.cylinder(0.05, 0.05, 18, 0x2a2c36, { kind: 'metal', seg: 6, castShadow: false });
     chain.position.set(side * 12.6, 19.5, -43);
@@ -340,15 +304,12 @@ function buildScene(ctx, boss) {
     islandL.rotation.y = 0.34 + Math.sin(t * 0.13) * 0.3;
     islandR.rotation.y = -0.34 - Math.sin(t * 0.13 + 1.2) * 0.3;
   });
-  // 岛底光斑映在海面
   floorGlow(ctx, { x: -12.4, z: -41, color: blueHot, w: 8, d: 18, opacity: 0.11 });
   floorGlow(ctx, { x: 12.4, z: -41, color: pinkHot, w: 8, d: 18, opacity: 0.11 });
 
-  // 中央：撕开的署名卷轴 + 落下的署名封印
   tornScroll(ctx, { boss });
   giantSignatureSeal(ctx, { boss });
 
-  // 双色涡旋（对撞的两股）
   vortex(ctx, { x: -11.5, y: 12.5, z: -44, color: blueHot, dir: 1, count: boss ? 5 : 4, scale: boss ? 1.25 : 1 });
   vortex(ctx, { x: 11.5, y: 12.5, z: -44, color: pinkHot, dir: -1, count: boss ? 5 : 4, scale: boss ? 1.25 : 1 });
   // boss：双涡合并的第三涡（中心上缘，低亮度避免压中心）
@@ -356,13 +317,11 @@ function buildScene(ctx, boss) {
     vortex(ctx, { x: 0, y: 20.5, z: -70, color: 0xe0d0f0, dir: 1, count: 3, scale: 1.55 });
   }
 
-  // 双色体积光：自两侧天穹压向中心
   aimedBeam(ctx, { x: -14, y: 27, z: -70, tilt: 0.5, color: blueHot, opacity: boss ? 0.04 : 0.028, length: 42, radius: 3.0 });
   aimedBeam(ctx, { x: 14, y: 27, z: -70, tilt: -0.5, color: pinkHot, opacity: boss ? 0.04 : 0.028, length: 42, radius: 3.0 });
   if (boss) {
     aimedBeam(ctx, { x: -20, y: 30, z: -96, tilt: 0.35, color: BLUE, opacity: 0.032, length: 48, radius: 3.2 });
     aimedBeam(ctx, { x: 20, y: 30, z: -96, tilt: -0.35, color: PINK, opacity: 0.032, length: 48, radius: 3.2 });
-    // 正面对撞的光柱（水平）
     const clash = K.torus(2.2, 0.12, 0xf0e8ff, {
       kind: 'metal', emissive: 0xf0e8ff, emissiveIntensity: 2.2, roughness: 0.2,
     });
@@ -372,12 +331,10 @@ function buildScene(ctx, boss) {
     ctx.animate(clash, { spinZ: 0.5, spinY: 0.2 });
   }
 
-  // 悬浮镜片（左蓝右粉）
   shardCloud(ctx, { x: -12, y: 9, z: -33, count: boss ? 10 : 7, spread: 8, color: blueHot, dir: 1 });
   shardCloud(ctx, { x: 12, y: 10, z: -38, count: boss ? 10 : 7, spread: 8, color: pinkHot, dir: -1 });
   if (boss) shardCloud(ctx, { x: 0, y: 16, z: -62, count: 14, spread: 18, color: 0xd8e8ff, dir: 1 });
 
-  // 镜面裂纹（boss：天空碎裂的发光裂缝）
   if (boss) {
     const cracks = [
       [[-26, 20, -80], [-12, 26, -74], [-2, 22, -70], [8, 29, -72], [22, 24, -78]],
@@ -408,7 +365,6 @@ function buildScene(ctx, boss) {
     ctx.animate(sp, { bob: { amp: 0.012, speed: 0.32 + i * 0.07, phase: i } });
   }
 
-  // 悬浮绘卷残片（两侧纵深；镜像世界碎片）
   const crops = [[0.04, 0.08, 0.4, 0.46], [0.52, 0.1, 0.42, 0.5], [0.1, 0.52, 0.44, 0.42], [0.58, 0.54, 0.38, 0.4]];
   for (let i = 0; i < (boss ? 5 : 4); i++) {
     const tex = ctx.plateCrop(...crops[i % crops.length]);
@@ -424,7 +380,6 @@ function buildScene(ctx, boss) {
     ctx.animate(p, { bob: { amp: 0.01, speed: 0.24 + K.hash01(i * 59) * 0.2, phase: i } });
   }
 
-  // 花瓣 / 纸屑 / 蓝粉光尘（双向涡旋感）
   ctx.points({
     count: boss ? 70 : 58, color: 0xffc4dc, size: 0.16, type: 'petal',
     xRange: 34, yRange: 26, zNear: -4, zFar: -96, speed: boss ? 2.2 : 1.6, seed: boss ? 71 : 11,
@@ -438,7 +393,6 @@ function buildScene(ctx, boss) {
     xRange: 30, yRange: 22, zNear: -3, zFar: -80, speed: 2.6, seed: boss ? 79 : 17,
   });
 
-  // 雾：左右双色雾带 + 远处冷雾墙
   ctx.add(K.mistSheet({
     x: 0, y: 1.5, z: -74, w: 190, h: 50,
     color: mixHex(palette.fog, palette.ink, 0.52), opacity: boss ? 0.13 : 0.1, seed: 7, speed: 0.016,

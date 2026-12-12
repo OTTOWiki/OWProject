@@ -45,15 +45,11 @@ export function timer(e, key, interval, dt, fn) {
   }
 }
 
-/** 关卡内手写环/扇发数：scaleN(game, n) / scaleN(game, n, 'odd'|'even') */
 export function scaleN(game, n, parity = null) {
   return scaleBulletCount(game, n, parity);
 }
 
-/* ========== 章节元数据工厂（T14，对齐 Extra 表驱动脚手架） ========== */
-
 /**
- * 某面的默认 mid/boss 音乐与背景
  * @param {string|number} stageKey
  * @param {{ musicMid?: string, musicBoss?: string, bgMid?: string, bgBoss?: string, stage?: string|number }} [opts]
  */
@@ -79,7 +75,6 @@ export function faceDefaults(stageKey, opts = {}) {
 }
 
 /**
- * 道中 / midboss 章节行
  * @param {ReturnType<typeof faceDefaults>} face
  * @param {{ id: number, name: string, kind?: 'mid'|'midboss', duration?: number, unstable?: boolean, music?: string, bg?: string, dialogue?: string, build: (g: object) => void, [k: string]: unknown }} row
  */
@@ -107,7 +102,6 @@ export function midChapter(face, row) {
 }
 
 /**
- * Boss Letter 章节行
  * @param {ReturnType<typeof faceDefaults>} face
  * @param {{ id: number, name: string, letter: string, letterTime: number, build: (g: object) => void, dialogue?: string, music?: string, bg?: string, onClear?: string, winDialogue?: string, ending?: string, [k: string]: unknown }} row
  */
@@ -161,7 +155,6 @@ export function installMidWave(g, opts) {
 }
 
 /**
- * 挂一台 boss/midboss 并设 bossRef
  * @param {object} g
  * @param {object} opts 传给 boss()/elite 的字段；type 默认 boss
  * @param {(en: object, d: number, game: object) => void} [script]

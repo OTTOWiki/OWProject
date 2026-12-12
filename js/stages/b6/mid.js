@@ -1,6 +1,3 @@
-/**
- * B6 道中 / midboss（E06b 从 b6_lastgod.js 拆出，数值不变）
- */
 import {
   mob, elite, timer, installMidWave, pushBossRef,
 } from '../_shared.js';
@@ -9,8 +6,6 @@ import {
   spawnAimed, spawnRingAt, spawnHLaser, spawnAimedLaser, spawnCrossFall,
 } from '../../patterns.js';
 import { acquireBullet } from '../../bulletPool.js';
-
-
 
 export function chapter_b6_mid_1(g) {
   let rainT = 0;
@@ -299,4 +294,3 @@ export function chapter_b6_mid_10(g) {
     },
   });
 }
-

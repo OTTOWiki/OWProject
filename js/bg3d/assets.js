@@ -5,8 +5,6 @@
  * - mat = `assets/bg/mat/*.avif`，3D 中作雾/云/地面画幅/招牌/壁毯表面。
  * - 顶层不访问 DOM / Image；Node 可 import，加载类函数在无 DOM 时明确 reject。
  * - 加载失败直接 reject（不 resolve null）：素材缺失 = 背景构建失败，由包装层报错+重试。
- *
- * 设计说明：docs/level-backgrounds.md。素材授权见 assets/NOTICE.md。
  */
 
 /** @type {Record<string, {path: string, tile: boolean}>} */
@@ -56,7 +54,7 @@ export function loadedImage(path) {
 }
 
 /**
- * 载入单张 mat 素材；无 DOM 或加载失败均 reject（不 resolve null）。
+ * 无 DOM 或加载失败均 reject（不 resolve null）。
  * @param {string} name
  * @returns {Promise<HTMLImageElement>}
  */
@@ -66,7 +64,6 @@ export function loadMaterial(name) {
   return loadImage(meta.path, '背景材质');
 }
 
-/** 预载全部 mat 素材；任一失败即 reject。 */
 export function preloadMaterials() {
   return Promise.all(MATERIAL_NAMES.map((n) => loadMaterial(n)));
 }
@@ -87,7 +84,7 @@ export function clearBackgroundAssets() {
 }
 
 /**
- * 取染色后的素材；素材未就绪或无 DOM 时 throw（不再静默返回 null）。
+ * 素材未就绪或无 DOM 时 throw。
  *
  * @param {string} name
  * @param {string} color CSS 颜色
@@ -122,7 +119,7 @@ export function getTintedMaterial(name, color, alpha = 1) {
 }
 
 /**
- * 取/载入版面绘卷 plate；无 DOM 或加载失败均 reject（不 resolve null）。
+ * 无 DOM 或加载失败均 reject（不 resolve null）。
  * @param {string} path
  * @returns {Promise<HTMLImageElement>}
  */

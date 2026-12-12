@@ -5,7 +5,7 @@
  * 方案：顺序尝试 jsdelivr → unpkg → esm.sh，先可中止预检下载再 import，首个成功即固化；
  * 全部失败抛聚合错误，由 main.js 显示可重试占位并展示原因（无需控制台）。
  *
- * 既有代码 `THREE.Xxx` 写法零改动：静态 three 导入改为经 threeLoader 懒代理（setThree 后即生效）。
+ * 既有代码 `THREE.Xxx` 写法零改动：经 threeLoader 懒代理（setThree 后即生效）。
  */
 
 const THREE_MIRRORS = [
@@ -14,7 +14,6 @@ const THREE_MIRRORS = [
   'https://esm.sh/three@0.185.0/build/three.module.js',
 ];
 
-/** 当前已加载的 three 模块命名空间（未加载为 null） */
 let _three = null;
 /** 进行中的加载（并发调用复用同一份，避免求值出多个 Three 实例） */
 let _loading = null;

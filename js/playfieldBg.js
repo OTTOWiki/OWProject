@@ -61,7 +61,6 @@ export class PlayfieldBackground {
     if (typeof window !== 'undefined') window.__playfieldBg = this;
   }
 
-  /** 舞台已构建且未失败 */
   get sceneReady() {
     return !this.failed && !this._contextLostTimer && this._impl?.sceneReady === true;
   }
@@ -92,7 +91,7 @@ export class PlayfieldBackground {
     }
   }
 
-  /** 菜单期预热：失败即报错（onError），不再静默。 */
+  /** 菜单期预热：失败即报错（onError），不静默。 */
   warmup(mode = 's1_mid') {
     if (this.failed || this._impl) return;
     this.setMode(mode, { transition: false });

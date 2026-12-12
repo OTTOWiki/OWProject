@@ -3,7 +3,6 @@ import { BALANCE, LOGICAL_W, LOGICAL_H } from './config.js';
 let _id = 1;
 const nid = () => _id++;
 
-/* ========== Bullets ========== */
 const OFF_MARGIN = 40;
 const LASER_OFF_MARGIN = 80;
 const OFF_MIN_X = -OFF_MARGIN;
@@ -68,7 +67,7 @@ export class Bullet {
       && opts.laserExtending !== false;
     this.owner = opts.owner || null;
     this.gravity = opts.gravity || 0;
-    // M1：运动修饰符可带时长（秒）；null = 永久，与历史行为一致
+    // 运动修饰符可带时长（秒）；null = 永久
     this.tSpin = opts.tSpin ?? null;
     this.tAccel = opts.tAccel ?? null;
     this.tGravity = opts.tGravity ?? null;
@@ -80,17 +79,17 @@ export class Bullet {
     this._homeSlot = opts._homeSlot;
     this._diffScaled = false;
     this._grazeNear = false;
-    // #46：绘制期擦弹视觉外包半径（半径常量，避免每帧重算 hypot / max）
+    // 绘制期擦弹视觉外包半径（半径常量，避免每帧重算 hypot / max）
     this._grazeReach = this.type === 'talisman'
       ? Math.hypot(this.w / 2, this.h / 2)
       : this.type === 'rice'
         ? Math.max(this.w, this.h) * 0.55
         : this.type === 'laser' ? this.w * 0.5 : this.r;
-    // #46：碰撞帧已算的自机中心距离²（与自机坐标配套使用，避免绘制期重算 hypot）
+    // 碰撞帧已算的自机中心距离²（与自机坐标配套使用，避免绘制期重算 hypot）
     this._dist2 = null;
     this._distPx = 0;
     this._distPy = 0;
-    // #42/#44：绘制期 sprite / 光晕 entry 缓存袋（对象池复用必须清空，防脏缓存）
+    // 绘制期 sprite / 光晕 entry 缓存袋（对象池复用必须清空，防脏缓存）
     this._dc = null;
     if (this.speed && !opts.vx && !opts.vy) {
       this.vx = Math.cos(this.angle) * this.speed;
@@ -232,7 +231,7 @@ export class Bullet {
     }
   }
 
-  /** M1：到时清除运动修饰符；返回后本帧按清除后的状态运行 */
+  /** 到时清除运动修饰符；返回后本帧按清除后的状态运行 */
   _tickMods(dt) {
     if (this.tSpin != null) {
       this.tSpin -= dt;
@@ -283,7 +282,6 @@ function visualSize(type) {
   }[type] || { w: 8, h: 8 };
 }
 
-/* ========== Player ========== */
 export class Player {
   constructor(def) {
     this.def = def;
@@ -351,7 +349,6 @@ export class Player {
   }
 }
 
-/* ========== Enemy ========== */
 export class Enemy {
   constructor(opts) {
     this.id = nid();
@@ -396,14 +393,12 @@ export class Enemy {
       this.y = opts.y;
       this.enterY = opts.y;
     } else if (opts.spawnFx) {
-      // 特效入场：原地法阵/涟漪后现身（落在 hold 点）
       this.x = opts.x;
       this.y = this.enterY;
       this.spawnFxDur = opts.spawnFxDur ?? (this.type === 'boss' ? 0.7 : 0.45);
       this.spawnFxT = this.spawnFxDur;
       this.invuln = Math.max(this.invuln, this.spawnFxT + 0.15);
     } else {
-      // 屏外飞入 → enterX/enterY
       this.entering = true;
       const from = opts.enterFrom || this._autoEnterFrom(opts.x, this.enterY);
       if (from === 'left') {
@@ -416,7 +411,6 @@ export class Enemy {
         this.x = opts.x;
         this.y = LOGICAL_H + 40;
       } else {
-        // top
         this.x = opts.x + (Math.random() - 0.5) * 20;
         this.y = -35 - Math.random() * 40;
       }
@@ -436,7 +430,6 @@ export class Enemy {
     return 'top';
   }
 
-  /** easeInQuint：前段几乎不动，后段猛冲到位 */
   static _easeInQuint(t) {
     return t * t * t * t * t;
   }
@@ -452,7 +445,6 @@ export class Enemy {
     if (this.hurtT > 0) this.hurtT -= dt;
     this.spin += dt;
 
-    // 特效现身
     if (this.spawnFxT > 0) {
       this.spawnFxT -= dt;
       if (this.spawnFxT < 0) this.spawnFxT = 0;
@@ -461,7 +453,6 @@ export class Enemy {
       return;
     }
 
-    // 屏外非线性跳入目标点
     if (this.entering) {
       this.enterT = (this.enterT || 0) + dt;
       const dur = this.enterDur || 0.28;
@@ -514,13 +505,11 @@ export class Enemy {
   }
 }
 
-/* ========== Item drops ========== */
 export class Item {
   constructor(x, y, kind = 'score') {
     this.reset(x, y, kind);
   }
 
-  /** 池化复用 */
   reset(x, y, kind = 'score') {
     this._pooled = false;
     this.id = nid();
@@ -551,7 +540,6 @@ export class Item {
       this.vx = 0;
       this.vy = 0;
     } else {
-      // 缓慢下落（比原先明显更慢）
       const g = BALANCE.itemFallGravity ?? 0.022;
       const maxVy = BALANCE.itemFallMaxVy ?? 1.35;
       this.vy = Math.min(maxVy, this.vy + g * dt * 60);
@@ -563,13 +551,11 @@ export class Item {
   }
 }
 
-/* ========== Particles ========== */
 export class Particle {
   constructor(x, y, color, life = 0.4) {
     this.reset(x, y, color, life);
   }
 
-  /** 池化复用 */
   reset(x, y, color, life = 0.4) {
     this._pooled = false;
     this.x = x;

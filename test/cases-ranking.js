@@ -1,6 +1,3 @@
-/**
- * 排行榜测试：纯函数 + 保存写盘结果 + 成绩排行面板失败保留
- */
 import { RANKING_LIMIT, STORAGE_KEYS } from '../js/config.js';
 import {
   insertRankingEntry, loadRanking, normalizeName, commitRankingEntry,
@@ -85,8 +82,6 @@ test('submitRanking：无 el / 无 stageLabel 时仍记录章节标签与最远�
   assertEqual(entry.duration, 65);
   assertEqual(entry.cheat, true);
 });
-
-// ---- 成绩排行「保存」：写盘结果必须回传，失败不得假装已保存 ----
 
 test('commitRankingEntry：返回排行榜写盘结果（失败时调用方不得关面板）', () => {
   if (!isNode) return;

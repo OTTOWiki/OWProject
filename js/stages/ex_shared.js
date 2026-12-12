@@ -1,4 +1,3 @@
-/** Extra 共用：强度 ×0.8、章时 ×0.5 */
 import { elite, boss, timer, pushBossRef } from './_shared.js';
 import { LOGICAL_W } from '../config.js';
 import {
@@ -15,7 +14,6 @@ export const EX = {
   time: 0.5,
 };
 
-/** 刷怪间隔缩放：道中波次统一用 EX.spawn */
 export const SI = (n) => n * EX.spawn;
 
 export const C = {
@@ -65,7 +63,6 @@ export function exLetter(mainlineSec) {
   return Math.max(14, Math.round(mainlineSec * EX.time * 2));
 }
 
-// 道中波次：现网由 ex_mid.js 的 MID_PATTERNS + buildExMid 承担（已无 buildMid* 调用方）
 
 export function pushMidboss(g, opts = {}) {
   const {

@@ -106,7 +106,6 @@ export class SettingsForm {
     });
   }
 
-  /** 从 storage 刷新控件与标签 */
   refresh() {
     this.syncLabels(loadSettings());
   }
@@ -132,7 +131,6 @@ export class SettingsForm {
     }
   }
 
-  /** 读控件 → saveSettings → 刷新标签 → onChange */
   commit() {
     const settings = {};
     for (const { el, type } of this.fields) {
@@ -161,7 +159,6 @@ export class SettingsForm {
     this.commit();
   }
 
-  /** 在「有限上限」与「无限制」之间切换 */
   toggleFpsUnlimited() {
     const fps = this.fps;
     const cur = sliderToFpsLimit(fps.value);

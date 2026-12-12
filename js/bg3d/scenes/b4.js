@@ -1,9 +1,4 @@
 /**
- * B线第4面「赌人时尚 · 独轮创车冲击」——超写实 · 超现实 3D 舞台。
- *
- * PBR 锈蚀棘轮 + 湿沥青/血水镜面 + 体积血红光 + 荆棘钢筋。
- * 超现实：巨轮悬空滚动/倒转、轮群沿隧道壁爬升、纸钱龙卷。
- * boss：双轮对转 + 血光柱 + 刺阵 + 纸钱风暴。
  * 构图：中心 60% 留低对比的血水纵深，亮光/巨轮在两侧与近景边缘。
  */
 const TAU = Math.PI * 2;
@@ -21,7 +16,6 @@ function glow(ctx, color, w, h, d, intensity = 2.2) {
   return ctx.K.box(w, h, d, 0x000000, { emissive: color, emissiveIntensity: intensity, kind: 'metal', roughness: 0.4 });
 }
 
-/** 单字霓虹 */
 function char(ctx, text, { x = 0, y = 0, z = -20, h = 2.6, fill = '#ffd0c0', opacity = 0.95 } = {}) {
   return ctx.textSprite(text, {
     x, y, z, w: h * 2, h, fill, bg: 'rgba(0,0,0,0)', opacity,
@@ -29,7 +23,6 @@ function char(ctx, text, { x = 0, y = 0, z = -20, h = 2.6, fill = '#ffd0c0', opa
   });
 }
 
-/** 湿血水镜面 */
 function addBloodFloor(ctx, boss) {
   const K = ctx.K;
   const water = K.waterFloor({
@@ -47,7 +40,6 @@ function addBloodFloor(ctx, boss) {
       ctx.add(strip);
     }
   }
-  // 两侧沥青断岸 + 锈蚀路缘
   for (const side of [-1, 1]) {
     const bank = K.box(8, 1.2, 240, 0x14070a, { kind: 'asphalt', roughness: 0.95 });
     bank.position.set(side * 12.6, -6.4, -80);
@@ -70,7 +62,6 @@ function addTunnelWalls(ctx, boss) {
       const h = 8 + K.hash01(s + 3) * 8;
       const z = -20 - i * 17;
       const g = new ctx.THREE.Group();
-      // 断墙板（倾斜、错缝）
       for (let k = 0; k < 3; k++) {
         const bw = 2.6 + K.hash01(s + 7 + k) * 2.8;
         const bh = h * (0.32 + K.hash01(s + 11 + k) * 0.4);
@@ -80,7 +71,6 @@ function addTunnelWalls(ctx, boss) {
         slab.rotation.y = (K.hash01(s + 23 + k) - 0.5) * 0.3;
         g.add(slab);
       }
-      // 钢筋：从断墙里探出的曲线（tube）
       for (let k = 0; k < 3; k++) {
         const pts = [];
         const bx = (K.hash01(s + 29 + k) - 0.5) * 2.2;
@@ -94,7 +84,6 @@ function addTunnelWalls(ctx, boss) {
         }
         g.add(K.tube(pts, 0.055, 0x3a1a18, { kind: 'rust', radial: 5, seg: 16 }));
       }
-      // 壁面血光条
       const lamp = glow(ctx, boss ? 0xff2f45 : 0xa02030, 0.14, h * 0.5, 0.14, boss ? 1.8 : 1.1);
       lamp.position.set(side * -1.6, h * 0.55, 0.8);
       g.add(lamp);
@@ -105,7 +94,6 @@ function addTunnelWalls(ctx, boss) {
   }
 }
 
-/** 巨轮（hero）+ 沿壁爬升的轮群 */
 function addWheels(ctx, boss) {
   const K = ctx.K;
   // 主角巨轮：右侧悬空、慢速滚动（不落地 = 超现实）
@@ -123,7 +111,6 @@ function addWheels(ctx, boss) {
   ctx.add(shadow);
 
   if (boss) {
-    // 第二只巨轮：左侧倒转（对转）
     const hero2 = K.spokedWheel({
       x: -13.2, y: 9.4, z: -26,
       r: 8.6, tube: 0.82, color: 0x8a2028, spikes: 18, glow: 0xff5a2f,
@@ -132,7 +119,6 @@ function addWheels(ctx, boss) {
     ctx.add(hero2);
     ctx.animate(hero2, { spinZ: 1.35, spinY: -0.05 });
   } else {
-    // mid：左上方远处悬浮轮（小一号）
     const far = K.spokedWheel({ x: -11.5, y: 11.5, z: -52, r: 4.6, tube: 0.4, color: 0x4a1018, spikes: 11, glow: 0x8a1826 });
     far.rotation.set(0.3, 0.5, Math.PI);
     ctx.add(far);
@@ -158,7 +144,6 @@ function addWheels(ctx, boss) {
   }
 }
 
-/** 超现实：纸钱龙卷（旋涡状纸片群） */
 function addPaperTornado(ctx, boss) {
   const K = ctx.K;
   const g = new ctx.THREE.Group();
@@ -180,7 +165,6 @@ function addPaperTornado(ctx, boss) {
   });
 }
 
-/** 荆棘：血土里暴长的 tube 曲线 + 尖刺 */
 function addThorns(ctx, boss) {
   const K = ctx.K;
   for (const side of [-1, 1]) {
@@ -210,7 +194,6 @@ function addThorns(ctx, boss) {
         spike.rotation.z = side * -(0.7 + u * 0.5);
         g.add(spike);
       }
-      // 刺尖微光
       const tip = K.sphere(0.09, 0xc0263a, { emissive: 0xc0263a, emissiveIntensity: 1.6, seg: 8, seg2: 6 });
       tip.position.set(side * len * 0.45, 0.4 + len * 0.85, v * 1.4);
       g.add(tip);
@@ -221,7 +204,6 @@ function addThorns(ctx, boss) {
   }
 }
 
-/** 远景：雾中巨轮剪影 + 血月 */
 function addBackdrop(ctx, boss) {
   const K = ctx.K;
   const rim = K.torus(boss ? 24 : 20, boss ? 1.3 : 1.0, 0x3a0a12, {
@@ -235,14 +217,12 @@ function addBackdrop(ctx, boss) {
   rim2.position.copy(rim.position);
   ctx.add(rim2);
   ctx.animate(rim2, { spinZ: -0.05 });
-  // 血月（边缘）
   ctx.add(K.moon({
     x: 12, y: 13.5, z: -106, r: boss ? 7.6 : 6.4,
     color: 0xd8b0b0, halo: 0xff3040, haloOpacity: boss ? 0.26 : 0.18,
   }));
 }
 
-/** 体积血红光 + 血光柱 */
 function addBloodLight(ctx, boss) {
   const K = ctx.K;
   const beams = boss ? 4 : 2;
@@ -275,7 +255,6 @@ function addBloodLight(ctx, boss) {
   }
 }
 
-/** 刺阵（boss）：血水裂隙里刺出的锈刺 */
 function addSpikeField(ctx, boss) {
   if (!boss) return;
   const K = ctx.K;
@@ -293,7 +272,6 @@ function addSpikeField(ctx, boss) {
   }
 }
 
-/** 边缘文字 + 雾幕 */
 function addAtoms(ctx, boss) {
   const K = ctx.K;
   const textColor = boss ? '#ffd0c8' : '#ffb199';
@@ -311,7 +289,7 @@ function addAtoms(ctx, boss) {
     halo.position.set(d.x, d.y, d.z - 0.3);
     ctx.add(halo);
   }
-  // 雾幕（shader 噪声，代替旧雾片，避免三角形伪影）
+  // 雾幕（shader 噪声，避免三角形伪影）
   ctx.add(K.mistSheet({
     x: 0, y: -2, z: -30, w: 90, h: 26,
     color: mixHex(ctx.palette.fog, ctx.palette.ink, 0.4),
@@ -365,7 +343,6 @@ function build(ctx, boss) {
   addBloodLight(ctx, boss);
   addAtoms(ctx, boss);
   addParticles(ctx, boss);
-  // 顶部悬挂的「独轮创车」铁牌
   const sign = K.box(9, 3.2, 0.25, 0x1a070b, { kind: 'rust', roughness: 0.8 });
   sign.position.set(boss ? 0 : -6.5, boss ? 16.5 : 15.5, -46);
   ctx.add(sign);

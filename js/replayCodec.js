@@ -9,7 +9,7 @@
  *   旧 v2 帧没有 8/9 位，解码为 false（等价于旧版直接跟随/无触屏低速）。
  * - 仅当 tap / virtualMove 存在时追加 `[tapX,tapY,vX,vY]`（缺项 null），保持触摸回放精确
  *
- * 解码结果与旧版 `Input.snapshot()` 的对象形状一致，回放输入无需改语义。
+ * 解码结果与 `Input.snapshot()` 的对象形状一致，回放输入无需改语义。
  */
 
 export const REPLAY_CLEAR_COMBAT_EDGES_FLAG = 1 << 10;

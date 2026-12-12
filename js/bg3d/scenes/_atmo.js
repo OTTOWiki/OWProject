@@ -1,6 +1,4 @@
 /**
- * 3D 舞台通用氛围 Billboard：雾/云/浪花/地面反光/前景草木。
- * 均为 Billboard（Sprite/朝向面片）+ 公有领域材质，供各 stage builder 复用。
  * 材质必须已预载：缺失时 kit 直接 throw（场景构建失败），本文件不做静默跳过。
  */
 export function addFogBillboards(ctx, {
@@ -51,7 +49,6 @@ export function addCloudBillboards(ctx, {
   return out;
 }
 
-/** 地面画幅（把绘卷材质平铺在 3D 地面上，制造流动的地面质感） */
 export function addFloorArt(ctx, {
   color = '#c8d8c8', alpha = 0.14, count = 4,
   y = -9.4, zNear = -20, zFar = -110, w = 140, h = 120, texture = 'washi',
@@ -100,7 +97,6 @@ export function addEdgeFlora(ctx, {
   }
 }
 
-/** 一次性加入通用氛围（雾 + 云 + 地面画幅 + 前景草木） */
 export function addBaseAtmosphere(ctx, {
   fogColor = '#9fb4b0', cloudColor = '#c8d8c8', floorColor = '#c8d8c8',
   fogAlpha = 0.18, cloudAlpha = 0.14, floorAlpha = 0.12, floraAlpha = 0.5,

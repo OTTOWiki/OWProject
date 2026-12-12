@@ -1,9 +1,4 @@
 /**
- * EX「键政覆写」——超写实 · 超现实 3D 舞台。
- *
- * PBR 镜面数据地面 + 数据门 + 漂浮页面 + 二进制雨 + 数据漩涡（环/线框）+ 服务器碑林 + 体积光。
- * 超现实：门崩解为错位两半、页面风暴、无尽数据回廊、巨眼/覆写文字。
- * boss：漩涡加速、全屏覆写闪烁、门核心爆光。
  * 构图：中心门体保持低对比暗紫，亮光集中在门缝、漩涡环与四边故障带。
  */
 const TAU = Math.PI * 2;
@@ -34,7 +29,6 @@ function line(ctx, text, { x = 0, y = 0, z = -40, h = 4, fill = '#f0a0ff', opaci
   });
 }
 
-/** 镜面数据地面 + 发光六角格栅 + 数据车道 */
 function addDataFloor(ctx, boss) {
   const K = ctx.K;
   const water = K.waterFloor({
@@ -42,14 +36,12 @@ function addDataFloor(ctx, boss) {
     normalScale: boss ? 0.3 : 0.24, roughness: 0.24, metalness: 0.12, envMapIntensity: 0.45, flow: 0.4,
   });
   ctx.add(water);
-  // 贴地的六角数据格栅（镜面里的电路）
   const hex = K.hexLattice({
     x: 0, y: -6.22, z: -34, w: 54, h: 54, size: 1.5,
     color: 0x7ae0ff, opacity: boss ? 0.22 : 0.14,
   });
   hex.rotation.x = -Math.PI / 2;
   ctx.add(hex);
-  // 两侧数据车道（边缘发光线）
   for (const side of [-1, 1]) {
     for (let i = 0; i < 5; i++) {
       const lane = neon(ctx, i % 2 ? 0xff5ad0 : 0x5ad4e0, 0.12, 0.03, 70 - i * 8, boss ? 1.4 : 0.9);
@@ -60,7 +52,6 @@ function addDataFloor(ctx, boss) {
   }
 }
 
-/** 无尽数据回廊：一组组矩形门框沿 Z 后退（细线，低亮度） */
 function addCorridor(ctx, boss) {
   const K = ctx.K;
   const n = boss ? 8 : 7;
@@ -89,13 +80,11 @@ function addCorridor(ctx, boss) {
   }
 }
 
-/** 数据门（mid）+ 崩解为两半（boss） */
 function addGate(ctx, boss) {
   const K = ctx.K;
   const accent = boss ? 0xff5ad0 : 0xd94fd0;
   if (!boss) {
     ctx.add(K.gate({ x: 0, y: -6.4, z: -54, w: 16, h: 20, color: 0x1a1028, accent, glow: true }));
-    // 门楣「覆写」
     for (let i = 0; i < 2; i++) {
       const sp = char(ctx, i ? '写' : '覆', {
         x: 0, y: 15.8 - i * 3.4, z: -53.2, h: 3.0,
@@ -108,7 +97,6 @@ function addGate(ctx, boss) {
     }
     return;
   }
-  // boss：门崩解为左右错位两半，中间是爆光核心
   const hh = 20;
   const w = 16;
   for (const side of [-1, 1]) {
@@ -131,7 +119,6 @@ function addGate(ctx, boss) {
     half.position.y = side < 0 ? 0.6 : -0.6;
     ctx.add(half);
   }
-  // 门核心爆光
   const core = K.sphere(2.4, 0xff8ae0, { emissive: 0xff8ae0, emissiveIntensity: 3.0, seg: 24, seg2: 16 });
   core.position.set(0, 10.5, -53.6);
   ctx.add(core);
@@ -140,7 +127,6 @@ function addGate(ctx, boss) {
   ctx.add(coreHalo);
   ctx.animate(coreHalo, { pulse: { amp: 0.14, speed: 1.3 }, spinZ: 0.24 });
   ctx.animate(core, { pulse: { amp: 0.06, speed: 1.1 } });
-  // 门碎片（错位漂浮的碎块）
   for (let i = 0; i < 10; i++) {
     const a = (i / 10) * TAU;
     const shard = K.box(0.7 + K.hash01(i * 7) * 0.9, 0.5 + K.hash01(i * 9) * 1.1, 0.5, 0x241638, {
@@ -158,10 +144,8 @@ function hashDir(n) {
   return ((n * 4.7) % 2 < 1) ? 1 : -1;
 }
 
-/** 数据漩涡：环 + 线框 */
 function addVortex(ctx, boss) {
   const K = ctx.K;
-  // 线框十二面体（数据核心）
   const geo = new ctx.THREE.IcosahedronGeometry(7, 1);
   const wf = new ctx.THREE.WireframeGeometry(geo);
   const wmat = new ctx.THREE.LineBasicMaterial({
@@ -179,7 +163,6 @@ function addVortex(ctx, boss) {
   wire2.position.copy(wire.position);
   ctx.add(wire2);
   ctx.animate(wire2, { spinY: boss ? -0.3 : -0.16, spinX: 0.1 });
-  // 环（数据涡流）
   const rings = boss ? 8 : 6;
   for (let i = 0; i < rings; i++) {
     const u = i / Math.max(1, rings - 1);
@@ -193,7 +176,6 @@ function addVortex(ctx, boss) {
   }
 }
 
-/** 服务器碑林（两侧真 3D 体块） */
 function addServerField(ctx, boss) {
   const K = ctx.K;
   for (const side of [-1, 1]) {
@@ -209,7 +191,6 @@ function addServerField(ctx, boss) {
       const strip = neon(ctx, i % 2 ? 0x5ad4e0 : (boss ? 0xff5ad0 : 0xd94fd0), 0.14, h * 0.72, 0.1, boss ? 1.8 : 1.2);
       strip.position.set(0, h * 0.5, 0.95);
       g.add(strip);
-      // 服务器插槽横线
       const slots = 3 + (i % 3);
       for (let k = 0; k < slots; k++) {
         const slot = neon(ctx, i % 2 ? 0x7ae0ff : 0xff8ae0, bw * 0.7, 0.04, 0.06, 0.8);
@@ -228,7 +209,6 @@ function addServerField(ctx, boss) {
   }
 }
 
-/** 漂浮页面（绘卷裁片 = 被覆写的词条页） */
 function addPages(ctx, boss) {
   const K = ctx.K;
   const crops = [
@@ -250,14 +230,12 @@ function addPages(ctx, boss) {
       ctx.add(p);
       ctx.animate(p, { spinY: (i % 2 ? 1 : -1) * (0.14 + i * 0.01), bob: { amp: 0.06, speed: 0.3 + i * 0.02, phase: i } });
     }
-    // 页面边缘发光
     const edge = neon(ctx, i % 2 ? 0x5ad4e0 : (boss ? 0xff5ad0 : 0xd94fd0), 0.08, 4.6, 0.08, 1.0);
     edge.position.set(side * (5.4 + K.hash01(i * 17) * 6), 2 + K.hash01(i * 11) * 11 + 0.4, -20 - i * 9 + 0.2);
     ctx.add(edge);
   }
 }
 
-/** 巨眼（边缘）+ 覆写文字 + 故障带 */
 function addOverwrite(ctx, boss) {
   const K = ctx.K;
   const eye = K.skyEye({
@@ -270,7 +248,6 @@ function addOverwrite(ctx, boss) {
   halo.position.set(13.5, boss ? 16.5 : 15.5, boss ? -84.5 : -96.5);
   ctx.add(halo);
   ctx.animate(halo, { spinZ: 0.08 });
-  // 覆写文字（顶部/底部边缘）
   const wordDefs = boss
     ? [{ x: -8.5, y: 16.5, t: '覆写', c: '#ffb0ff', h: 3.2 }, { x: 8.5, y: -14.8, t: '404', c: '#7ae0ff', h: 2.6 }]
     : [{ x: 9.5, y: 16.2, t: '覆写', c: '#e8b0ff', h: 2.6 }];
@@ -282,7 +259,6 @@ function addOverwrite(ctx, boss) {
       ctx.animate(sp, { pulse: { amp: boss ? 0.3 : 0.06, speed: boss ? 4.0 : 1.0, phase: i }, bob: { amp: 0.04, speed: 0.3, phase: i } });
     }
   }
-  // 故障带（四边）
   for (let i = 0; i < (boss ? 12 : 7); i++) {
     const y = (i % 2 ? 1 : -1) * (8.4 + K.hash01(i * 13) * 5.2);
     const z = -16 - K.hash01(i * 17) * 50;
@@ -332,7 +308,6 @@ function build(ctx, boss) {
   addPages(ctx, boss);
   addOverwrite(ctx, boss);
   addParticles(ctx, boss);
-  // 数据雾墙
   for (let i = 0; i < 3; i++) {
     ctx.add(ctx.K.mistSheet({
       x: (i - 1) * 7, y: -1.5 + i * 0.8, z: -26 - i * 18, w: 70 + i * 10, h: 22,
@@ -340,7 +315,6 @@ function build(ctx, boss) {
       opacity: boss ? 0.2 : 0.15, seed: i + 2, speed: 0.03 + i * 0.01,
     }));
   }
-  // 体积光（洋红/青，两侧边缘）
   for (let i = 0; i < (boss ? 4 : 3); i++) {
     const side = i % 2 ? 1 : -1;
     ctx.add(ctx.K.volumetricBeam({

@@ -1,6 +1,3 @@
-/**
- * B5 道中 / midboss（E06b 从 b5_gundian.js 拆出，数值不变）
- */
 import {
   mob, elite, timer, installMidWave, pushBossRef,
 } from '../_shared.js';
@@ -9,8 +6,6 @@ import {
   spawnAimed, spawnRingAt, spawnHLaser, spawnGravityRain, spawnAimedLaser, spawnCrossFall,
 } from '../../patterns.js';
 import { acquireBullet } from '../../bulletPool.js';
-
-
 
 export function chapter_b5_mid_1(g) {
   let rainT = 0;
@@ -267,4 +262,3 @@ export function chapter_b5_mid_8(g) {
     },
   });
 }
-

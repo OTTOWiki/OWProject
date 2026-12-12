@@ -37,9 +37,6 @@ api() { # api <url> <out> —— API JSON 总是重新取（很小，保证证�
   echo "api   $2"
 }
 
-# ---------------------------------------------------------------------------
-# 1. 发现阶段 API 调用（原始返回留档；最终采用哪张见 sources.json/README）
-# ---------------------------------------------------------------------------
 # Met v1.1 搜索（v1 已于 2026-10 下线）：hasImages=true，候选再逐对象拉取过滤 isPublicDomain
 api "https://collectionapi.metmuseum.org/public/collection/v1.1/search?q=Ohashi%20Atake%20rain&hasImages=true" \
     "$S/evidence/search/met-ohashi-atake-rain.json"

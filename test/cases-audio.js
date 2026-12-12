@@ -1,6 +1,3 @@
-/**
- * 音频：BGM 按需解码（启动不再全库预解码）后的缓存上限、并发播放与重试语义。
- */
 import { AudioEngine, AUDIO_CACHE_LIMIT, SFX_FILE_MAP } from '../js/audio.js';
 import { test, assert, assertEqual } from './assert.js';
 

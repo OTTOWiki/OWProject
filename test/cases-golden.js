@@ -1,6 +1,4 @@
 /**
- * B1：章节刷怪黄金哈希。
- *
  * 防止「手感/回放契约相关的刷怪序列」被无意改动：
  * 每章固定种子 → build + waveFn/敌机 script 600 帧 → 生成事件时序哈希，
  * 与 test/goldenChapterHashes.js 的冻结基线比较。

@@ -1,10 +1,3 @@
-/**
- * 服务层纯函数 / 错误收敛：
- * - historyVersions.isCurrentDeployment：按 origin+pathname 判「当前部署」
- * - AudioEngine._ensureSafe：AudioContext 不可用时收敛为 false（公共异步 API 均 fire-and-forget）
- * - /api/versions：缓存 key 归一化、过滤跨页、错误收敛
- * - HistoryScreen.load：请求代际（旧响应不得覆盖新响应）
- */
 import { isCurrentDeployment } from '../js/historyVersions.js';
 import { AudioEngine } from '../js/audio.js';
 import { Input } from '../js/input.js';
@@ -68,8 +61,6 @@ test('AudioEngine._ensureSafe：正常初始化返回 true 且不告警', async 
     console.warn = warn;
   }
 });
-
-/* ========== 审计修复回归（#4 / #6 / #9） ========== */
 
 /** 最小 DOM / localStorage 替身：构造 Input（全局 keydown 监听）不触真实页面 */
 function withInputDom(fn) {
@@ -195,8 +186,6 @@ test('#9 录像异步载入：离开录像屏或旧请求返回时结果丢弃',
   assert(!isReplayPlayRequestCurrent(1, 2, true), '过期请求应丢弃');
   assert(!isReplayPlayRequestCurrent(1, 1, false), '已离开录像屏应丢弃');
 });
-// ---- /api/versions（Cloudflare Pages Function，Node 下 mock fetch / caches）----
-
 const API_ENV = { CF_ACCOUNT_ID: 'acct', CF_API_TOKEN: 'tok', CF_PAGES_PROJECT: 'proj' };
 
 function deployment(id, { branch = 'main', env = 'production', status = 'success', message = 'm' } = {}) {
@@ -375,8 +364,6 @@ test('/api/versions：上游失败统一文案，不回显原始错误', async (
   assert(!JSON.stringify(body).includes('SECRET'), '不得回显上游错误文本');
   assertEqual(cacheControl, 'no-store', '失败响应不得声明公开缓存');
 });
-
-// ---- HistoryScreen（DOM/网络桩，Node 专用）----
 
 function fakeEl() {
   const classes = new Set();

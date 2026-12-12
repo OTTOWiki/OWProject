@@ -1,6 +1,3 @@
-/**
- * 章节表 / 对话键 / 背景 mode 契约
- */
 import { buildChapterList, stageIntroFor, stageSelectEntries, practiceChapterGroups } from '../js/stages/index.js';
 import { getDialogues } from '../js/dialogue.js';
 import {

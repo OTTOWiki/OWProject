@@ -1,11 +1,8 @@
 /**
- * 碰撞与距离工具（从 game.js 拆出）
- * 自机弹×敌机使用网格粗筛，降低密弹时 O(n·m) 开销
- *
- * runCollisions 只做几何命中与实体状态（dead / grazed / hurt）；
- * 得分、掉落、SFX、onDeath 由 apply 侧（gameCombat）消费事件。
- *
- * 分表 playerBullets / enemyBullets 为权威存活列表（spawn 直写，帧末 purge）。
+ * 自机弹×敌机用网格粗筛，避免密弹时 O(n·m) 开销。
+ * runCollisions 只做几何命中与实体状态（dead / grazed / hurt）；得分、掉落、SFX、onDeath
+ * 由 gameCombat 消费事件。
+ * playerBullets / enemyBullets 为权威存活列表：spawn 直写，帧末 purge。
  */
 import { BALANCE } from './config.js';
 
@@ -16,7 +13,6 @@ const GRID_CELL = 56;
 /** @typedef {{ type: 'playerHit', source: 'bullet'|'body', bullet?: object, enemy?: object }} PlayerHitEvent */
 /** @typedef {KillEvent|GrazeEvent|PlayerHitEvent} CollisionEvent */
 
-/** 点到线段最短距离 */
 export function distPointSeg(px, py, x1, y1, x2, y2) {
   const dx = x2 - x1;
   const dy = y2 - y1;
@@ -52,7 +48,6 @@ export function distPointSeg2(px, py, x1, y1, x2, y2) {
   return qx * qx + qy * qy;
 }
 
-/** 敌弹相对自机的有效距离（圆弹=圆心；激光=当前长度线段） */
 export function bulletDistToPlayer(b, p) {
   if (b.type === 'laser') {
     const len = b.laserLen || 0;
@@ -67,18 +62,16 @@ export function bulletDistToPlayer(b, p) {
   return Math.sqrt(dx * dx + dy * dy);
 }
 
-// ---- 可复用网格（避免每帧 new Map / 新桶）----
+// 复用网格桶：避免每帧分配 Map 与桶。
 const _gridMap = new Map();
 const _gridFreeBuckets = [];
 let _gridActiveKeys = [];
 
 /**
- * 将存活敌机放入网格（cell -> Enemy[]）
  * @param {object[]} enemies
  * @param {number} [cell=GRID_CELL]
  */
 export function buildEnemyGrid(enemies, cell = GRID_CELL) {
-  // 回收上一帧桶
   for (let i = 0; i < _gridActiveKeys.length; i++) {
     const bucket = _gridMap.get(_gridActiveKeys[i]);
     if (bucket) {
@@ -107,7 +100,6 @@ export function buildEnemyGrid(enemies, cell = GRID_CELL) {
 }
 
 /**
- * 在网格邻域内查询可能命中的敌机
  * @param {{grid:Map, cell:number, inv:number}} g
  * @param {number} x
  * @param {number} y
@@ -130,7 +122,6 @@ export function forEnemiesNear(g, x, y, radius, visit) {
 }
 
 /**
- * 运行一帧碰撞：几何 + 命中状态，返回事件列表（不写分/SFX/掉落）
  * @param {import('./game.js').Game} game
  * @returns {CollisionEvent[]}
  */
@@ -161,7 +152,6 @@ export function runCollisions(game) {
     if (er > maxEnemyR) maxEnemyR = er;
   }
 
-  // player bullets vs enemies
   for (let bi = 0; bi < playerBullets.length; bi++) {
     const b = playerBullets[bi];
     if (b.dead) continue;
@@ -210,7 +200,6 @@ export function runCollisions(game) {
     }
   }
 
-  // enemy bullets vs player
   const px = p.x;
   const py = p.y;
   const pr = p.r;
@@ -234,7 +223,7 @@ export function runCollisions(game) {
       const x2 = b.x + Math.cos(ang) * len;
       const y2 = b.y + Math.sin(ang) * len;
       const dist2 = distPointSeg2(px, py, b.x, b.y, x2, y2);
-      // #46：绘制期擦弹辉光按「中心距」口径（同改前）；顺手存下其平方，绘制期不再 hypot
+      // 擦弹辉光按「中心距」口径；存下平方供绘制期复用，不再 hypot
       const cdx = b.x - px;
       const cdy = b.y - py;
       b._dist2 = cdx * cdx + cdy * cdy;
@@ -259,14 +248,13 @@ export function runCollisions(game) {
       const dy = b.y - py;
       const hitR = b.r;
       const dist2 = dx * dx + dy * dy;
-      // #46：存下自机中心距离²（rice/talisman 绘制期擦弹辉光直接复用，不再 hypot）
+      // 存下自机中心距离²，rice/talisman 绘制期擦弹辉光直接复用，不再 hypot
       b._dist2 = dist2;
       b._distPx = px;
       b._distPy = py;
       const hitSum = pr + hitR;
       const grazeSum = grazeR + hitR;
 
-      // 轴对齐粗筛
       if (dx > grazeSum || dx < -grazeSum || dy > grazeSum || dy < -grazeSum) {
         b._grazeNear = false;
         continue;
@@ -287,7 +275,6 @@ export function runCollisions(game) {
     }
   }
 
-  // body collision with enemies
   for (let i = 0; i < living.length; i++) {
     const e = living[i];
     if (e.dead || e.isSpawning) continue;

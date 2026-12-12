@@ -1,5 +1,5 @@
 /**
- * 章结束条件纯函数（E05）
+ * 章结束条件纯函数
  * 不改 game、不调 finishChapter；由 updateCombat 消费返回值。
  */
 
@@ -58,7 +58,6 @@ export function evaluateChapterEnd(snap) {
     return { success: true, reason: 'bossDefeated' };
   }
 
-  // Letter 限时：超时未击破 → 失败（强制击破收场）
   if (letterTimeMax > 0) {
     if (letterTimeLeft <= 0) {
       return {
@@ -79,7 +78,6 @@ export function evaluateChapterEnd(snap) {
     return { success: true, reason: 'durationOk' };
   }
 
-  // 道中：刷怪已耗尽 + 场上无存活敌机
   if (
     !hasBossRef
     && (kind === 'mid' || kind === 'midboss')

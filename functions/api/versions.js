@@ -199,7 +199,6 @@ export async function onRequestGet(context) {
   }
 }
 
-/** 非 GET 简单拒绝 */
 export async function onRequest(context) {
   if (context.request.method === 'GET') {
     return onRequestGet(context);

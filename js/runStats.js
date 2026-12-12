@@ -32,7 +32,6 @@ export function formatRunStats(stats) {
 
 /**
  * 对局统计简版两行（结算 overlay 用，与历史 localStatsText 输出逐字一致）。
- * 行1：擦弹/击破/道具；行2：Bomb/Miss/NMNB/最大连击/用时。
  */
 export function formatRunStatsShort(stats) {
   const s = stats || {};

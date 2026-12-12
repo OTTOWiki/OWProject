@@ -1,5 +1,5 @@
 /**
- * 菜单按住重复（H9）：与操作系统连发速率解耦。
+ * 菜单按住重复：与操作系统连发速率解耦。
  *
  * 首次按键立即生效；按住超过 `firstMs` 后，每 `rateMs` 触发一次重复。
  * 只用于菜单导航；确认/返回/删除始终走边沿触发。
@@ -29,7 +29,7 @@ export function createRepeatScheduler(options = {}) {
   }
 
   /**
-   * @param {string} code 当前按住的导航键
+   * @param {string} code
    * @param {(code: string) => void} onRepeat
    */
   function start(code, onRepeat) {
@@ -46,7 +46,6 @@ export function createRepeatScheduler(options = {}) {
   return {
     start,
     stop,
-    /** 当前正在重复的键；无则 null */
     get code() { return active ? active.code : null; },
   };
 }

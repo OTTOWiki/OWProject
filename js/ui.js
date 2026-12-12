@@ -119,7 +119,7 @@ const UI_ACTION_HANDLERS = {
     ui.refreshKeyLabels();
   },
   exit(ui) {
-    // 浏览器不能可靠地关闭当前标签页，改为可兑现的退出提示页。
+    // 浏览器不能可靠地关闭当前标签页，用可兑现的退出提示页。
     ui.show('exit');
   },
   back(ui) {
@@ -154,7 +154,7 @@ export class UI {
     this.activeScreen = null;
     this._menuHeldConfirm = null;
     this._menuSkipPointer = null;
-    /** H9：菜单按住重复（与 OS 连发解耦） */
+    /** 菜单按住重复（与 OS 连发解耦） */
     this._menuRepeat = createRepeatScheduler(MENU_REPEAT);
     this._menuMotionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
     this._menuMotionQuery.addEventListener('change', () => {
@@ -719,7 +719,7 @@ export class UI {
       if (!name || name === 'game') return;
       if (name === 'menu' && menu.inert) return;
 
-      // H9：任何新按键都重置重复；OS 连发不再直接驱动菜单。
+      // 任何新按键都重置重复；OS 连发不再直接驱动菜单。
       // 导航改由定时器产生；确认/返回/删除保持边沿触发。
       const navKey = isNavNext(e) || isNavPrev(e) || isNavLeft(e) || isNavRight(e);
       const horizontal = isNavLeft(e) || isNavRight(e);

@@ -4,8 +4,6 @@
  * - VERSION_NAME：展示用语义版本段（如 0.5.0）
  * - GIT_HASH：来自 js/git-hash.js（仓库为空；CF 部署构建时注入短哈希）
  * - VERSION_LABEL：有合法 hash → `v{NAME}.{hash}`，否则 `v{NAME}`
- *
- * 见 docs/architecture.md（版本与发版）与 tools/inject-deploy-hash.mjs
  */
 import { DEPLOY_GIT_HASH } from './git-hash.js';
 
@@ -14,7 +12,6 @@ export const VERSION = 345;
 /** 展示用语义版本段（无 v 前缀），以本文件常量值为准 */
 export const VERSION_NAME = '0.5.0';
 
-/** 规范化：仅保留可展示的短哈希 */
 export function normalizeGitHash(h) {
   if (h == null) return '';
   const s = String(h).trim();
@@ -30,7 +27,6 @@ export function normalizeGitHash(h) {
 export const GIT_HASH = normalizeGitHash(DEPLOY_GIT_HASH);
 
 /**
- * 组装版本名
  * @param {string} [name]
  * @param {string} [hash]
  */
@@ -40,10 +36,8 @@ export function formatVersionLabel(name = VERSION_NAME, hash = GIT_HASH) {
   return h ? `v${n}.${h}` : `v${n}`;
 }
 
-/** 界面版本名，如 v{NAME} 或 v{NAME}.{短哈希} */
 export const VERSION_LABEL = formatVersionLabel(VERSION_NAME, GIT_HASH);
 
-/** 将版本名写入页面上所有 [data-app-version] 节点 */
 export function applyVersionToDom(root = document) {
   // 悬停 title：版本名 + 构建号（VERSION_LABEL 在有部署 hash 时已含短哈希）
   const tip = `${VERSION_LABEL} · build ${VERSION}`;

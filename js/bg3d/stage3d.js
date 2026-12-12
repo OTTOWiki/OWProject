@@ -1,9 +1,4 @@
 /**
- * 版面 3D 舞台渲染器 v2 —— 超写实 · 超现实主义。
- *
- * 渲染链：PBR 场景（IBL 环境 + 阴影）→ HDR 半浮点 RT → 亮部提取 → 两级高斯泛光 →
- *         合成（ACES 色调映射 + 分级 + 色散 + 暗角 + 胶片颗粒）→ sRGB 输出。
- * 场景设计：持续深入的 3D 空间 + Billboard 绘卷 + 真 3D 物体 + 超现实构图。
  * 失败语义：构造/场景构建/后处理/贴图/运行期渲染任一失败 → throw 或 onError，
  * 由包装层（js/playfieldBg.js）上报，错误界面提供重新加载。
  *
@@ -62,7 +57,6 @@ function mixHex(a, b, t) {
   return (r << 16) | (g << 8) | bl;
 }
 
-/** 按 mode 取该面调色板（boss 覆盖） */
 export function paletteForMode(mode) {
   const stage = stageForMode(mode);
   const base = STAGE_PALETTES[stage];
@@ -754,7 +748,6 @@ export class PlayfieldStage3D {
     }
     for (const ps of this.pointSets) K.updatePoints(ps, dt * Math.min(1.8, gain), t);
     this._updateSpecials(dt, t);
-    // 运镜：推近/保持/缓退 + 转场推镜 + 极轻微手持漂浮
     this._applyCameraMotion(dt);
     this._updateWorldFollow();
     if (this._compositeMat) this._compositeMat.uniforms.uTime.value = t;

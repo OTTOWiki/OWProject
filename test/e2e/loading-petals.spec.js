@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { waitForGameReady } from './helpers.js';
 
-// BGM 不再启动预载（playTrack 按需解码），加载层进度只受图片资源影响；
+// 加载层进度只受图片资源影响（BGM 按需解码）；
 // 这里暂停首张版面绘卷的预载请求来保持加载层，供落花/布局断言使用。
 async function holdBootImage(page) {
   let release;

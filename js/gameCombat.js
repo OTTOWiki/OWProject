@@ -1,5 +1,4 @@
 /**
- * 战斗帧更新与资源/得分（从 Game 抽出）
  * @param {import('./game.js').Game} game
  */
 import { BALANCE, LOGICAL_W, nextExtendThreshold } from './config.js';
@@ -16,8 +15,7 @@ import { updateGameHud } from './hud.js';
 import { evaluateChapterEnd, chapterEndSnapFromGame } from './chapterEnd.js';
 import { consumeCombatEdges } from './combatEdges.js';
 
-/* ========== 打击反馈（纯视觉；不影响判定/回放） ========== */
-
+// 打击反馈纯视觉，不影响判定/回放。
 /** 停帧：max 语义 + cap，不叠加（Boss 连中只保留最长一次） */
 export function addHitStop(game, dur) {
   game._hitStop = Math.min(BALANCE.feedback.hitStopCap, Math.max(game._hitStop || 0, dur));
@@ -30,19 +28,16 @@ export function addShake(game, mag, dur) {
   game._shakeT = dur;
 }
 
-/** 冲击波：扩张淡出圆环（r 由 vr 匀速增大，alpha 随 life/maxLife 衰减） */
 export function addShockwave(game, x, y, color, maxR, life) {
   game._shockwaves.push({
     x, y, r: 0, vr: maxR / life, color, life, maxLife: life, dead: false,
   });
 }
 
-/** 单次擦弹生成粒子数 / 场上擦弹粒子上限 */
 const GRAZE_PARTICLES_PER = 8;
 const GRAZE_PARTICLE_MAX = 48;
 const GRAZE_PARTICLE_R = 1.55;
 
-/** 自机旁白粒子：统一正圆半径；出生不透明、飞出 ease-out 淡出；受场上上限约束 */
 function spawnGrazeParticles(game, p) {
   let room = GRAZE_PARTICLE_MAX - (game._grazeParticleCount || 0);
   if (room <= 0) return;
@@ -65,7 +60,7 @@ function spawnGrazeParticles(game, p) {
 }
 
 // 受击白闪（hurtT）保留；命中停帧只给一次性大事件（击破/Bomb/Miss/Letter），
-// 避免持续输出把逻辑压到低速（旧版每帧 addHitStop → _hitStop 恒 >0 → updateCombat 被节流）。
+// 避免持续输出把逻辑压到低速。
 /**
  * 消费 collision 事件：得分 / 掉落 / 粒子 / onDeath / 擦弹 / 中弹
  * 须在 runCollisions 之后、purge 敌机之前调用（onDeath 依赖实体仍在场上）
@@ -80,7 +75,6 @@ export function applyCollisionEvents(game, events) {
       const e = ev.enemy;
       addScore(game, e.score);
       burst(game, e.x, e.y, e.color, 12);
-      // 连击：击破 +1 并续窗口（窗口见 BALANCE.combo.window）
       game.combo = (game.combo || 0) + 1;
       game.comboTimer = BALANCE.combo.window;
       game.stats.kills++;
@@ -90,7 +84,7 @@ export function applyCollisionEvents(game, events) {
       else if (Math.random() < 0.35) spawnItem(game, e.x, e.y, 'score');
       e.fireOnDeath?.(game);
       if (e.type === 'boss' || e.type === 'elite') {
-        // 击破不再停帧（仅保留震屏与冲击波）；停帧只给 Bomb/Miss/Letter
+        // 击破不停帧（仅保留震屏与冲击波）；停帧只给 Bomb/Miss/Letter
         addShake(game, ...BALANCE.feedback.shake.bossKill);
         addShockwave(game, e.x, e.y, e.color || '#ffffff', 90, 0.4);
       }
@@ -236,7 +230,6 @@ export function updateCombat(game, dt) {
     return { type: 'chapterEnd', success: end.success };
   }
 
-  // tendency (stage 1-3 only): pointer drifts toward side based on player position
   if (!settling && typeof ch.stage === 'number' && ch.stage <= 3) {
     const cx = LOGICAL_W / 2;
     const offset = p.x - cx;
@@ -258,12 +251,10 @@ export function updateCombat(game, dt) {
       if (Math.random() < 0.15) game.audio.sfx('shot');
     }
 
-    // bomb（非决死）
     if (edges.bomb && p.arbitration <= 0) {
       tryBomb(game, false);
     }
 
-    // item / edit war
     if (edges.item && p.edit >= BALANCE.editMax && p.arbitration <= 0) {
       p.edit = 0;
       clearBulletsToItems(game, p.x, p.y, BALANCE.editClearRadius);
@@ -271,7 +262,6 @@ export function updateCombat(game, dt) {
       burst(game, p.x, p.y, p.def.color, 24);
     }
 
-    // waves
     game.waveFn?.(dt);
 
     // enemies（击杀 onDeath 在 applyCollisionEvents 触发；此处不跑，避免屏外消失误触发）
@@ -321,7 +311,6 @@ export function updateCombat(game, dt) {
     b.update(dt, p, null);
   }
 
-  // items（结算中强制吸引）
   for (const it of game.items) {
     it.update(dt, p, settling || p.bombTimer > 0);
     if (Math.hypot(it.x - p.x, it.y - p.y) < it.r + BALANCE.itemPickupRadius) {
@@ -330,10 +319,8 @@ export function updateCombat(game, dt) {
     }
   }
 
-  // particles
   for (const pt of game.particles) pt.update(dt);
 
-  // shockwaves（打击反馈冲击波：扩张 + 计时）
   for (const sw of game._shockwaves) {
     sw.r += sw.vr * dt;
     sw.life -= dt;
@@ -371,7 +358,6 @@ export function completeCombatFrame(game, dt) {
   // 非阻塞章标题/结算条
   tickChapterBanner(game, dt);
 
-  // cleanup：分表 swap-remove + 对象池归还
   game._purgeDeadBullets();
   game._purgeDead(game.enemies);
   game._purgeDead(game._shockwaves);
@@ -548,4 +534,3 @@ export function spawnItem(game, x, y, kind = 'score') {
 export function burst(game, x, y, color, n) {
   for (let i = 0; i < n; i++) game.particles.push(acquireParticle(x, y, color));
 }
-

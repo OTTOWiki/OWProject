@@ -1,6 +1,3 @@
-/**
- * 移动端移动契约：0.5 硬缩放 + 与桌面同速的触屏跟随。
- */
 import {
   BALANCE, LOGICAL_W, PLAYER_DEFS, TOUCH_DRAG_SCALE,
 } from '../js/config.js';

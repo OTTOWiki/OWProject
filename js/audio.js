@@ -1,16 +1,9 @@
 /**
- * 音频引擎：BGM 播放 OGG 音频文件；界面音效（确认/取消/选择/暂停）播放
- * assets/sfx/*.flac（纯 Python 由 WAV 转码生成，见 tools/sfx-assets/）；
- * 其余战斗 SFX 仍由 WebAudio 振荡器实时合成。
- */
-
-/**
  * 装饰性音效随机（音高抖动）用真实随机：模块加载时捕获，
  * 不受录像回放 withSeededRng 的全局 Math.random 替换影响。
  */
 const SFX_RANDOM = Math.random.bind(Math);
 
-/** 音频文件映射：musicId → OGG 文件路径 */
 export const AUDIO_FILE_MAP = {
   s1_mid: 'assets/bgm/押っ開かれた火蓋 ～ Slow Starter.ogg',
   s1_boss: 'assets/bgm/真夏の妖精の夢.ogg',
@@ -38,7 +31,7 @@ export const AUDIO_FILE_MAP = {
 
 /**
  * 按需解码缓存上限（当前曲目 + 上一首）。
- * 启动时全库预解码曾常驻约 2 GB PCM；改为 playTrack 按需解码后必须限制缓存增长。
+ * 全库预解码会常驻约 2 GB PCM，必须限制缓存增长。
  */
 export const AUDIO_CACHE_LIMIT = 2;
 
@@ -103,7 +96,6 @@ export class AudioEngine {
     this._musicBuf = null;
     this._musicBufDur = 0;
 
-    /** 预渲染音效样本缓存与在途解码 */
     this._sfxBuffers = new Map();
     this._sfxLoading = new Map();
     this._sfxWarned = false;
@@ -147,7 +139,7 @@ export class AudioEngine {
     this._wireMusicBus();
 
     this.sfxGain = this.ctx.createGain();
-    // 旧版 0.4：实测/试玩反馈整体偏小。0.9 ≈ 2.25×（+7 dB）；
+    // 实测/试玩反馈整体偏小：0.9 ≈ 2.25×（+7 dB）；
     // 压缩器（阈值 -18 dB、2.8:1）与 master 0.55 兜住峰值，不再额外加限幅。
     this.sfxGain.gain.value = 0.9;
     this.sfxGain.connect(this.comp);
@@ -236,7 +228,7 @@ export class AudioEngine {
 
   /**
    * 用户手势后调用：resume AudioContext，并重试上次未能开播的曲目。
-   * BGM 改为按需解码后只可能欠一首（当前请求），不再扫描整个曲库。
+   * BGM 按需解码只可能欠一首（当前请求），不扫描整个曲库。
    */
   async unlock() {
     if (!(await this._ensureSafe())) return;
@@ -351,7 +343,6 @@ export class AudioEngine {
     this._audioSourceNode.disconnect();
     this._audioSourceNode = null;
 
-    // 重接 music bus（playTrack 同款）
     const now = this.ctx.currentTime;
     try { this.musicGain.disconnect(); } catch (_) {}
     this._wireMusicBus();

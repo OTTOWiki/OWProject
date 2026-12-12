@@ -1,6 +1,3 @@
-/**
- * 测试入口：注册用例 → 执行 → 渲染结果
- */
 import { runAll } from './assert.js';
 import './cases.js';
 

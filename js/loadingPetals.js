@@ -1,13 +1,9 @@
 /**
- * 加载界面落花。
- *
  * 只在右下“少女祈祷中”加载角的局部盒子里播放：
  * - 一层 512×1024 无缝纹理，用 CSS transform 持续下落；
  * - JS 只设置轨道高度（两个 tile）并用 WAAPI 改 playbackRate；
  * - 即使 getAnimations 不可用，CSS 动画仍以 1× 播放；
  * - prefers-reduced-motion 下不创建/不调速，静态纹理保留。
- *
- * 纹理来源见 assets/NOTICE.md（CC0）。
  */
 
 const TILE_ASPECT = 1024 / 512; // tile 高 = 2 × 盒宽
@@ -33,7 +29,6 @@ function prefersReducedMotion() {
 }
 
 /**
- * 初始化右下加载角里的落花。
  * @param {Document|HTMLElement} [root]
  * @returns {{
  *   setProgress(pct: number): void,

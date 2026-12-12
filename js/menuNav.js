@@ -1,8 +1,3 @@
-/**
- * 菜单键盘导航：键位判定 + 通用列表/网格/表单处理。
- * 各屏幕只提供 items / index / 回调，不再复制 keydown 分支。
- */
-
 export function isConfirm(e) {
   return e.code === 'Enter' || e.code === 'KeyZ' || e.code === 'Space';
 }
@@ -70,7 +65,6 @@ export function wrapIndex(i, n) {
   return ((i % n) + n) % n;
 }
 
-/** 在一组元素上切换 .selected */
 export function highlightButtons(els, index) {
   els.forEach((b, i) => b?.classList.toggle('selected', i === index));
 }
@@ -325,7 +319,6 @@ export function handleFormListKey(e, {
       adjustItem?.(items[index], dir, e);
       return true;
     }
-    // 数字、退格等：不拦截
     return false;
   }
 
@@ -357,7 +350,6 @@ export function handleFormListKey(e, {
       return true;
     }
 
-    // settings
     if (item?.type === 'button' && btnIndexes.length > 1) {
       const bi = btnIndexes.indexOf(index);
       const nextBi = wrapIndex(bi + dir, btnIndexes.length);
@@ -412,9 +404,6 @@ export function handleFormScreen(e, {
   });
 }
 
-/**
- * Manual：正文滚动 + 返回按钮
- */
 export function handleManualKey(e, {
   items,
   index,
@@ -526,9 +515,6 @@ export function adjustFocusItem(item, dir, mods = {}, hooks = {}) {
   return false;
 }
 
-/**
- * 确认键激活当前表单项
- */
 export function activateFocusItem(item, hooks = {}) {
   if (!item) return;
   const sfx = hooks.sfx || (() => {});
