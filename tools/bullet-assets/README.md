@@ -2,7 +2,7 @@
 
 把原先程序化的扁平渐变弹幕替换为**写实/超写实贴图**：运行时按弹色 tint，
 每种弹 1 次 `drawImage`。本目录是这条管线的可复现处理程序与素材清单；
-源图 / 许可证证据 / 中间产物在 `.scratch/bullet-assets/`（已 gitignore，不入库）。
+源图 / 许可证证据 / 中间产物生成到 `.scratch/bullet-assets/`（未入库；clone 后不存在，运行 `fetch-sources.sh` 重建）。
 
 ## 1. 运行时契约
 
@@ -58,7 +58,7 @@ halo × 弹色（lighter 加色，globalAlpha 0.85，画在弹体后面）
 ## 2. 素材（只用 Public Domain / CC0）
 
 机器可读清单：[`sources.json`](./sources.json)；许可证证据由 `fetch-sources.sh` 落到
-`.scratch/bullet-assets/licenses/<key>.json`（Wikimedia `imageinfo` extmetadata /
+`.scratch/bullet-assets/licenses/<key>.json`（未入库；clone 后不存在）（Wikimedia `imageinfo` extmetadata /
 Met Open Access 对象 JSON / NASA images-api 元数据）。
 
 | key | 来源 | license | 用途 |
@@ -99,7 +99,7 @@ python3 tools/bullet-assets/build-bullets.py --skip-encode
 # 已编码后仅重画审查图
 python3 tools/bullet-assets/build-bullets.py --sheet-only
 
-# 顺便复制一套到 .scratch/bullet-assets/work/preview/（实机 A/B：
+# 顺便复制一套到 .scratch/bullet-assets/work/preview/（未入库；真实浏览器 A/B：
 #   index.html?bulletartdir=/.scratch/bullet-assets/work/preview/）
 python3 tools/bullet-assets/build-bullets.py --preview
 ```
@@ -108,7 +108,7 @@ python3 tools/bullet-assets/build-bullets.py --preview
 （可选，仅用于证据哈希清单里的像素尺寸）。输出：
 
 - `assets/bullets/*.avif`（运行时资产，入库）
-- `.scratch/bullet-assets/work/`（中间层 PNG，不入库）
+- `.scratch/bullet-assets/work/`（中间层 PNG，未入库；clone 后不存在，运行脚本重建）
 - 本地审查图 `contact-sheet.png`（路径见 `docs/local-environment.md`，不入库）
 
 `build-bullets.py` 内置契约自检（尺寸、灰度、alpha 边距、亮度、体积），失败即退出码 1。

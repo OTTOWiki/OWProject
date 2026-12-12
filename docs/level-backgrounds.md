@@ -2,7 +2,7 @@
 
 > 状态：现行实现（3D 主路径 + 2D 绘卷兜底；随代码更新）
 
-版面背景 = 每关独立的超写实 3D 舞台（`js/bg3d/`）；Three/WebGL 失败时自动回退 Canvas 2D 绘卷（`js/bg/`）。外围舞台底材与素材规范独立于两者。素材授权总表见 [`assets/NOTICE.md`](../assets/NOTICE.md)；仅本机成立的路径/证据见 [`local-environment.md`](./local-environment.md)（⚠️）。
+版面背景 = 每关独立的超写实 3D 舞台（`js/bg3d/`）；Three/WebGL 失败时自动回退 Canvas 2D 绘卷（`js/bg/`）。外围舞台底材与素材规范独立于两者。素材授权总表见 [`assets/NOTICE.md`](../assets/NOTICE.md)；仓库外路径/证据（未入库，clone 后不存在）见 [`local-environment.md`](./local-environment.md)（⚠️）。
 
 ## 1. 视觉方向
 
@@ -202,4 +202,4 @@ export function mid(ctx) {
 - **自动测试**：`npm test` 内的 `test/cases-bg3d.js`（21 builder/镜头导演互异与 `u>1` 稳定/场景源码无 `Math.random`/`Date.now`/无裸 THREE 与 Lambert/kit API/层叠 CSS/过渡结构/context lost 宽限/真实 PBR 贴图）：36 张 `assets/bg/tex` 贴图存在、非空、AVIF 可解码、单文件与总量预算，`preloadMaterialTextures()` 在 node 下 resolve 且 `materialTexturesPending()` 归零，`stage3d` 晚到重建与 `preloadPlayfieldBg` 预载装配；`test/cases-bg-schema.js`（schema/原子/粒子/plate 与 backdrop 路径/材质）。
 - **截图对比**：每面 mid/boss 拍 450×600 版面与全屏（含外围底材），与改动前 baseline 并排，逐项记录已匹配/差距/下一改动；检查 HUD 与题字遮挡、亮弹幕可辨性、移动端横屏裁切。材质项：before/after 用同一 harness、固定 2.0s 预热与 `transition:false` 逐 mode 拍 450×600 并算 RMSE，按 100% 局部裁切目检真实材质细节与 UV 拉伸/接缝错位/闪烁/纯色丢失，另在真实游戏入口 844×390 横屏抽查 HUD 与可读性。
 - **降级路径抽查**：`?bg2d=1` 强制 2D、`?bgpost=0` 后处理直出、`?no3dleft=1`、拦截 plate/backdrop 请求、拦截 `assets/bg/tex/*.avif`（404）确认逐类回退程序化材质且预载不阻塞启动、用 `WEBGL_lose_context` 触发 context lost 与恢复超时；必须通过真实运行路径验证，不能只靠单测。另抓转场中帧，确认 3D 快照淡化与 UI 双层底材淡入及减少动态效果下的退化路径。
-- 本机证据目录与参考图路径见 [`local-environment.md`](./local-environment.md)（⚠️）。
+- 证据目录与参考图路径（未入库，clone 后不存在）见 [`local-environment.md`](./local-environment.md)（⚠️）。

@@ -2,7 +2,7 @@
 
 > 本目录不参与构建、不被 `js/` 引用。文档只陈述当前状态与可执行契约；历史方案与一次性报告只放 `docs/archive/`。
 > 权威顺序：**可运行代码 > 本目录现行契约 > 根目录索引（`AGENTS.md`）与流程（`CONTRIBUTING.md`）> `archive/`（历史）**。
-> **信息红线**：除 `docs/` 外，文档不得提供仅依赖提交者本机才能成立的信息（本机路径、环境变量、MCP/工具配置、本地证据/参考图目录等）；这类信息只允许出现在 [`local-environment.md`](./local-environment.md) 或 `archive/` 内标 **⚠️** 的证据文档中。
+> **信息红线**：现行文档不得引用仓库外资源（只存在于原提交者机器、未随仓库提交的路径/工具/证据/参考图，clone 后不存在），也不得写原提交者机器专属的环境限制；确需登记时只写在 [`local-environment.md`](./local-environment.md)（⚠️ 未入库）或 `archive/` 标 ⚠️ 的证据文档，并注明「clone 后不存在，需要时按脚本重建」。仓库内 URL/学术引用不受此限。
 
 ## 文档边界
 
@@ -11,9 +11,9 @@
 | [`README.md`](../README.md) | 项目简介、运行、文档入口、授权与素材 | 玩法/界面细节、目录树、测试/CI |
 | [`CONTRIBUTING.md`](../CONTRIBUTING.md) | 分支/PR/CI 门禁、提交与发版流程、Review 要求 | 架构/玩法/数值细节 |
 | [`AGENTS.md`](../AGENTS.md) | 通用基线、条件路由、变更验证映射、文档红线 | 领域细节（指向本目录） |
-| `docs/`（本目录） | 现行架构/玩法/测试/视觉/背景契约、本机环境 | 已收尾方案与历史报告（移 `archive/`） |
-| [`archive/`](./archive/) | 已完成 / 被接替 / 一次性报告与决策证据（本机信息须标 ⚠️） | 任何现行规格 |
-| `.scratch/` | 入库的分析工具与已提取数据（非运行时；生成产物按 `.gitignore` 不入库） | 产品素材、原作素材、现行规格 |
+| `docs/`（本目录） | 现行架构/玩法/测试/视觉/背景契约、仓库外引用登记 | 已收尾方案与历史报告（移 `archive/`） |
+| [`archive/`](./archive/) | 已完成 / 被接替 / 一次性报告与决策证据（仓库外信息须标 ⚠️ 并注明 clone 后不存在） | 任何现行规格 |
+| `.scratch/` | 已入库的分析工具与已提取数据（非运行时）；其余生成物未入库（clone 后不存在，运行脚本重建） | 产品素材、原作素材、现行规格 |
 | [`assets/NOTICE.md`](../assets/NOTICE.md) | 素材来源与授权 | 玩法 / 架构说明 |
 
 ## 现行文档
@@ -25,7 +25,7 @@
 | [`testing.md`](./testing.md) | 运行、Debug、测试矩阵、E2E/CI、手测与文档漂移复核 |
 | [`ui-visual.md`](./ui-visual.md) | UI 视觉基线、截图验收流程、素材/音频规则、玩家可见文案 |
 | [`level-backgrounds.md`](./level-backgrounds.md) | 版面背景系统（3D 主路径 + 2D 兜底）、分面 brief、素材规范 |
-| [`local-environment.md`](./local-environment.md) | ⚠️ 本机环境、外部调研来源、本地证据（非规格、不可从干净 clone 复现） |
+| [`local-environment.md`](./local-environment.md) | ⚠️ 原提交者机器专属信息与仓库外引用登记（未入库、clone 后不存在；非规格） |
 
 ## 归档（非现行）
 

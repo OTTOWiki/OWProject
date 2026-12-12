@@ -1,9 +1,9 @@
 # 加载界面「黑带 + 落花」实施方案
 
-> **状态：已归档（2026-11-28）** — P1–P4 / P6 已完成；P5 仅剩低端真机首帧未验证（完整 E2E 已有 CI 路径）。现行实现见 `js/loadingPetals.js`、`index.html`、`css/style.css`。 ⚠️ 本文含仅本机可复现的调研/实测信息，非仓库可复现（见 docs/local-environment.md）。
+> **状态：已归档（2026-11-28）** — P1–P4 / P6 已完成；P5 仅剩低端真机首帧未验证（完整 E2E 已有 CI 路径）。现行实现见 `js/loadingPetals.js`、`index.html`、`css/style.css`。 ⚠️ 本文含仅原提交者机器可复现的调研/实测信息（未入库；clone 后不存在）（见 docs/local-environment.md）。
 
 > 日期：2026-11-08
-> ⚠️ 参考：[PR #10](https://github.com/OTTOWiki/OWProject/pull/10)（已合并，2026-07-27）+ `参考/loading.png`（本机路径，TH20 原版加载画面，仅作构图参考）
+> ⚠️ 参考：[PR #10](https://github.com/OTTOWiki/OWProject/pull/10)（已合并，2026-07-27）+ `参考/loading.png`（原提交者机器路径，未入库；TH20 原版加载画面，仅作构图参考）
 > ⚠️ 依据：TH20 素材与 ANM 语义见 [`evidence/loading-petals-factsheet.md`](evidence/loading-petals-factsheet.md)（逐条 `文件:行号` 证据）。
 > **状态**：开屏黑带复刻、真实进度、恢复面板、落花与进度联动 **均已实施**（2026-11-08）。落花素材为 FreeGameSprites CC0 水彩樱花，处理成 512×1024 无缝纵铺纹理；不使用原作像素。
 > **2026-11-08 修订**：落花收进右下“少女祈祷中”局部盒，并置于其**上层**；黑带始终居中、加载角始终右下；关键帧改为向下落，基础周期 14s→8s，WAAPI 只改 playbackRate；手机横屏统一紧凑布局，不再让加载角与黑带重叠。
@@ -114,7 +114,7 @@
   - 390×844 / 320×568 / 320×480：黑带中心与视口中心误差 0px（移除了移动端底部 padding）；加载角右下。
   - 恢复态：动画 `paused`；`prefers-reduced-motion`：动画数 0。
   - `pageerror` 为空。
-- ⚠️ 定向 e2e：`boot.spec.js` 4/4、`loading-petals.spec.js` 4/4（分两次复跑）；合并跑首次因既有 Three 场景加载超时 7/8，单跑均通过。完整 `npm run test:e2e` 仍未在本机跑：标准 runner 在 Termux/Android 报 `Unsupported platform: android`；CI 的 `Test` / `E2E` 仍是合并门禁。
+- ⚠️ 定向 e2e：`boot.spec.js` 4/4、`loading-petals.spec.js` 4/4（分两次复跑）；合并跑首次因既有 Three 场景加载超时 7/8，单跑均通过。完整 `npm run test:e2e` 仍未在原提交者机器跑：标准 runner 在 Termux/Android 报 `Unsupported platform: android`；CI 的 `Test` / `E2E` 仍是合并门禁。
 
 ## 3. 落花参考：TH20 实际做了什么（只取结构）
 
@@ -195,7 +195,7 @@
 - **512×1024**，带 alpha，38 片花瓣，**14KB**；首尾纵向接缝已实测无横线。
 - 来源：[FreeGameSprites — Cherry Blossom Petals](https://freegamesprites.com/en/assets/cherry-blossom-petals)，页面标注 **CC0 1.0**（公共领域）；原图 256×256 透明水彩樱花。
 - 处理：从原图裁出三片独立花瓣（避开整朵花与叶片），本地用 Pillow 以固定 seed 重排到 512×1024；上下越界花瓣在 y±1024 处复制，保证纵铺无缝。
-- ⚠️ 处理脚本与源图只在 `.local-evidence/loading-petals/source/`（本机证据），不进运行时。
+- ⚠️ 处理脚本与源图只在 `.local-evidence/loading-petals/source/`（原提交者机器证据，未入库），不进运行时。
 - `assets/NOTICE.md` 已记录来源、许可证与“非原作提取”。
 
 ⚠️ 若替换素材，仍须满足：512×1024 / alpha / 纵铺无缝 / <40KB / CC0 或明确可商用；不要使用 `参考/loading.png`、TH20 原贴图或来源不明的素材。
@@ -268,7 +268,7 @@ export function petalPlaybackRate(pct) {
   - 可恢复失败时动画 `paused`，继续按钮可用。
   - **1365×600 与 667×375 布局守卫**：黑带中心 = 视口中心（≤1px），“少女祈祷中”与花瓣盒仍在右下；667×375 还断言加载角不与黑带重叠。
   - 首条用例还断言：花瓣层 z-index > 加载角；动画 8s；两次采样 `translateY` 递增（向下）。
-- ⚠️ 本机用系统 Chromium + 平台 shim：`boot.spec.js` 4/4、`loading-petals.spec.js` 4/4（分两次复跑）；合并跑首次 7/8，失败项是既有 Three 场景加载超时，单跑通过。完整 `npm run test:e2e` 仍未在本机跑（Android/Termux 平台限制），CI 为准。
+- ⚠️ 原提交者机器用系统 Chromium + 平台 shim：`boot.spec.js` 4/4、`loading-petals.spec.js` 4/4（分两次复跑）；合并跑首次 7/8，失败项是既有 Three 场景加载超时，单跑通过。完整 `npm run test:e2e` 仍未在原提交者机器跑（Android/Termux 平台限制），CI 为准。
 - 实拍：1365×900 / 1365×600 / 1264×625 / 844×390 / 667×375 / 740×360 / 812×375 / 390×844 / 320×568 / 320×480；恢复态 390；reduced 1365。黑带中心误差 0px，加载角右下；花瓣只在加载角盒子内。
 
 ### 截图与实拍

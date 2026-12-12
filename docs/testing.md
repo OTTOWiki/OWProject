@@ -13,7 +13,7 @@
 
 | 项 | 行为 |
 |----|------|
-| 安装 | `npm run hooks:install` → 设置 `core.hooksPath=.githooks`（本机配置，每个工作副本跑一次） |
+| 安装 | `npm run hooks:install` → 设置 `core.hooksPath=.githooks`（本地 git 配置，每个工作副本跑一次） |
 | 普通 commit | pre-commit 将 `js/version.js` 的 `VERSION` +1 并入**同一次**提交 |
 | 跳过 | `git commit --no-verify` |
 | 不 +1 | `amend` / `rebase` / `merge` / `cherry-pick` / `revert` 过程中 |

@@ -1,6 +1,6 @@
 # 关卡内容系统 — 改进方案（波次脚本 runner + 敌机原型表）
 
-> **状态：已归档（2026-11-28）** — B1 黄金哈希已完成；B0 的 `installWaveScript` 落地后因运行时零调用被清理；B2 完成 53/62 后停；B3–B5 未做。现行章节写法见 [`../architecture.md`](../architecture.md) 与 `js/stages/_shared.js`（`installMidWave` 等）。 ⚠️ 本文含仅本机可复现的调研/实测信息，非仓库可复现（见 docs/local-environment.md）。
+> **状态：已归档（2026-11-28）** — B1 黄金哈希已完成；B0 的 `installWaveScript` 落地后因运行时零调用被清理；B2 完成 53/62 后停；B3–B5 未做。现行章节写法见 [`../architecture.md`](../architecture.md) 与 `js/stages/_shared.js`（`installMidWave` 等）。 ⚠️ 本文含仅原提交者机器可复现的调研/实测信息（未入库；clone 后不存在）（见 docs/local-environment.md）。
 
 > 日期: 2026-10-05
 > ⚠️ 参考: `~/Touhou20` 的 `gameplay/`（EnemyController / 实体 opcode）、`ecl_vm/`（通用指令 VM）、`scripts/recovered/ecl/`（**真实关卡内容**）、`audit/ecl_opcode_coverage.md`。参考仓库**全程只读**。
