@@ -656,9 +656,11 @@ test('连续确认与连续返回立即重定向，转场带不跳到端点', as
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', bubbles: true }));
     const after = document.querySelector('.selection-transition-band').getBoundingClientRect();
     return { jump: Math.hypot(after.x - before.x, after.y - before.y),
-      player: document.querySelector('#screen-player-select').classList.contains('active') };
+      player: !!document.querySelector('#screen-player-select.selection-arriving'),
+      active: [...document.querySelectorAll('.screen.active')].map(el => el.id) };
   });
   expect(forward.player).toBe(true);
+  expect(forward.active).toEqual(['screen-difficulty']);
   expect(forward.jump).toBeLessThan(2);
   await expect(page.locator('#screen-player-select')).toHaveJSProperty('inert', false);
   const returning = await page.evaluate(() => {
@@ -668,11 +670,11 @@ test('连续确认与连续返回立即重定向，转场带不跳到端点', as
     };
     back();
     const bandCount = document.querySelectorAll('.selection-transition-band').length;
-    const difficultyActive = document.querySelector('#screen-difficulty').classList.contains('active');
+    const difficultyArriving = !!document.querySelector('#screen-difficulty.selection-arriving');
     back();
-    return { bandCount, difficultyActive };
+    return { bandCount, difficultyArriving };
   });
-  expect(returning).toEqual({ bandCount: 1, difficultyActive: true });
+  expect(returning).toEqual({ bandCount: 1, difficultyArriving: true });
   await expect(page.locator('#screen-mode-select')).toHaveClass(/active/);
   await page.keyboard.press('Escape');
   await expect(page.locator('.scene-curtain')).toHaveCount(0);
@@ -744,3 +746,99 @@ test('闪烁后连续确认和连续返回不残留旧页面说明副本', async
   expect(observed).toEqual({ staleMode: 0, staleParts: 0 });
   await expect(page.locator('#screen-mode-select')).toHaveJSProperty('inert', false);
 });
+
+test('遮罩合成异常：清理转场，旋转不能绕过致命错误，重载后才允许再次进入', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.goto('/?bgrender=0');
+  await waitForGameReady(page);
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  await page.evaluate(() => {
+    const original = CanvasRenderingContext2D.prototype.getImageData;
+    CanvasRenderingContext2D.prototype.getImageData = function (...args) {
+      if (this.canvas.width === 64 && this.canvas.height === 64 && document.querySelector('#app.scene-transitioning')) {
+        CanvasRenderingContext2D.prototype.getImageData = original;
+        window.maskReadFailed = true;
+        throw new Error('injected mask read failure');
+      }
+      return original.apply(this, args);
+    };
+  });
+  const start = page.locator('#main-menu-nav [data-action="start"]');
+  await start.click();
+  expect(await page.evaluate(() => window.maskReadFailed)).toBe(true);
+  await expect(page.locator('#app')).not.toHaveClass(/scene-transitioning/);
+  await expect(page.locator('.scene-curtain')).toHaveCount(0);
+  await expect(page.locator('.screen.active')).toHaveId('screen-menu');
+  await expect(page.locator('#screen-menu')).toHaveJSProperty('inert', false);
+  await expect(page.locator('#fatal-screen')).toBeVisible();
+  await expect(page.locator('#fatal-message')).toContainText('injected mask read failure');
+  await expect(page.locator('#app')).toHaveJSProperty('inert', true);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.locator('#rotate-gate')).toBeVisible();
+  await page.setViewportSize({ width: 1365, height: 900 });
+  await expect(page.locator('#rotate-gate')).toBeHidden();
+  await expect(page.locator('#app')).toHaveJSProperty('inert', true);
+  await expect(page.locator('#fatal-screen')).toBeVisible();
+  await page.keyboard.press('z');
+  await expect(page.locator('.scene-curtain')).toHaveCount(0);
+  await page.locator('#fatal-reload').focus();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#fatal-screen')).toBeHidden();
+  await waitForGameReady(page);
+  await expect(page.locator('#app')).toHaveJSProperty('inert', false);
+  await start.click();
+  await expect(page.locator('.scene-curtain mask image')).toHaveCount(4);
+  await expect(page.locator('.scene-curtain mask rect')).toHaveCount(0);
+  await expect(page.locator('#screen-mode-select.active')).toHaveJSProperty('inert', false);
+  expect(errors).toEqual([]);
+});
+
+test('模式、难度、自机 Tab 所见即确认，方向键从真实焦点继续', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/?bgrender=0');
+  await waitForGameReady(page);
+  await page.locator('[data-action="start"]').click();
+  await page.locator('[data-mode="story"]').focus();
+  await page.keyboard.press('Tab');
+  const nomiss = page.locator('[data-mode="nomiss"]');
+  await expect(nomiss).toBeFocused();
+  await expect(nomiss).toHaveClass(/selected/);
+  await page.keyboard.press('Space');
+  await page.locator('.diff-btn[data-diff="normal"]').focus();
+  await page.keyboard.press('Tab');
+  await expect(page.locator('.diff-btn[data-diff="hard"]')).toHaveClass(/selected/);
+  await page.keyboard.press('ArrowDown');
+  await expect(page.locator('.diff-btn[data-diff="lunatic"]')).toBeFocused();
+  await page.keyboard.press('Enter');
+  await page.locator('.player-card').first().focus();
+  await page.keyboard.press('Tab');
+  await expect(page.locator('.player-card.current-player')).toHaveAttribute('data-player', 'shama');
+  await page.keyboard.press('Space');
+  await expect(page.locator('#ui-mode-nomiss')).toBeVisible();
+  await expect(page.locator('#ui-difficulty')).toContainText('LUNATIC');
+  await expect(page.locator('#ui-player-name')).toContainText('沙玛');
+});
+
+for (const action of ['extra-start', 'stage-select']) {
+  test(action + '：EX 只提供专用难度并以 EXTRA 开始 EX-1', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto('/?bgrender=0');
+    await waitForGameReady(page);
+    await page.locator('#main-menu-nav [data-action="' + action + '"]').click();
+    if (action === 'stage-select') {
+      const ex = page.locator('.stage-btn[data-stage="EX"]');
+      await ex.focus();
+      await expect(ex).toHaveClass(/selected/);
+      await page.keyboard.press('Space');
+    }
+    await expect(page.locator('#diff-list .diff-btn')).toHaveCount(1);
+    await page.keyboard.press('ArrowRight');
+    await expect(page.locator('.diff-btn.selected')).toHaveAttribute('data-diff', 'extra');
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('Enter');
+    await expect(page.locator('#screen-game.active')).toBeVisible();
+    await expect(page.locator('#ui-chapter')).toContainText('EX-1');
+    await expect(page.locator('#ui-difficulty')).toHaveText(/^EXTRA /);
+  });
+}

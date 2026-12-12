@@ -6,39 +6,36 @@
 
 /** 等待初始化和首次菜单演出完成；启动失败或运行期画面失败时抛出真实状态。 */
 export async function waitForGameReady(page) {
-  for (;;) {
-    const stateHandle = await page.waitForFunction(() => {
-      const load = document.getElementById('load-screen');
-      if (load) {
-        const status = document.getElementById('load-status')?.textContent?.trim() || '';
-        const reloadButton = document.getElementById('load-reload');
-        if (reloadButton && !reloadButton.hidden && status) {
-          return { kind: 'fatal', status };
-        }
-        return false;
+  const stateHandle = await page.waitForFunction(() => {
+    const load = document.getElementById('load-screen');
+    if (load) {
+      const status = document.getElementById('load-status')?.textContent?.trim() || '';
+      const reloadButton = document.getElementById('load-reload');
+      if (reloadButton && !reloadButton.hidden && status) {
+        return { kind: 'fatal', status };
       }
-
-      const fatal = document.getElementById('fatal-screen');
-      if (fatal && !fatal.classList.contains('hidden')) {
-        const message = document.getElementById('fatal-message')?.textContent?.trim() || '画面渲染失败';
-        return { kind: 'fatal', status: message };
-      }
-
-      const menu = document.getElementById('screen-menu');
-      return typeof window.owDebug === 'function'
-        && menu
-        && menu.classList.contains('active')
-        && !menu.classList.contains('menu-entering')
-        ? { kind: 'ready' }
-        : false;
-    });
-    const state = await stateHandle.jsonValue();
-    await stateHandle.dispose();
-
-    if (state.kind === 'fatal') {
-      throw new Error(`waitForGameReady: #load-status ${state.status}`);
+      return false;
     }
-    if (state.kind === 'ready') return;
+
+    const fatal = document.getElementById('fatal-screen');
+    if (fatal && !fatal.classList.contains('hidden')) {
+      const message = document.getElementById('fatal-message')?.textContent?.trim() || '画面渲染失败';
+      return { kind: 'fatal', status: message };
+    }
+
+    const menu = document.getElementById('screen-menu');
+    return typeof window.owDebug === 'function'
+      && menu
+      && menu.classList.contains('active')
+      && !menu.classList.contains('menu-entering')
+      ? { kind: 'ready' }
+      : false;
+  });
+  const state = await stateHandle.jsonValue();
+  await stateHandle.dispose();
+
+  if (state.kind === 'fatal') {
+    throw new Error(`waitForGameReady: #load-status ${state.status}`);
   }
 }
 
@@ -74,11 +71,11 @@ export async function startGame(page, { chapter = 129, timeScale = 3 } = {}) {
   }, [chapter, timeScale]);
 }
 
-/** 当前 debug HUD 的 en/bul 总和（无 HUD 时为 0） */
-export async function debugEnemyBulletCount(page) {
+/** 当前 debug HUD 的敌机与敌弹数量，分别保留 en/bul 证据。 */
+export async function debugEnemyCounts(page) {
   const hud = await page.locator('#debug-hud').textContent();
   const m = hud?.match(/en (\d+) bul (\d+)/);
-  return m ? Number(m[1]) + Number(m[2]) : 0;
+  return { enemies: m ? Number(m[1]) : 0, enemyBullets: m ? Number(m[2]) : 0 };
 }
 
 /** 画布是否非空白（抽 64×64 采样） */

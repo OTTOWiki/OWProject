@@ -55,7 +55,8 @@ export function assertEqual(actual, expected, message) {
 }
 
 export function assertClose(actual, expected, eps = 1e-6, message) {
-  if (typeof actual !== 'number' || Math.abs(actual - expected) > eps) {
+  if (!Number.isFinite(actual) || !Number.isFinite(expected)
+    || !Number.isFinite(eps) || eps < 0 || Math.abs(actual - expected) > eps) {
     const msg = message
       || `expected ≈ ${expected} (±${eps}), got ${actual}`;
     if (nodeAssert) nodeAssert.fail(msg);

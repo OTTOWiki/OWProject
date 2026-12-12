@@ -1,0 +1,26 @@
+/** CLI 专用：这些用例依赖 Node 内置模块或替换 DOM、存储等宿主全局。 */
+import './cases-storage-spawn.js';
+import './cases-letterrate.js';
+import './cases-runstats.js';
+import './cases-continue.js';
+import './cases-assets.js';
+import './cases-ranking.js';
+import './cases-replay.js';
+import './cases-three.js';
+import './cases-nomiss.js';
+import './cases-bg3d.js';
+import './cases-services.js';
+import './cases-functions.js';
+import './cases-syntax.js';
+import './cases-perf-draw.js';
+import './cases-practice-replay.js';
+import './cases-chapter-routes.js';
+import './cases-combat-settlement.js';
+import './cases-replay-validation.js';
+import './cases-replay-pause.js';
+import './cases-chapter-progress.js';
+import './cases-debug-replay.js';
+import './cases-bg-lifecycle.js';
+import './cases-art-remediation.js';
+import './cases-tooling.js';
+import './cases-sprites.js';
