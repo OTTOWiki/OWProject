@@ -5,7 +5,7 @@
  * - stage3d 模块在 node 下可安全导入（顶层不访问 THREE）；
  * - 3D 场景文件不含 Math.random / Date.now（确定性）。
  */
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync, statSync } from 'node:fs';
 import { SCENES3D } from '../js/bg3d/scenes/index.js';
 import { paletteForMode } from '../js/bg3d/stage3d.js';
 import { getAllBgModes } from '../js/bgModes.js';
@@ -75,6 +75,38 @@ test('3D 超写实舞台：后处理管线与 PBR 环境 API 存在', async () =
   ]) {
     assertEqual(typeof kit[name], 'function', `kit.${name}`);
   }
+});
+
+test('3D 材质贴图：12 类真实 PBR 贴图（albedo/normal/rough）齐全、非空且在预算内', async () => {
+  const kit = await import('../js/bg3d/kit.js');
+  assertEqual(typeof kit.preloadMaterialTextures, 'function', 'kit.preloadMaterialTextures');
+  assertEqual(typeof kit.materialTexturesPending, 'function', 'kit.materialTexturesPending');
+  const kinds = [
+    'wood', 'lacquer', 'stone', 'granite', 'metal', 'rust',
+    'gold', 'asphalt', 'paper', 'ceramic', 'glass', 'fabric',
+  ];
+  let total = 0;
+  for (const kind of kinds) {
+    for (const map of ['albedo', 'normal', 'rough']) {
+      const path = new URL(`../assets/bg/tex/${kind}-${map}.avif`, import.meta.url);
+      assert(existsSync(path), `缺少贴图 assets/bg/tex/${kind}-${map}.avif`);
+      const size = statSync(path).size;
+      const head = readFileSync(path).subarray(0, 64);
+      assert(size > 200, `${kind}-${map}.avif 过小（疑似损坏）: ${size}B`);
+      assert(head.includes(Buffer.from('ftyp')) && head.includes(Buffer.from('avif')),
+        `${kind}-${map}.avif 不是 AVIF: ${head.toString('latin1')}`);
+      assert(size <= 80 * 1024, `${kind}-${map}.avif 超过单文件 80KB 预算: ${size}B`);
+      total += size;
+    }
+  }
+  assert(total <= 2.5 * 1024 * 1024, `贴图总量超过 2.5MB 预算: ${total}B`);
+  // node 环境无 DOM：预载必须 resolve、不得抛错，状态回落为「无需等待」
+  await kit.preloadMaterialTextures();
+  assertEqual(kit.materialTexturesPending(), false, 'node 下预载后不应仍有待加载贴图');
+  const stage = readFileSync(new URL('../js/bg3d/stage3d.js', import.meta.url), 'utf8');
+  assert(/materialTexturesPending/.test(stage), 'stage3d 必须在贴图晚到时触发场景重建');
+  const pb = readFileSync(new URL('../js/playfieldBg.js', import.meta.url), 'utf8');
+  assert(/preloadMaterialTextures/.test(pb), 'preloadPlayfieldBg 必须预载材质贴图');
 });
 
 test('3D 舞台层叠：2D 版面 canvas 不得有不透明 CSS 背景（否则遮住 #playfield-bg3d）', () => {

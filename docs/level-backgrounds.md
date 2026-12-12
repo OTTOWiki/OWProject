@@ -6,7 +6,7 @@
 
 ## 1. 视觉方向
 
-- **超写实 × 超现实**：真实材质与光照下的不可能场景——PBR 程序化材质、程序化 IBL、实时阴影、体积光、雾墙、镜面水；倒悬鸟居、浮空巨月/巨轮、悬浮绘卷画幅拼贴、数据门、无限回廊。
+- **超写实 × 超现实**：真实材质与光照下的不可能场景——真实照片 PBR 材质（ambientCG CC0，程序化兜底）、程序化 IBL、实时阴影、体积光、雾墙、镜面水；倒悬鸟居、浮空巨月/巨轮、悬浮绘卷画幅拼贴、数据门、无限回廊。
 - **绘卷 × 数据印刷舞台**：东方绘卷（公有领域日本绘画处理后的大气底、和纸/金箔/朱印/印刷颗粒）与数据/维基母题（草稿纸、十六进制、404、署名卷轴、键政覆写）同框；不是复刻原作背景。
 - **每关独立镜头导演 + 永续穿越哲学**：21 mode 各有自己的运镜节奏；镜头只负责「在路上」，节拍后继续低速巡航，不抵达、不驻留；背景是不可达的永续世界，不是「即将进入的门」。
 - **可读性硬约束**（任何场景与降级方案都必须满足）：版面中心 60%×60% 保持低对比雾/暗部（HSV V 均值 ≤14%），不出现高反差纹理、人脸、文字；同屏高饱和像素占比 <6%，亮色弹幕（白/青/粉/黄）在任意场景可辨；上下边缘压暗/让位，保证倾向条、自机区、Letter/分数可读；危险/高亮信息只在边缘或与事件同步（如 Boss 出现时地标点亮）。
@@ -17,9 +17,9 @@
 |------|------|
 | `js/bg3d/stage3d.js` | 450×600 WebGL 舞台：渲染器/相机/后处理/场景过渡/雾与粒子/永续穿越（景物回收、ambient 跟随）；构造或运行期失败由工厂回退 2D |
 | `js/bg3d/cameraDirectors.js` | 21 mode 镜头导演（`makeCameraDirector` + `sample` 契约）；确定性，不消费玩法随机流 |
-| `js/bg3d/kit.js` | 3D 部件库：PBR 材质、程序化 IBL、绘卷 Billboard、真 3D 与超现实部件 |
+| `js/bg3d/kit.js` | 3D 部件库：真实照片 PBR 材质（程序化兜底）、程序化 IBL、绘卷 Billboard、真 3D 与超现实部件 |
 | `js/bg3d/scenes/index.js`、`js/bg3d/scenes/<stage>.js`、`_atmo.js` | 21 mode → builder 聚合；每 stage 的 mid/boss 构图与通用氛围 |
-| `js/playfieldBg.js` | 对外入口：`createPlayfieldBackground` → `AdaptivePlayfieldBackground`（3D 优先/失败回退），保留 `PlayfieldBackground`、预载与路径查询 |
+| `js/playfieldBg.js` | 对外入口：`createPlayfieldBackground` → `AdaptivePlayfieldBackground`（3D 优先/失败回退），保留 `PlayfieldBackground`、plate/2D 材质/真实 PBR 贴图预载与路径查询 |
 | `js/bgModes.js` | stageKey→mode 唯一登记；`PLAYFIELD_BG_TEX`/`STAGE_BACKDROP` 路径；`bgModeFor`/`backdropFor`/`resolveBgMode` |
 | `js/bg/renderer.js` | 2D 兜底渲染（静态层烘缓存 + 动画层 + 粒子 + fx） |
 | `js/bg/{schema,materials,particles,atoms}.js`、`js/bg/scenes/*` | 2D 场景 schema/校验、素材染色缓存、粒子系统、共享原子与兜底场景数据（与 3D 同 brief，为 3D 提供 stage 锚点） |
@@ -32,7 +32,7 @@
 ### 3.1 渲染链（`js/bg3d/stage3d.js`）
 
 ```
-PBR 场景（程序化 albedo/normal/roughness + 程序化 IBL 环境 + 实时阴影，PCFShadowMap）
+PBR 场景（真实照片 albedo/normal/roughness，未就绪/缺失时回退程序化；程序化 IBL + 实时阴影，PCFShadowMap）
   → HDR（半浮点）RenderTarget
   → 亮部提取（阈值 0.82）
   → 两级可分离高斯泛光（1/4 分辨率）
@@ -55,7 +55,9 @@ PBR 场景（程序化 albedo/normal/roughness + 程序化 IBL 环境 + 实时�
 - **Billboard**：`ctx.plateTexture()` / `ctx.plateCrop(sx,sy,sw,sh)` 把公有领域绘卷裁成悬浮画幅（`artPanel`）；`ctx.textSprite()` 生成文字 Billboard；`kit.sprite()` 始终面向相机。绘卷只作为真实表面/画幅出现，不是平面贴图背景。
 - **真 3D 部件**：`torii`、`pagoda`、`obelisk`、`spokedWheel`、`ferrisWheel`、`lantern`、`eye`、`bottle`、`gate`、`ground`。
 - **超现实部件**：`moon`、`skyEye`、`volumetricBeam`、`mistSheet`、`waterFloor`、`floatingRocks`、`coinField`、`shardField`、`curtain`、`lightString`、`hangingLights`、`artPanel`、`giantSeal`、`hexLattice`。
-- **材质与 IBL**：`materialTextureSet(kind)` 生成 albedo/normal/roughness 三图（值噪声、木纹、金属拉丝、锈斑、湿沥青、纸纤维、水面涟漪等），`pbr(color,{kind})`、`glass()`、`emissive()`；`environment(renderer, mode, palette)` 程序生成 equirect 天空（双月、云带、地平雾）→ PMREM，同时作可见天空与反射环境，按 mode 缓存上限 3 张。
+- **材质与 IBL**：`materialTextureSet(kind)` 覆盖 12 类材质（`wood`/`lacquer`/`stone`/`granite`/`metal`/`rust`/`gold`/`asphalt`/`paper`/`ceramic`/`glass`/`fabric`），优先返回真实照片 PBR 贴图集（`photo:true`）：`assets/bg/tex/<kind>-{albedo,normal,rough}.avif`（512×512；albedo 为 sRGB 灰度，normal 为 NormalGL 非颜色图，rough 为灰度非颜色图；按 kind 的 repeat 平铺、anisotropy 4、生成 mipmap）。normalScale 按表面收敛（`lacquer` 0.9、`ceramic` 0.8、`glass` 0.3，其余 1）；`pbr(color,{kind,normalScale})` 的显式 `normalScale` 优先。贴图未就绪或加载失败时回退程序化 albedo/normal/roughness（值噪声、木纹、金属拉丝、锈斑、湿沥青、纸纤维、水面涟漪等）。直连材质同步补图：`glass()` 用 glass 法线，`panel()`/`artPanel()` 用 paper 的 normal+roughness，`lantern()` 用 paper 的 map+normal+roughness，`eye()`/`skyEye()` 用 glass 法线，`curtain()` 用 fabric 的 normal+roughness，`moon()` 环形山用 granite PBR。`environment(renderer, mode, palette)` 程序生成 equirect 天空（双月、云带、地平雾）→ PMREM，同时作可见天空与反射环境，按 mode 缓存上限 3 张。
+- **贴图预载与热重建**：`preloadPlayfieldBg()` 并行预载 scene plate、2D 材质与全部真实 PBR 贴图（失败项解析为 `null`、Promise 永不 reject、不阻塞启动）；贴图未就绪时 `materialTexturesPending()` 为真，`stage3d.setMode` 置 `_plateMissing`，`PlayfieldStage3D.refresh()` 在素材到达后重建当前场景一次；2D 路径按自身素材就绪重烘。
+- `waterFloor` 的水面法线保留程序化版本（逐帧滚动 offset 的动画水面，不属于 12 类照片贴图）。
 - `waterFloor` 内部对 normalScale/roughness/metalness/envMapIntensity 做安全 clamp，防止移动的无意义镜面闪光。
 
 ### 3.4 镜头导演（`js/bg3d/cameraDirectors.js`）
@@ -96,6 +98,7 @@ export function mid(ctx) {
 ### 3.7 性能与降级参数
 
 - 3D 内部渲染分辨率与 CSS 尺寸分离：CSS 始终铺满 450×600；渲染上限 40fps、pixelRatio 1；对 2D 弹幕层无额外 Canvas 开销。
+- 真实 PBR 贴图 36 张 512×512（合计 ≤2.5MiB）在启动期异步预载，decode 后按 kind 缓存复用；不改变单帧 draw 链（后处理 pass 数不变），预载失败不阻塞启动。
 
 | 参数 | 含义 |
 |------|------|
@@ -108,6 +111,7 @@ export function mid(ctx) {
 ### 3.8 失败兜底
 
 - 后处理初始化异常或 `?bgpost=0` → 直出渲染（`_postOk=false`），场景仍运行。
+- 真实 PBR 贴图逐类独立兜底：`albedo`/`normal`/`rough` 三张中任一加载失败，该 kind 整体回退程序化材质；全部失败不影响场景构建与出画；预载 Promise 永不 reject。
 - 3D 构造/场景构建失败、`setMode` 抛错或场景未 ready、运行期 `draw`/`update` 连续 2 次异常 → 销毁 3D、回退 2D 并保留当前 mode 重建；WebGL context lost 给 1500ms 恢复宽限，超时或恢复后重建失败 → 永久回退 2D（移除画布、丢弃上下文）。失败不阻塞主循环。
 
 ## 4. 2D 兜底（`js/bg/`）
@@ -175,8 +179,8 @@ export function mid(ctx) {
 
 ## 6. 素材与处理规范
 
-- **授权**：仅公有领域/CC0（Met `isPublicDomain:true`、CMA `share_license_status:"CC0"`、Wikimedia `PD-old`/`PD` 元数据为证据）；不使用 AI 生成图、聚合站/Stock/「免费商用」、东方原作素材与同人图。
-- **来源记录**：每个源记录作品名、作者、年代、馆藏号、来源页 URL、图片 URL、许可证与证据文件；[`assets/NOTICE.md`](../assets/NOTICE.md) 为可读总表，`tools/bg-assets/sources.json` 为机器可读权威。源图与许可证证据不随仓库分发。
+- **授权**：仅公有领域/CC0（Met `isPublicDomain:true`、CMA `share_license_status:"CC0"`、Wikimedia `PD-old`/`PD` 元数据为证据；3D 材质贴图取自 ambientCG 的 CC0 1.0 素材，授权依据 <https://ambientcg.com/license>）；不使用 AI 生成图、聚合站/Stock/「免费商用」、东方原作素材与同人图。
+- **来源记录**：每个源记录作品名、作者、年代、馆藏号、来源页 URL、图片 URL、许可证与证据文件；[`assets/NOTICE.md`](../assets/NOTICE.md) 为可读总表，`tools/bg-assets/sources.json` 与 `tools/bg3d-textures/sources.json` 为机器可读权威。源图与许可证证据不随仓库分发。
 - **输出清单**：
 
 | 路径 | 规格 | 用途 |
@@ -185,15 +189,17 @@ export function mid(ctx) {
 | `assets/bg/backdrop/<stage>.avif` | 1600×1000，左右压暗、印刷质感 | 外围舞台底材（`STAGE_BACKDROP`） |
 | `assets/bg/mat/{gold,washi,ink}.avif` | 512×512 不透明，金箔底纹/和纸纤维/墨晕 | 2D 原子与 3D 表面材质 |
 | `assets/bg/mat/{wave,mist,cloud,grass,plum}.avif` | 1024×512 RGBA 灰度透明（白=不透明） | 浪/雾/云/草/梅剪影 |
+| `assets/bg/tex/<kind>-{albedo,normal,rough}.avif` | 512×512 ×36（12 kind × 3 通道）；albedo sRGB 灰度、normal 为 NormalGL 非颜色、rough 为灰度非颜色；单文件 ≤80KB | 版面 3D 舞台真实照片 PBR 材质（`materialTextureSet`，未就绪/失败回退程序化） |
 
 - `<stage>` = `s1,s2,s3,patrol,a4,a5,a6,b4,b5,b6,ex`；mid/boss 共用 plate 与 backdrop，boss 观感差异由运行时调色与场景升级产生，不另存素材。
-- **预算**：版面 plate 中心 60% 亮度均值 ≤14%（V），外围底材整体均值 ≤18% 且左右各 22% 宽度额外压暗；单 plate ≤120KB、单 backdrop ≤220KB；必须检查 AVIF 实际解码效果。
+- `<kind>` = `wood,lacquer,stone,granite,metal,rust,gold,asphalt,paper,ceramic,glass,fabric`（12 类，各 3 通道）。
+- **预算**：版面 plate 中心 60% 亮度均值 ≤14%（V），外围底材整体均值 ≤18% 且左右各 22% 宽度额外压暗；单 plate ≤120KB、单 backdrop ≤220KB；3D 材质贴图单文件 ≤80KB（81920B）、36 文件合计 ≤2.5MiB，且必须全部可解码为 512×512 AVIF；必须检查 AVIF 实际解码效果。
 - **处理基调**：绘画 → 裁切取景 → 色阶/双色调映射到该面主色 → 压暗 + 暗角 + 和纸纤维/颗粒 → 中心低频化；保留笔触与金箔/墨韵，不描摹原作角色，避免可辨识宗教造像（雷神面部避开或裁掉）；外围可保留屏风折痕/装裱边作印刷质感。
-- **处理脚本**：`tools/bg-assets/fetch-sources.sh`（抓取 + 许可证 API 记录）与 `tools/bg-assets/build-assets.sh`（ImageMagick/avifenc 全量命令）；素材清单 `tools/bg-assets/sources.json`。
+- **处理脚本**：`tools/bg-assets/fetch-sources.sh`（抓取 + 许可证 API 记录）与 `tools/bg-assets/build-assets.sh`（ImageMagick/avifenc 全量命令）；素材清单 `tools/bg-assets/sources.json`。3D 材质贴图：`tools/bg3d-textures/fetch-sources.sh`（下载 ambientCG 1K-JPG 源包 + CC0 证据）与 `tools/bg3d-textures/build-textures.sh`（ImageMagick/avifenc 生成 36 张 AVIF + 预算校验 + 复核联系表），清单 `tools/bg3d-textures/sources.json`。
 
 ## 7. 验证方法
 
-- **自动测试**：`npm test` 内的 `test/cases-bg3d.js`（21 builder/镜头导演互异与 `u>1` 稳定/场景源码无 `Math.random`/`Date.now`/无裸 THREE 与 Lambert/kit API/层叠 CSS/过渡结构/context lost 宽限）、`test/cases-bg-schema.js`（schema/原子/粒子/plate 与 backdrop 路径/材质）。
-- **截图对比**：每面 mid/boss 拍 450×600 版面与全屏（含外围底材），与改动前 baseline 并排，逐项记录已匹配/差距/下一改动；检查 HUD 与题字遮挡、亮弹幕可辨性、移动端横屏裁切。
-- **降级路径抽查**：`?bg2d=1` 强制 2D、`?bgpost=0` 后处理直出、`?no3dleft=1`、拦截 plate/backdrop 请求、用 `WEBGL_lose_context` 触发 context lost 与恢复超时；必须通过真实运行路径验证，不能只靠单测。另抓转场中帧，确认 3D 快照淡化与 UI 双层底材淡入及减少动态效果下的退化路径。
+- **自动测试**：`npm test` 内的 `test/cases-bg3d.js`（21 builder/镜头导演互异与 `u>1` 稳定/场景源码无 `Math.random`/`Date.now`/无裸 THREE 与 Lambert/kit API/层叠 CSS/过渡结构/context lost 宽限/真实 PBR 贴图）：36 张 `assets/bg/tex` 贴图存在、非空、AVIF 可解码、单文件与总量预算，`preloadMaterialTextures()` 在 node 下 resolve 且 `materialTexturesPending()` 归零，`stage3d` 晚到重建与 `preloadPlayfieldBg` 预载装配；`test/cases-bg-schema.js`（schema/原子/粒子/plate 与 backdrop 路径/材质）。
+- **截图对比**：每面 mid/boss 拍 450×600 版面与全屏（含外围底材），与改动前 baseline 并排，逐项记录已匹配/差距/下一改动；检查 HUD 与题字遮挡、亮弹幕可辨性、移动端横屏裁切。材质项：before/after 用同一 harness、固定 2.0s 预热与 `transition:false` 逐 mode 拍 450×600 并算 RMSE，按 100% 局部裁切目检真实材质细节与 UV 拉伸/接缝错位/闪烁/纯色丢失，另在真实游戏入口 844×390 横屏抽查 HUD 与可读性。
+- **降级路径抽查**：`?bg2d=1` 强制 2D、`?bgpost=0` 后处理直出、`?no3dleft=1`、拦截 plate/backdrop 请求、拦截 `assets/bg/tex/*.avif`（404）确认逐类回退程序化材质且预载不阻塞启动、用 `WEBGL_lose_context` 触发 context lost 与恢复超时；必须通过真实运行路径验证，不能只靠单测。另抓转场中帧，确认 3D 快照淡化与 UI 双层底材淡入及减少动态效果下的退化路径。
 - 本机证据目录与参考图路径见 [`local-environment.md`](./local-environment.md)（⚠️）。

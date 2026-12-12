@@ -49,7 +49,7 @@ js/
   dialogue.js
 test/                       # CLI 测试零第三方（npm test）；test/e2e/ = Playwright；e2e-results.js = /test 页展示
 assets/                     # bg portraits sprites ui bullets sfx/*.flac bgm/*.ogg；NOTICE.md = 素材授权说明
-tools/                      # inject-deploy-hash、install-git-hooks、bump-build-version、gen-chapter-hashes、to-avif、bg-assets、bullet-assets、sfx-assets
+tools/                      # inject-deploy-hash、install-git-hooks、bump-build-version、gen-chapter-hashes、to-avif、bg-assets、bg3d-textures、bullet-assets、sfx-assets
 functions/api/              # CF Pages Functions（History 等）
 docs/                       # 文档索引、现行契约、归档（非运行时）
 ```

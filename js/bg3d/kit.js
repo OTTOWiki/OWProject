@@ -8,7 +8,7 @@
  * 约定：
  * - 顶层不访问 THREE.Xxx（node 导入安全）；所有 THREE 使用都在函数调用期；
  * - 随机全部走 hash01/rr（确定性、不消费玩法种子流）；
- * - 材质纹理为程序化生成（Canvas → sRGB/线性），不新增外部素材依赖；
+ * - 材质贴图为真实照片 PBR（assets/bg/tex，CC0）优先、程序化 Canvas 兜底；
  * - 现有素材（绘制绘卷 plate / 材质 strip）继续作为「真实表面上的绘卷/壁毯/招牌」使用。
  *
  * 设计说明：docs/level-backgrounds.md。
@@ -166,12 +166,122 @@ const MATERIAL_KINDS = {
   ceramic: { seed: 101, cells: 8, repeat: 2, rough: [40, 110], metal: 0.05, normal: 0.9, srgbLo: 0.5, srgbHi: 1.0 },
   water: { seed: 113, cells: 9, repeat: 4, rough: [18, 48], metal: 0.28, normal: 2.2, srgbLo: 0.5, srgbHi: 0.9 },
   fabric: { seed: 127, cells: 12, repeat: 3, rough: [180, 250], metal: 0, normal: 2.0, srgbLo: 0.35, srgbHi: 0.95 },
+  glass: { seed: 131, cells: 11, repeat: 3, rough: [10, 56], metal: 0, normal: 1.1, srgbLo: 0.7, srgbHi: 1.0 },
 };
 
-/** 取某类程序化材质的三张贴图（缓存；同 kind 共享） */
+// ===========================================================================
+// 0b. 真实照片 PBR 贴图（assets/bg/tex/<kind>-{albedo,normal,rough}.avif）
+//     就绪时优先于程序化贴图；未就绪/加载失败回退上面的程序化版本。
+// ===========================================================================
+
+const PHOTO_MAP_KINDS = [
+  'wood', 'lacquer', 'stone', 'granite', 'metal', 'rust',
+  'gold', 'asphalt', 'paper', 'ceramic', 'glass', 'fabric',
+];
+const PHOTO_MAP_DIR = 'assets/bg/tex';
+/** 真实 normal 图按物理强度 1.0 使用；光滑/易过噪表面按需收敛 */
+const PHOTO_NORMAL_SCALE = { lacquer: 0.9, ceramic: 0.8, glass: 0.3 };
+
+/** @type {Map<string, {imgs: {albedo: HTMLImageElement|null, normal: HTMLImageElement|null, rough: HTMLImageElement|null}, ready: boolean, promise: Promise<void>}>} */
+const PHOTO_STATE = new Map();
+let photoPreload = null;
+let photoAllSettled = false;
+
+function canUseImage() {
+  return typeof Image !== 'undefined';
+}
+
+function loadPhotoImage(src) {
+  return new Promise((resolve) => {
+    if (!canUseImage()) { resolve(null); return; }
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = () => resolve(null);
+    img.src = src;
+  });
+}
+
+function photoKindState(kind) {
+  let rec = PHOTO_STATE.get(kind);
+  if (rec) return rec;
+  rec = { imgs: { albedo: null, normal: null, rough: null }, ready: false, promise: null };
+  rec.promise = Promise.all([
+    loadPhotoImage(`${PHOTO_MAP_DIR}/${kind}-albedo.avif`),
+    loadPhotoImage(`${PHOTO_MAP_DIR}/${kind}-normal.avif`),
+    loadPhotoImage(`${PHOTO_MAP_DIR}/${kind}-rough.avif`),
+  ]).then(([albedo, normal, rough]) => {
+    rec.imgs = { albedo, normal, rough };
+    rec.ready = !!(albedo && normal && rough);
+  });
+  PHOTO_STATE.set(kind, rec);
+  return rec;
+}
+
+/** 预载全部真实 PBR 贴图（失败项静默回退程序化；永不 reject） */
+export function preloadMaterialTextures() {
+  if (!photoPreload) {
+    photoPreload = Promise.all(PHOTO_MAP_KINDS.map((k) => photoKindState(k).promise))
+      .catch(() => {})
+      .then(() => { photoAllSettled = true; });
+  }
+  return photoPreload;
+}
+
+/** 贴图是否仍在加载（stage3d 据此在素材晚到后重建当前场景） */
+export function materialTexturesPending() {
+  if (photoAllSettled) return false;
+  return canUseImage();
+}
+
+function imageTexture(img, repeat, srgb) {
+  const tex = new THREE.Texture(img);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(repeat, repeat);
+  tex.anisotropy = 4;
+  tex.generateMipmaps = true;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.magFilter = THREE.LinearFilter;
+  if (srgb && THREE.SRGBColorSpace) tex.colorSpace = THREE.SRGBColorSpace;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+function photoTextureSet(kind) {
+  const rec = PHOTO_STATE.get(kind);
+  if (!rec?.ready) return null;
+  const cfg = MATERIAL_KINDS[kind];
+  const repeat = cfg.repeat;
+  return {
+    map: imageTexture(rec.imgs.albedo, repeat, true),
+    normalMap: imageTexture(rec.imgs.normal, repeat, false),
+    roughnessMap: imageTexture(rec.imgs.rough, repeat, false),
+    metalness: cfg.metal,
+    normalScale: PHOTO_NORMAL_SCALE[kind] ?? 1,
+    photo: true,
+  };
+}
+
+function disposeTextureSet(set) {
+  set?.map?.dispose?.();
+  set?.normalMap?.dispose?.();
+  set?.roughnessMap?.dispose?.();
+}
+
+/** 取某类材质的三张贴图（缓存；同 kind 共享）：照片 PBR 就绪时优先，否则程序化 */
 export function materialTextureSet(kind = 'stone') {
   const cfg = MATERIAL_KINDS[kind] || MATERIAL_KINDS.stone;
-  if (MATERIAL_TEXTURE_CACHE.has(kind)) return MATERIAL_TEXTURE_CACHE.get(kind);
+  const cached = MATERIAL_TEXTURE_CACHE.get(kind);
+  if (cached?.photo) return cached.set;
+  if (PHOTO_MAP_KINDS.includes(kind)) {
+    const photo = photoTextureSet(kind);
+    if (photo) {
+      disposeTextureSet(cached?.set);
+      MATERIAL_TEXTURE_CACHE.set(kind, { set: photo, photo: true });
+      return photo;
+    }
+  }
+  if (cached) return cached.set;
   const S = 256;
   const isStreak = kind === 'wood' || kind === 'metal';
   const height = isStreak
@@ -214,7 +324,7 @@ export function materialTextureSet(kind = 'stone') {
     roughnessMap: canvasTexture(rough, cfg.repeat, false),
     metalness: cfg.metal,
   };
-  MATERIAL_TEXTURE_CACHE.set(kind, set);
+  MATERIAL_TEXTURE_CACHE.set(kind, { set, photo: false });
   return set;
 }
 
@@ -237,7 +347,8 @@ export function pbr(color, opts = {}) {
     emissiveIntensity: opts.emissiveIntensity ?? 1,
     flatShading: !!opts.flatShading,
   });
-  if (opts.normalScale) mat.normalScale = new THREE.Vector2(opts.normalScale, opts.normalScale);
+  const normalScale = opts.normalScale ?? tex.normalScale;
+  if (normalScale) mat.normalScale = new THREE.Vector2(normalScale, normalScale);
   return mat;
 }
 
@@ -255,6 +366,7 @@ export function emissive(color, intensity = 1.6) {
 
 /** 玻璃/宝瓶（物理材质；transmission 在小屏可接受） */
 export function glass(color, opts = {}) {
+  const tex = opts.normalMap === undefined && !opts.noMaps ? materialTextureSet('glass') : null;
   return new THREE.MeshPhysicalMaterial({
     color,
     metalness: 0,
@@ -271,6 +383,8 @@ export function glass(color, opts = {}) {
     attenuationDistance: opts.attenuationDistance ?? 2,
     side: opts.side ?? THREE.FrontSide,
     depthWrite: false,
+    normalMap: opts.normalMap !== undefined ? opts.normalMap : tex?.normalMap ?? null,
+    normalScale: new THREE.Vector2(opts.normalScale ?? 0.25, opts.normalScale ?? 0.25),
   });
 }
 
@@ -330,11 +444,7 @@ export function clearKitTextureCache() {
   for (const tex of matTexCache.values()) tex?.dispose?.();
   plateTexCache.clear();
   matTexCache.clear();
-  for (const set of MATERIAL_TEXTURE_CACHE.values()) {
-    set.map?.dispose?.();
-    set.normalMap?.dispose?.();
-    set.roughnessMap?.dispose?.();
-  }
+  for (const rec of MATERIAL_TEXTURE_CACHE.values()) disposeTextureSet(rec.set);
   MATERIAL_TEXTURE_CACHE.clear();
 }
 
@@ -547,6 +657,7 @@ export function sprite(texture, {
 export function panel(texture, {
   x = 0, y = 0, z = -60, w = 60, h = 60, color = 0xffffff, opacity = 1, rotationY = 0, fog = false,
 } = {}) {
+  const paper = materialTextureSet('paper');
   const mat = new THREE.MeshStandardMaterial({
     map: texture || null,
     color,
@@ -557,6 +668,9 @@ export function panel(texture, {
     side: THREE.DoubleSide,
     roughness: 0.85,
     metalness: 0,
+    normalMap: paper.normalMap,
+    roughnessMap: paper.roughnessMap,
+    normalScale: new THREE.Vector2(0.35, 0.35),
     emissive: 0x0a0a0c,
     emissiveIntensity: 0.35,
   });
@@ -1019,8 +1133,13 @@ export function ferrisWheel({
 /** 纸灯笼（发光纸 + 点光源） */
 export function lantern({ x = 0, y = 0, z = -12, scale = 1, color = 0xf0a04b, light = false, intensity = 8 } = {}) {
   const g = new THREE.Group();
+  const paper = materialTextureSet('paper');
   const body = new THREE.Mesh(new THREE.SphereGeometry(0.55 * scale, 18, 12), new THREE.MeshStandardMaterial({
     color: 0x502010,
+    map: paper.map,
+    normalMap: paper.normalMap,
+    roughnessMap: paper.roughnessMap,
+    normalScale: new THREE.Vector2(0.6, 0.6),
     emissive: color,
     emissiveIntensity: 1.5,
     roughness: 0.6,
@@ -1048,12 +1167,15 @@ export function lantern({ x = 0, y = 0, z = -12, scale = 1, color = 0xf0a04b, li
 /** 巨眼（湿润巩膜 + 纤维虹膜 + 角膜） */
 export function eye({ x = 0, y = 0, z = -25, scale = 1, color = 0x8fb8c8, iris = 0xd8eef2, pupil = 0x10161c } = {}) {
   const g = new THREE.Group();
+  const glassTex = materialTextureSet('glass');
   const sclera = new THREE.Mesh(new THREE.SphereGeometry(1.7 * scale, 32, 24), new THREE.MeshPhysicalMaterial({
     color: 0xd8d4c8,
     roughness: 0.18,
     clearcoat: 1,
     clearcoatRoughness: 0.08,
     envMapIntensity: 1.2,
+    normalMap: glassTex.normalMap,
+    normalScale: new THREE.Vector2(0.08, 0.08),
   }));
   sclera.scale.set(1, 0.78, 0.6);
   // 虹膜（程序化放射纤维）
@@ -1079,6 +1201,7 @@ export function eye({ x = 0, y = 0, z = -25, scale = 1, color = 0x8fb8c8, iris =
   g.userData.disposeTextures = [irisTex];
   const irisMesh = new THREE.Mesh(new THREE.CircleGeometry(0.95 * scale, 32), new THREE.MeshStandardMaterial({
     map: irisTex, roughness: 0.25, metalness: 0.05, emissive: iris, emissiveIntensity: 0.18,
+    normalMap: glassTex.normalMap, normalScale: new THREE.Vector2(0.06, 0.06),
   }));
   irisMesh.position.set(0, 0, 1.02 * scale);
   const pupilMesh = new THREE.Mesh(new THREE.CircleGeometry(0.34 * scale, 28), new THREE.MeshStandardMaterial({
@@ -1088,9 +1211,10 @@ export function eye({ x = 0, y = 0, z = -25, scale = 1, color = 0x8fb8c8, iris =
   const cornea = new THREE.Mesh(new THREE.SphereGeometry(1.72 * scale, 28, 20), new THREE.MeshPhysicalMaterial({
     color: 0xffffff, roughness: 0.02, transmission: 0.96, thickness: 0.4, ior: 1.35,
     transparent: true, opacity: 0.35, depthWrite: false, envMapIntensity: 1.5,
+    normalMap: glassTex.normalMap, normalScale: new THREE.Vector2(0.1, 0.1),
   }));
   cornea.scale.set(1, 0.78, 0.62);
-  const ringMat = new THREE.MeshStandardMaterial({ color, roughness: 0.4, metalness: 0.7 });
+  const ringMat = pbr(color, { kind: 'metal', roughness: 0.4, metalness: 0.7, normalScale: 0.6 });
   const outer = new THREE.Mesh(new THREE.TorusGeometry(1.95 * scale, 0.09 * scale, 8, 64), ringMat);
   g.add(sclera, irisMesh, pupilMesh, cornea, outer);
   g.position.set(x, y, z);
@@ -1221,8 +1345,12 @@ export function shardField({ x = 0, y = 0, z = -18, count = 12, spread = 10, col
 /** 悬挂布幔（可摆动；文告/帷幕） */
 export function curtain({ x = 0, y = 0, z = -16, w = 6, h = 10, color = 0x7a1f26, texture = null, opacity = 1 } = {}) {
   const geo = new THREE.PlaneGeometry(w, h, 10, 12);
+  const fabric = materialTextureSet('fabric');
   const mat = new THREE.MeshStandardMaterial({
     color, map: texture || null, side: THREE.DoubleSide, roughness: 0.95, metalness: 0,
+    normalMap: fabric.normalMap,
+    roughnessMap: fabric.roughnessMap,
+    normalScale: new THREE.Vector2(0.8, 0.8),
     transparent: opacity < 1, opacity,
   });
   const m = new THREE.Mesh(geo, mat);
@@ -1246,9 +1374,13 @@ export function lightString(pointsArr, { color = 0xffd0a0, size = 0.09 } = {}) {
 
 /** 平滑吸附的悬浮画幅（绘卷碎片，超现实「漂浮的绘卷」） */
 export function artPanel(texture, { x = 0, y = 0, z = -20, w = 8, h = 10, rotationY = 0, rotationZ = 0, opacity = 0.9, tint = 0xffffff } = {}) {
+  const paper = materialTextureSet('paper');
   const mat = new THREE.MeshStandardMaterial({
     map: texture || null, color: tint, transparent: true, opacity, side: THREE.DoubleSide,
     roughness: 0.7, metalness: 0.05, envMapIntensity: 0.4,
+    normalMap: paper.normalMap,
+    roughnessMap: paper.roughnessMap,
+    normalScale: new THREE.Vector2(0.4, 0.4),
     emissive: 0x141210, emissiveIntensity: 0.1,
   });
   const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h, 4, 4), mat);
@@ -1303,9 +1435,10 @@ export function moon({ x = 6, y = 12, z = -110, r = 9, color = 0xe8e2d0, halo = 
     const a = hash01(i * 7) * Math.PI * 2;
     const b = (hash01(i * 11) - 0.5) * Math.PI;
     const rr2 = r * 0.98;
-    const crater = new THREE.Mesh(new THREE.SphereGeometry(r * (0.05 + hash01(i * 13) * 0.09), 10, 8), new THREE.MeshStandardMaterial({
-      color: 0x8a8578, roughness: 1, metalness: 0,
-    }));
+    const crater = new THREE.Mesh(
+      new THREE.SphereGeometry(r * (0.05 + hash01(i * 13) * 0.09), 10, 8),
+      pbr(0x8a8578, { kind: 'granite', roughness: 1, metalness: 0 }),
+    );
     crater.position.set(
       Math.cos(a) * Math.cos(b) * rr2,
       Math.sin(b) * rr2,
@@ -1332,12 +1465,15 @@ export function moon({ x = 6, y = 12, z = -110, r = 9, color = 0xe8e2d0, halo = 
 /** 巨型发光眼（kit.eye 之外的氛围用大眼，简化） */
 export function skyEye({ x = 0, y = 8, z = -60, r = 3.5, color = 0xd8e0e8, iris = 0x8fb8c8, pupil = 0x080a0c } = {}) {
   const g = new THREE.Group();
+  const glassTex = materialTextureSet('glass');
   const white = new THREE.Mesh(new THREE.SphereGeometry(r, 32, 24), new THREE.MeshPhysicalMaterial({
     color, roughness: 0.12, clearcoat: 1, clearcoatRoughness: 0.05, envMapIntensity: 1.4,
+    normalMap: glassTex.normalMap, normalScale: new THREE.Vector2(0.08, 0.08),
   }));
   white.scale.set(1, 0.62, 0.4);
   const irisMesh = new THREE.Mesh(new THREE.SphereGeometry(r * 0.42, 24, 18), new THREE.MeshStandardMaterial({
     color: iris, roughness: 0.3, metalness: 0.1, emissive: iris, emissiveIntensity: 0.25,
+    normalMap: glassTex.normalMap, normalScale: new THREE.Vector2(0.05, 0.05),
   }));
   irisMesh.position.z = r * 0.62;
   irisMesh.scale.set(1, 1, 0.5);

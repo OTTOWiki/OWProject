@@ -1,0 +1,330 @@
+{
+  "provider": "ambientCG",
+  "providerUrl": "https://ambientcg.com",
+  "license": "CC0 1.0",
+  "licenseEvidenceUrl": "https://ambientcg.com/license",
+  "pageUrlTemplate": "https://ambientcg.com/a/{assetId}",
+  "downloadUrlTemplate": "https://ambientcg.com/get?file={assetId}_1K-JPG.zip",
+  "apiUrlTemplate": "https://ambientcg.com/api/v2/full_json?id={assetId}&include=downloadData",
+  "outputDir": "assets/bg/tex",
+  "outputSize": 512,
+  "budget": {
+    "perFileBytes": 81920,
+    "totalBytes": 2621440
+  },
+  "avif": {
+    "speed": 6,
+    "yuv": "420",
+    "sharpyuv": true,
+    "ignoreIcc": true,
+    "quality": {
+      "albedo": 57,
+      "normal": 62,
+      "rough": 52
+    },
+    "minQuality": 35,
+    "qualityStep": 5
+  },
+  "kinds": [
+    {
+      "kind": "wood",
+      "assetId": "Wood051",
+      "displayName": "Wood 051",
+      "category": "Wood",
+      "pageUrl": "https://ambientcg.com/a/Wood051",
+      "downloadUrl": "https://ambientcg.com/get?file=Wood051_1K-JPG.zip",
+      "license": "CC0 1.0",
+      "licenseEvidenceUrl": "https://ambientcg.com/license",
+      "maps": {
+        "albedo": "Color",
+        "normal": "NormalGL",
+        "rough": "Roughness"
+      },
+      "processing": {
+        "srgb": [
+          0.32,
+          0.95
+        ],
+        "roughBytes": [
+          150,
+          235
+        ]
+      }
+    },
+    {
+      "kind": "lacquer",
+      "assetId": "PaintedWood007C",
+      "displayName": "Painted Wood 007 C",
+      "category": "Painted Wood",
+      "pageUrl": "https://ambientcg.com/a/PaintedWood007C",
+      "downloadUrl": "https://ambientcg.com/get?file=PaintedWood007C_1K-JPG.zip",
+      "license": "CC0 1.0",
+      "licenseEvidenceUrl": "https://ambientcg.com/license",
+      "maps": {
+        "albedo": "Color",
+        "normal": "NormalGL",
+        "rough": "Roughness"
+      },
+      "processing": {
+        "srgb": [
+          0.55,
+          1.0
+        ],
+        "roughBytes": [
+          60,
+          150
+        ]
+      }
+    },
+    {
+      "kind": "stone",
+      "assetId": "Rock030",
+      "displayName": "Rock 030",
+      "category": "Rock",
+      "pageUrl": "https://ambientcg.com/a/Rock030",
+      "downloadUrl": "https://ambientcg.com/get?file=Rock030_1K-JPG.zip",
+      "license": "CC0 1.0",
+      "licenseEvidenceUrl": "https://ambientcg.com/license",
+      "maps": {
+        "albedo": "Color",
+        "normal": "NormalGL",
+        "rough": "Roughness"
+      },
+      "processing": {
+        "srgb": [
+          0.35,
+          1.0
+        ],
+        "roughBytes": [
+          190,
+          255
+        ]
+      }
+    },
+    {
+      "kind": "granite",
+      "assetId": "Granite002A",
+      "displayName": "Granite 002 A",
+      "category": "Granite",
+      "pageUrl": "https://ambientcg.com/a/Granite002A",
+      "downloadUrl": "https://ambientcg.com/get?file=Granite002A_1K-JPG.zip",
+      "license": "CC0 1.0",
+      "licenseEvidenceUrl": "https://ambientcg.com/license",
+      "maps": {
+        "albedo": "Color",
+        "normal": "NormalGL",
+        "rough": "Roughness"
+      },
+      "processing": {
+        "srgb": [
+          0.3,
+          1.0
+        ],
+        "roughBytes": [
+          170,
+          250
+        ]
+      }
+    },
+    {
+      "kind": "metal",
+      "assetId": "Metal009",
+      "displayName": "Metal 009",
+      "category": "Metal",
+      "pageUrl": "https://ambientcg.com/a/Metal009",
+      "downloadUrl": "https://ambientcg.com/get?file=Metal009_1K-JPG.zip",
+      "license": "CC0 1.0",
+      "licenseEvidenceUrl": "https://ambientcg.com/license",
+      "maps": {
+        "albedo": "Color",
+        "normal": "NormalGL",
+        "rough": "Roughness"
+      },
+      "processing": {
+        "srgb": [
+          0.35,
+          0.9
+        ],
+        "roughBytes": [
+          55,
+          150
+        ]
+      }
+    },
+    {
+      "kind": "rust",
+      "assetId": "Rust009",
+      "displayName": "Rust 009",
+      "category": "Rust",
+      "pageUrl": "https://ambientcg.com/a/Rust009",
+      "downloadUrl": "https://ambientcg.com/get?file=Rust009_1K-JPG.zip",
+      "license": "CC0 1.0",
+      "licenseEvidenceUrl": "https://ambientcg.com/license",
+      "maps": {
+        "albedo": "Color",
+        "normal": "NormalGL",
+        "rough": "Roughness"
+      },
+      "processing": {
+        "srgb": [
+          0.25,
+          0.9
+        ],
+        "roughBytes": [
+          130,
+          240
+        ]
+      }
+    },
+    {
+      "kind": "gold",
+      "assetId": "Foil002",
+      "displayName": "Foil 002",
+      "category": "Foil",
+      "pageUrl": "https://ambientcg.com/a/Foil002",
+      "downloadUrl": "https://ambientcg.com/get?file=Foil002_1K-JPG.zip",
+      "license": "CC0 1.0",
+      "licenseEvidenceUrl": "https://ambientcg.com/license",
+      "maps": {
+        "albedo": "Color",
+        "normal": "NormalGL",
+        "rough": "Roughness"
+      },
+      "processing": {
+        "srgb": [
+          0.4,
+          1.0
+        ],
+        "roughBytes": [
+          50,
+          120
+        ]
+      }
+    },
+    {
+      "kind": "asphalt",
+      "assetId": "Asphalt031",
+      "displayName": "Asphalt 031",
+      "category": "Asphalt",
+      "pageUrl": "https://ambientcg.com/a/Asphalt031",
+      "downloadUrl": "https://ambientcg.com/get?file=Asphalt031_1K-JPG.zip",
+      "license": "CC0 1.0",
+      "licenseEvidenceUrl": "https://ambientcg.com/license",
+      "maps": {
+        "albedo": "Color",
+        "normal": "NormalGL",
+        "rough": "Roughness"
+      },
+      "processing": {
+        "srgb": [
+          0.2,
+          0.85
+        ],
+        "roughBytes": [
+          190,
+          255
+        ]
+      }
+    },
+    {
+      "kind": "paper",
+      "assetId": "Paper001",
+      "displayName": "Paper 001",
+      "category": "Paper",
+      "pageUrl": "https://ambientcg.com/a/Paper001",
+      "downloadUrl": "https://ambientcg.com/get?file=Paper001_1K-JPG.zip",
+      "license": "CC0 1.0",
+      "licenseEvidenceUrl": "https://ambientcg.com/license",
+      "maps": {
+        "albedo": "Color",
+        "normal": "NormalGL",
+        "rough": "Roughness"
+      },
+      "processing": {
+        "srgb": [
+          0.55,
+          1.0
+        ],
+        "roughBytes": [
+          200,
+          255
+        ]
+      }
+    },
+    {
+      "kind": "ceramic",
+      "assetId": "Porcelain001",
+      "displayName": "Porcelain 001",
+      "category": "Porcelain",
+      "pageUrl": "https://ambientcg.com/a/Porcelain001",
+      "downloadUrl": "https://ambientcg.com/get?file=Porcelain001_1K-JPG.zip",
+      "license": "CC0 1.0",
+      "licenseEvidenceUrl": "https://ambientcg.com/license",
+      "maps": {
+        "albedo": "Color",
+        "normal": "NormalGL",
+        "rough": "Roughness"
+      },
+      "processing": {
+        "srgb": [
+          0.5,
+          1.0
+        ],
+        "roughBytes": [
+          40,
+          110
+        ]
+      }
+    },
+    {
+      "kind": "glass",
+      "assetId": "SurfaceImperfections014",
+      "displayName": "Surface Imperfections 014",
+      "category": "Surface Imperfections",
+      "pageUrl": "https://ambientcg.com/a/SurfaceImperfections014",
+      "downloadUrl": "https://ambientcg.com/get?file=SurfaceImperfections014_1K-JPG.zip",
+      "license": "CC0 1.0",
+      "licenseEvidenceUrl": "https://ambientcg.com/license",
+      "maps": {
+        "albedo": "Color",
+        "normal": "NormalGL",
+        "rough": "Roughness"
+      },
+      "processing": {
+        "srgb": [
+          0.7,
+          1.0
+        ],
+        "roughBytes": [
+          10,
+          56
+        ]
+      }
+    },
+    {
+      "kind": "fabric",
+      "assetId": "Fabric030",
+      "displayName": "Fabric 030",
+      "category": "Fabric",
+      "pageUrl": "https://ambientcg.com/a/Fabric030",
+      "downloadUrl": "https://ambientcg.com/get?file=Fabric030_1K-JPG.zip",
+      "license": "CC0 1.0",
+      "licenseEvidenceUrl": "https://ambientcg.com/license",
+      "maps": {
+        "albedo": "Color",
+        "normal": "NormalGL",
+        "rough": "Roughness"
+      },
+      "processing": {
+        "srgb": [
+          0.35,
+          0.95
+        ],
+        "roughBytes": [
+          180,
+          250
+        ]
+      }
+    }
+  ]
+}
