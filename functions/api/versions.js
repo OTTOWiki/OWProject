@@ -4,8 +4,8 @@
  * 列出本项目 Cloudflare Pages 的历史部署（每次成功构建 ≈ 一次提交）。
  * 密钥从 Pages 环境变量读取，不会进入前端。
  *
- * 响应按归一化查询（limit/branch/env）缓存在 caches.default（60s），
- * 未命中时按页拉取上游、凑够过滤后的条数即停；上游错误统一为固定文案，
+ * 成功响应按归一化查询（limit/branch/env）缓存在 caches.default（60s），
+ * 未命中或缓存读取失败时按页拉取上游、凑够过滤后的条数即停；上游错误统一为固定文案，
  * 不回显 Cloudflare 原始错误（可能含账号信息）。
  *
  * 环境变量（Dashboard → Settings → Variables and Secrets）：
@@ -33,7 +33,9 @@ function json(data, status = 200, extraHeaders = {}) {
     status,
     headers: {
       'Content-Type': 'application/json; charset=utf-8',
-      'Cache-Control': `public, max-age=${CACHE_TTL_SECONDS}`,
+      'Cache-Control': status >= 200 && status < 300
+        ? `public, max-age=${CACHE_TTL_SECONDS}`
+        : 'no-store',
       ...extraHeaders,
     },
   });
@@ -156,8 +158,14 @@ export async function onRequestGet(context) {
 
   const cache = defaultCache();
   const key = cacheKey(project, limit, branchFilter, envFilter);
-  const cached = cache ? await cache.match(key) : null;
-  if (cached) return cached;
+  if (cache) {
+    try {
+      const cached = await cache.match(key);
+      if (cached) return cached;
+    } catch {
+      console.warn('[api/versions] cache match failed');
+    }
+  }
 
   try {
     const versions = await fetchDeployments(
@@ -180,13 +188,13 @@ export async function onRequestGet(context) {
         const put = cache.put(key, res.clone());
         if (typeof context.waitUntil === 'function') context.waitUntil(put.catch(() => {}));
         else await put;
-      } catch (err) {
-        console.warn('[api/versions] cache put failed:', err?.message || err);
+      } catch {
+        console.warn('[api/versions] cache put failed');
       }
     }
     return res;
   } catch (e) {
-    console.error('[api/versions] upstream failed:', e?.status || e?.message || e);
+    console.error('[api/versions] upstream failed:', Number.isInteger(e?.status) ? e.status : 'unavailable');
     return json({ ok: false, error: UPSTREAM_ERROR, versions: [] }, 502);
   }
 }
