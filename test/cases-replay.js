@@ -494,12 +494,15 @@ async function withReplayStorage(run) {
               const request = { error: null };
               const requestFor = (kind, value) => {
                 assertEqual(mode, kind === 'get' ? 'readonly' : 'readwrite');
-                if (kind === 'put') storage.puts++;
+                if (kind === 'put') {
+                  storage.puts++;
+                  value = structuredClone(value);
+                }
                 let succeeded = false;
                 const controlled = {
                   kind,
                   async succeed() {
-                    if (kind === 'get') request.result = storage.frames.get(value);
+                    if (kind === 'get') request.result = structuredClone(storage.frames.get(value));
                     else if (kind === 'put') request.result = value.replayId;
                     else request.result = undefined;
                     succeeded = true;
@@ -616,6 +619,51 @@ function seedStoredReplay(storage) {
   return { replay, index };
 }
 
+test('录像保存：在途更新不改变点击保存时的统计、Letter、帧与索引', async () => {
+  await withReplayStorage(async ({ storage, Game, loadReplay, loadReplayIndex }) => {
+    const game = makeReplayGame(Game);
+    game.score = 100;
+    game.stats.time = 8;
+    game.stats.kills = 2;
+    game.letterLog.push({ chapterId: 1, name: '第一章', attempts: 1, captures: 0, bestTimeSec: null });
+    const expectedStats = JSON.stringify(game.stats);
+    const expectedLetters = JSON.stringify(game.letterLog);
+    const saving = game._saveReplay({ partial: true });
+
+    // IndexedDB 打开前恢复游戏，原有对象和数组继续被本局更新。
+    game.stats.time = 9;
+    game.letterLog[0].attempts = 2;
+    const tx = await storage.take('put');
+    await tx.succeed();
+    // put 已克隆帧记录，但事务尚未完成，索引仍未写入。
+    game.score = 200;
+    game.stats.time = 10;
+    game.stats.kills = 3;
+    game.letterLog[0].captures = 1;
+    game.letterLog[0].bestTimeSec = 5;
+    game.letterLog.push({ chapterId: 2, attempts: 1, captures: 0 });
+    recordReplayFrame(game);
+    tx.complete();
+    const result = await saving;
+    assert(result.ok);
+
+    const loading = loadReplay(result.replayId);
+    const read = await storage.take('get');
+    await read.succeed();
+    read.complete();
+    const replay = await loading;
+    const meta = loadReplayIndex()[0];
+    assertEqual(replay.endState.score, 100);
+    assertEqual(JSON.stringify(replay.endState.stats), expectedStats);
+    assertEqual(JSON.stringify(replay.endState.letters), expectedLetters);
+    assertEqual(JSON.stringify(replay.frames), '[[1,1,[1,0,0,0]]]');
+    assertEqual(meta.replayId, result.replayId);
+    assertEqual(meta.score, replay.endState.score);
+    assertEqual(JSON.stringify(meta.letters), expectedLetters);
+    assertEqual(meta.partial, true);
+  });
+});
+
 test('录像保存：请求成功后仍等待事务提交，再发布索引与成功', async () => {
   await withReplayStorage(async ({ storage, saveReplay, loadReplayIndex }) => {
     const { index } = seedStoredReplay(storage);
@@ -631,7 +679,7 @@ test('录像保存：请求成功后仍等待事务提交，再发布索引与�
     assertEqual(saving.error, undefined);
     assertEqual(saving.value.replayId, replay.replayId);
     assertEqual(loadReplayIndex()[0].replayId, replay.replayId);
-    assertEqual(storage.frames.get(replay.replayId), replay);
+    assertEqual(serializeReplay(storage.frames.get(replay.replayId)), serializeReplay(replay));
   });
 });
 
@@ -649,7 +697,7 @@ for (const failure of ['abort', 'error', 'requestError']) {
       assertEqual(saving.error, error);
       assertEqual(storage.mem.get(STORAGE_KEYS.replayIndex), index);
       assertEqual(storage.frames.has(replay.replayId), false);
-      assertEqual(storage.frames.get(existing.replayId), existing);
+      assertEqual(serializeReplay(storage.frames.get(existing.replayId)), serializeReplay(existing));
     });
   });
 }
@@ -665,7 +713,7 @@ test('录像删除：帧事务完成前保留索引，完成后才报告成功',
     await tx.succeed();
     assertEqual(deleting.settled, false);
     assertEqual(storage.mem.get(STORAGE_KEYS.replayIndex), index);
-    assertEqual(storage.frames.get(replay.replayId), replay);
+    assertEqual(serializeReplay(storage.frames.get(replay.replayId)), serializeReplay(replay));
     tx.complete();
     await deleting.done;
     assertEqual(deleting.error, undefined);
@@ -689,7 +737,7 @@ for (const failure of ['abort', 'error', 'requestError']) {
       await deleting.done;
       assertEqual(deleting.error, error);
       assertEqual(storage.mem.get(STORAGE_KEYS.replayIndex), index);
-      assertEqual(storage.frames.get(replay.replayId), replay);
+      assertEqual(serializeReplay(storage.frames.get(replay.replayId)), serializeReplay(replay));
     });
   });
 }
@@ -723,7 +771,8 @@ for (const operation of ['save', 'delete']) {
         assertEqual(result.error.message, abortRollback ? error.message : 'replay index write failed');
         assertEqual(storage.mem.get(STORAGE_KEYS.replayIndex), index);
         assertEqual(storage.frames.has(operationReplay.replayId), abortRollback ? operation === 'save' : operation === 'delete');
-        assertEqual(storage.frames.get(replay.replayId), operation === 'delete' && abortRollback ? undefined : replay);
+        const expectedReplay = operation === 'delete' && abortRollback ? undefined : replay;
+        assertEqual(serializeReplay(storage.frames.get(replay.replayId)), serializeReplay(expectedReplay));
       });
     });
   }

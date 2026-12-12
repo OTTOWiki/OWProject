@@ -8,6 +8,7 @@ import { validReplayLetters } from './replay.js';
 
 const DB_NAME = 'owproject-replays';
 const STORE = 'replays';
+const INDEX_SCALAR_FIELDS = ['mode', 'playerId', 'difficultyId', 'score', 'date'];
 
 function openDb() {
   return new Promise((resolve, reject) => {
@@ -52,6 +53,7 @@ export function loadReplayIndex() {
   if (!Array.isArray(parsed)) return [];
   return parsed.filter((entry) => entry && typeof entry === 'object'
     && !Array.isArray(entry) && typeof entry.replayId === 'string' && entry.replayId.length > 0
+    && INDEX_SCALAR_FIELDS.every(key => entry[key] === null || typeof entry[key] !== 'object')
     && (entry.letters === undefined || validReplayLetters(entry.letters)));
 }
 
@@ -69,6 +71,14 @@ function deleteFrame(replayId) {
 
 /** 保存录像（帧数据入 IndexedDB + 索引入 localStorage）。返回索引 meta。 */
 export async function saveReplay(replay) {
+  // 在首次等待前固定本次保存的元数据；帧数组由录像构造阶段独立封装。
+  replay = { ...replay };
+  if (replay.endState) {
+    const endState = { ...replay.endState };
+    if (endState.stats) endState.stats = { ...endState.stats };
+    if (Array.isArray(endState.letters)) endState.letters = endState.letters.map(entry => ({ ...entry }));
+    replay.endState = endState;
+  }
   await putFrame(replay);
 
   const meta = {

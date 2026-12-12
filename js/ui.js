@@ -689,6 +689,10 @@ export class UI {
       const button = e.target.closest('.menu-btn');
       if (button) select(button);
     }, true);
+    // 竖屏和致命错误都会锁住整个应用；即使在两次重复之间解除，也不续用旧按键。
+    new MutationObserver(() => this._menuRepeat.stop()).observe(document.getElementById('app'), {
+      attributeFilter: ['inert'],
+    });
     window.addEventListener('keyup', (e) => {
       if (e.code === this._menuHeldConfirm) this._menuHeldConfirm = null;
       if (this._menuRepeat.code === e.code) this._menuRepeat.stop();
@@ -768,7 +772,7 @@ export class UI {
   _repeatNav(screen, code) {
     const stop = () => this._menuRepeat.stop();
     if (this.activeScreen !== screen || this.curtain.busy || this.motion.busy) return stop();
-    if (screen === 'menu' && (this.menuEntering || this.screens.menu?.inert)) return stop();
+    if (this.screens[screen].inert || this.menuEntering) return stop();
     if (screen === 'settings' && this.binding) return stop();
     this._navHandlers[screen]?.({
       code,

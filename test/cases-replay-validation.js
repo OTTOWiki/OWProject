@@ -1,6 +1,7 @@
 import { buildReplay, createPlayer, deserializeReplay, serializeReplay, validateAnyReplay } from '../js/replay.js';
 import { STORAGE_KEYS } from '../js/config.js';
 import { loadReplayIndex } from '../js/replayStore.js';
+import { ReplayScreen } from '../js/replayScreen.js';
 import { test, assert, assertEqual } from './assert.js';
 
 function sample(overrides = {}) {
@@ -38,23 +39,68 @@ test('旧版 v1 缺省键位仍可读取并逐帧播放', () => {
   assertEqual(player.next(), null);
 });
 
-test('旧录像索引逐条隔离损坏条目，不影响正常录像列表且读取不改存档', () => {
-  const original = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+test('旧录像索引隔离对象标签与坏 Letter，缺省和标量字段仍能显示、播放且读取不写盘', () => {
+  const originalStorage = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+  const originalDocument = Object.getOwnPropertyDescriptor(globalThis, 'document');
+  const invalidLabels = ['mode', 'playerId', 'difficultyId', 'score', 'date']
+    .flatMap(key => [{}, { toString: null }, [], [{ toString: null }]]
+      .map((value, i) => ({ replayId: `damaged-${key}-${i}`, [key]: value })));
   const raw = JSON.stringify([
-    null, { date: 1 }, { replayId: 'damaged', letters: [null] },
+    null, { date: 1 }, { replayId: 'damaged', letters: [null] }, ...invalidLabels,
+    { replayId: 'legacy', date: 1, score: 10 },
+    { replayId: 'unknown', mode: '旧模式', playerId: '旧自机', difficultyId: '旧难度' },
+    { replayId: 'scalar', mode: false, playerId: 7, difficultyId: null },
     { replayId: 'valid', date: 2, playerId: 'yinquan', difficultyId: 'normal', mode: 'story', letters: [{ chapterId: 1, captures: 1 }] },
   ]);
+  const node = () => ({
+    textContent: '',
+    children: [],
+    listeners: {},
+    classList: { remove() {}, toggle() {} },
+    setAttribute() {},
+    addEventListener(type, listener) { this.listeners[type] = listener; },
+    append(...children) { this.children.push(...children); },
+    appendChild(child) { this.children.push(child); },
+  });
+  const list = node();
+  const status = node();
   Object.defineProperty(globalThis, 'localStorage', {
     configurable: true,
     value: { getItem: key => key === STORAGE_KEYS.replayIndex ? raw : null, setItem() { throw Error('只读'); } },
   });
+  Object.defineProperty(globalThis, 'document', {
+    configurable: true,
+    value: {
+      getElementById(id) {
+        if (id === 'replay-list') return list;
+        if (id === 'replay-status') return status;
+        return null;
+      },
+      createElement: node,
+      querySelectorAll: () => [],
+    },
+  });
   try {
     const index = loadReplayIndex();
-    assertEqual(index.length, 1);
-    assertEqual(index[0].replayId, 'valid');
+    assertEqual(index.map(entry => entry.replayId).join(','), 'legacy,unknown,scalar,valid');
+    const played = [];
+    const screen = Object.assign(Object.create(ReplayScreen.prototype), {
+      audio: { sfx() {} },
+      isActive: () => true,
+      _playGeneration: 0,
+      onPlay(id, isCurrent) { assert(isCurrent()); played.push(id); },
+    });
+    screen.load();
+    assertEqual(list.children.length, 4, '坏索引不能中断后续有效条目渲染');
+    assertEqual(list.children[1].children[0].children[0].textContent, '旧模式 · 旧难度 · 旧自机');
+    assertEqual(list.children[2].children[0].children[0].textContent, 'false · null · 7');
+    list.children[3].children[0].listeners.click();
+    assertEqual(played.join(','), 'valid');
     assertEqual(globalThis.localStorage.getItem(STORAGE_KEYS.replayIndex), raw);
   } finally {
-    if (original) Object.defineProperty(globalThis, 'localStorage', original);
+    if (originalStorage) Object.defineProperty(globalThis, 'localStorage', originalStorage);
     else delete globalThis.localStorage;
+    if (originalDocument) Object.defineProperty(globalThis, 'document', originalDocument);
+    else delete globalThis.document;
   }
 });

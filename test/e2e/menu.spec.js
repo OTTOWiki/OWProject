@@ -434,6 +434,39 @@ test('菜单按住导航：首延迟内不动，超过后重复，松手停止',
   expect(await selectedIndex()).toBe(stopped); // 松手后停止
 });
 
+test('练习页按住方向键转竖屏停止调值，回横屏不续用旧按键', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.clock.install({ time: new Date('2026-01-01T00:00:00Z') });
+  await page.goto('/?bgrender=0');
+  await waitForGameReady(page);
+  await page.locator('[data-action="practice"]').click();
+  const selected = page.locator('#practice-diffs .ptab.selected');
+  const difficulty = () => selected.getAttribute('data-diff');
+  await selected.focus();
+  await page.clock.pauseAt(new Date('2026-01-01T00:05:00Z'));
+  await page.keyboard.down('ArrowRight');
+  try {
+    const first = await difficulty();
+    await page.clock.fastForward(500);
+    const held = await difficulty();
+    expect(held).not.toBe(first);
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(page.locator('#app')).toHaveJSProperty('inert', true);
+    await page.clock.fastForward(500);
+    expect(await difficulty()).toBe(held);
+    await page.setViewportSize({ width: 844, height: 390 });
+    await expect(page.locator('#app')).toHaveJSProperty('inert', false);
+    await page.clock.fastForward(500);
+    expect(await difficulty()).toBe(held);
+  } finally {
+    await page.keyboard.up('ArrowRight');
+  }
+  const resumed = await difficulty();
+  await page.keyboard.press('ArrowRight');
+  expect(await difficulty()).not.toBe(resumed);
+});
+
 test('返回按住和键位捕获取消不泄漏到主菜单', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/');

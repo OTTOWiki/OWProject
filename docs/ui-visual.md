@@ -114,7 +114,7 @@ UI／底材／倾向条图片全部在启动期作为必需资源预载；任一
 - `scene-wipe-mask.avif` 为启动期必需资源；转场不等待、无矩形后备。
 - 主页返回以 `T-t` 反向采样；选择页往返无 hold／祈祷提示；只有进入 game 保留 1500ms 停留。
 - `Game.start(opts, { deferLoop: true })` 准备首帧后冻结计时，揭示完成才启动循环；减少动态效果直接切换。
-- 导航只确定目标页，`sceneCurtain.js` 与 `selectionMotion.js` 各自负责演出采样、取消与清理，页面只激活一次；遮罩准备失败须保留可操作的来源页并释放残留演出层，不以矩形后备进入。
+- 导航只确定目标页，`sceneCurtain.js` 与 `selectionMotion.js` 各自负责演出采样、取消与清理，页面只激活一次。遮罩准备失败时清理演出层，保留来源页画面但锁定操作，显示错误并仅允许重新加载；旋转屏幕不能解除锁定，不使用矩形后备。
 - 采样依据（TH20 逆向，⚠️ 原提交者机器/未入库）见 [local-environment.md](./local-environment.md)；素材来源见 [`assets/NOTICE.md`](../assets/NOTICE.md)。
 
 ## 9. 音频

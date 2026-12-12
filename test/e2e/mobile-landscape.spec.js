@@ -100,6 +100,33 @@ for (const phase of ['confirm', 'hold', 'reveal', 'playing']) {
   });
 }
 
+test('开局等待期间转竖屏再转回：揭幕后仍需手动继续', async ({ page }) => {
+  await page.goto('/?bgrender=0');
+  await waitForGameReady(page);
+  await page.locator('#main-menu-nav [data-action="practice"]').click();
+  await page.locator('[data-action="practice-start"]').click();
+  await page.locator('.player-card.current-player').click();
+  const curtain = page.locator('.scene-curtain');
+  await expect(curtain).toHaveAttribute('data-phase', 'hold');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.locator('#rotate-gate')).toBeVisible();
+  await page.setViewportSize({ width: 844, height: 390 });
+  await expect(page.locator('#rotate-gate')).toBeHidden();
+  await expect(curtain).toHaveAttribute('data-phase', 'hold');
+  await expect(curtain).toHaveCount(0);
+  const resume = page.locator('#game-overlay [data-overlay="resume"]');
+  await expect(resume).toBeVisible();
+  const api = await gameApi(page);
+  try {
+    const time = () => api.call('function() { return this.stats.time; }');
+    expect(await time()).toBe(0);
+    await resume.click();
+    await expect.poll(time).toBeGreaterThan(0);
+  } finally {
+    await api.close();
+  }
+});
+
 test('横屏版面、完整不可滚动 HUD、HUD 下方四键与暂停菜单尺寸', async ({ page }) => {
   await page.goto('/');
   await waitForGameReady(page);

@@ -71,6 +71,7 @@ export class Game {
     this.running = false;
     this.paused = false;
     this._orientationBlocked = false;
+    this._pauseOnStart = false;
     this.mode = 'story'; // story | practice | stage | extra | nomiss
     this.raf = 0;
     this.lastT = 0;
@@ -209,14 +210,18 @@ export class Game {
       return;
     }
     this.realInput._releaseTransientInput?.();
+    // 回放只冻结时钟，战斗边沿的消费或取消完全由录像决定。
+    if (this.replaying) return;
     if (this._combatEdges) {
       if (this.recording && (this._combatEdges.bomb || this._combatEdges.item)) {
         this._recordClearCombatEdges = true;
       }
       clearCombatEdges(this._combatEdges);
     }
-    if (this.el?.screenGame?.classList.contains('active') && !this.replaying
-      && !this.overlayMode && ['playing', 'dialogue', 'stageTransit'].includes(this.state)) {
+    if (!this.el?.screenGame?.classList.contains('active')) return;
+    // 幕布已激活游戏页但尚未开局；即使等待期间回到横屏，也需要手动继续。
+    if (!this.running) this._pauseOnStart = true;
+    if (!this.overlayMode && ['playing', 'dialogue', 'stageTransit'].includes(this.state)) {
       openPause(this);
     }
   }
@@ -393,6 +398,8 @@ export class Game {
     this.audio.ensure();
     withSeededRng(() => startChapter(this), this._rngNext);
     this.setOrientationBlocked(this._orientationBlocked);
+    if (this._pauseOnStart) openPause(this);
+    this._pauseOnStart = false;
     this.lastT = performance.now();
     this._fpsBankMs = 0;
     this._lastDrawT = 0;
@@ -407,6 +414,7 @@ export class Game {
       return () => {
         // 揭幕期间舞台失败已经触发 stop，不能从延迟回调重启循环。
         if (this.playBg.failed) return;
+        this._pauseOnStart = false;
         this.input.resetShotLatch();
         this.realInput.endFrame();
         this.lastT = performance.now();
@@ -575,6 +583,7 @@ export class Game {
 
   stop() {
     this.running = false;
+    this._pauseOnStart = false;
     this._replayRun = null;
     this._recordClearCombatEdges = false;
     this._replaySaved = false;
@@ -606,7 +615,6 @@ export class Game {
     this.lastT = t;
     if (this._orientationBlocked) {
       this._fpsBankMs = 0;
-      this.input.endFrame();
       this.realInput.endFrame();
       return;
     }

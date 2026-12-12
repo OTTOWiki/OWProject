@@ -152,9 +152,17 @@ for (const action of ['bomb', 'item']) {
         played.spawnBullet(new Bullet({ x: played.player.x, y: played.player.y, from: 'enemy', vx: 0, vy: 0 }));
       }
       const player = createPlayer(encodeRuns(live._recordFrames));
+      let rotated = false;
       for (let frame = player.next(); frame; frame = player.next()) {
         played._runLogicBlock(frame.steps, frame.snapshot);
+        if (!rotated && played._combatEdges[action]) {
+          played.setOrientationBlocked(true);
+          played.setOrientationBlocked(false);
+          assert(played._combatEdges[action], '观看时旋转不能丢掉停帧内的动作');
+          rotated = true;
+        }
       }
+      assert(rotated, '覆盖已缓存动作、尚未消费的回放时点');
       assertEqual(gameplayState(played), gameplayState(live), '比较模拟状态而非录像头 endState');
     })));
   }

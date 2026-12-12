@@ -220,8 +220,9 @@ export function debugNextChapter() {
 }
 
 export function debugSkipTransit() {
-  const game = mutableGame();
-  if (!game?.stageTransit) return false;
+  const game = g();
+  if (!game?.running || game.replaying || !game.stageTransit) return false;
+  invalidateRecording(game);
   game.stageTransit.t = game.stageTransit.duration;
   return true;
 }
@@ -487,7 +488,6 @@ function bindHotkeys() {
 }
 
 export function setDebugOptions(opts = {}) {
-  if (!state.enabled) setDebugEnabled(true, { openPanel: false });
   for (const key of ['lockLives', 'lockBombs', 'invincible', 'autoEdit', 'skipDialogue', 'showOverlay', 'panelOpen']) {
     if (opts[key] != null) state[key] = !!opts[key];
   }
@@ -496,9 +496,7 @@ export function setDebugOptions(opts = {}) {
     const n = Number(opts.chapterId);
     if (Number.isFinite(n)) jumpParams.chapterId = n;
   }
-  if (debugAffectsGameplay() && !g()?.replaying) invalidateRecording(g());
-  void ensurePane().then(() => syncPanel());
-  syncPanel();
+  setDebugEnabled(true, { openPanel: false });
   return { ...state };
 }
 

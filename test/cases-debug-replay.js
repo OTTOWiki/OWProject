@@ -51,6 +51,21 @@ test('纯显示 Debug 仍可录制，所有模拟选项永久取消本局录制'
   });
 }));
 
+test('无过场时跳过无效，重新启用纯显示选项不会按旧配置取消录制', () => withMemoryStorage(() => {
+  const game = recordingGame();
+  withDebug(game, () => {
+    assertEqual(debugSkipTransit(), false);
+    assert(game.recording);
+    getDebugState().invincible = true;
+    setDebugOptions({ invincible: false, showOverlay: true });
+    assert(game.recording);
+    game.stageTransit = { t: 0, duration: 1 };
+    assert(debugSkipTransit());
+    assertEqual(game.stageTransit.t, 1);
+    assertEqual(game.recording, false);
+  });
+}));
+
 test('软跳章、清场、跳对话使当前录像不可保存', () => withMemoryStorage(() => {
   for (const mutate of [
     () => debugSoftJumpChapter(1),
