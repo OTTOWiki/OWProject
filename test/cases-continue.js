@@ -1,11 +1,13 @@
 /**
  * 续关流程（PR-stats）：Game Over 统一先过成绩排行；续关后分数清零。
- * - runOverlayAction 'continue'：分数/baseScore 清零（hiscore 保留）、
+ * - runOverlayAction 'continue'：分数/baseScore/Extend 进度清零（hiscore 保留）、
  *   次数-1、不再录制、恢复 2 残 2B 重开本章
  * - 守卫：回放 / 非结果叠加层 / 次数用尽 / practice / nomiss 一律 no-op
  */
-import { BALANCE } from '../js/config.js';
+import { BALANCE, STORAGE_KEYS } from '../js/config.js';
+import { Game } from '../js/game.js';
 import { runOverlayAction, openPause } from '../js/gameOverlay.js';
+import { addScore } from '../js/gameCombat.js';
 import { createMockGame } from './mockGame.js';
 import { test, assert, assertEqual } from './assert.js';
 
@@ -13,6 +15,8 @@ import { test, assert, assertEqual } from './assert.js';
 function continueResultGame() {
   const ch = { id: 3, stageKey: '1', kind: 'mid', name: '测试章', unstable: false, music: null, letter: null, build() {} };
   const g = createMockGame();
+  Object.setPrototypeOf(g, Game.prototype);
+  g._recordFrames = [];
   g.chapters = [ch];
   g.chapterIndex = 0;
   g.mode = 'story';
@@ -37,7 +41,6 @@ function continueResultGame() {
   g.stats = { graze: 0, kills: 0, bombs: 0, deathbombs: 0, misses: 0, nmnb: 0, items: 0, maxCombo: 0, time: 0 };
   g.audio = { playTrack() {}, sfx() {}, stopMusic() {} };
   g.playBg = { setMode() {} };
-  g.background = null;
   g.el = {
     overlay: null,
     flash: { textContent: '', classList: { add() {}, remove() {} } },
@@ -56,6 +59,7 @@ test('续关：分数与 baseScore 清零、hiscore 保留、次数/录像/资�
 
   assertEqual(g.score, 0, '续关后分数清零');
   assertEqual(g.baseScore, 0, 'baseScore 清零（Extend 阈值从 0 重新计）');
+  assertEqual(g.extendCount, 0, 'Extend 从首阈值重新计');
   assertEqual(g.hiscore, 99999, 'hiscore 保留全局最高');
   assertEqual(g.continuesLeft, 1);
   assertEqual(g.continuesUsed, 1);
@@ -68,6 +72,40 @@ test('续关：分数与 baseScore 清零、hiscore 保留、次数/录像/资�
   // startChapter 已执行（重开本章）
   assertEqual(g.chapterTime, 0);
   assertEqual(g.lastStageKey, '1');
+});
+
+test('续关：已有 Extend 后重新跨过 80 万基础分，恰好再奖励一次残机', () => {
+  const g = continueResultGame();
+  const threshold = BALANCE.resource.extendThresholds[0];
+  const sounds = [];
+  g.audio.sfx = sound => sounds.push(sound);
+  g.score = 0;
+  g.baseScore = 0;
+  g.chapterScore = 0;
+  g.extendCount = 0;
+  addScore(g, threshold);
+  assertEqual(g.extendCount, 1, '续关前已经领取首个 Extend');
+  assertEqual(g.player.lives, 2);
+  assertEqual(sounds.filter(sound => sound === 'extend').length, 1);
+  const hiscore = g.hiscore;
+
+  runOverlayAction(g, 'continue');
+  assertEqual(g.score, 0);
+  assertEqual(g.baseScore, 0);
+  assertEqual(g.extendCount, 0);
+  assertEqual(g.hiscore, hiscore, '续关保留此前高分');
+  sounds.length = 0;
+  addScore(g, threshold - 1);
+  assertEqual(g.player.lives, BALANCE.continue.lives, '首阈值前不奖励');
+  assertEqual(sounds.filter(sound => sound === 'extend').length, 0);
+  addScore(g, 1);
+  assertEqual(g.baseScore, threshold);
+  assertEqual(g.extendCount, 1);
+  assertEqual(g.player.lives, BALANCE.continue.lives + 1, '重新达到首阈值奖励一残');
+  assertEqual(sounds.filter(sound => sound === 'extend').length, 1);
+  addScore(g, 1);
+  assertEqual(g.player.lives, BALANCE.continue.lives + 1, '同一阈值不重复奖励');
+  assertEqual(sounds.filter(sound => sound === 'extend').length, 1);
 });
 
 test('续关守卫：practice / nomiss / 次数用尽 / 回放 一律 no-op', () => {
@@ -125,20 +163,21 @@ function overlayGame(over = {}) {
 }
 
 /** 用内存 Map 替代 localStorage，返回句柄便于断言写盘结果 */
-function withMemoryStorage(fn) {
-  const had = 'localStorage' in globalThis;
-  const prev = globalThis.localStorage;
+async function withMemoryStorage(fn) {
+  const prev = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
   const mem = new Map();
-  globalThis.localStorage = {
-    getItem: (k) => (mem.has(k) ? mem.get(k) : null),
+  const storage = {
+    getItem: (k) => mem.get(k) ?? null,
     setItem: (k, v) => { mem.set(k, String(v)); },
     removeItem: (k) => { mem.delete(k); },
   };
-  return Promise.resolve()
-    .then(() => fn(mem))
-    .finally(() => {
-      if (had) globalThis.localStorage = prev; else delete globalThis.localStorage;
-    });
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: storage });
+  try {
+    await fn(mem, storage);
+  } finally {
+    if (prev) Object.defineProperty(globalThis, 'localStorage', prev);
+    else delete globalThis.localStorage;
+  }
 }
 
 test('#3 回放中触屏/键盘暂停入口不打开暂停层；非回放仍可暂停', () => {
@@ -242,4 +281,72 @@ test('#38 未入榜成绩退出不写盘', () => withMemoryStorage(async (mem) =
   runOverlayAction(g, 'menu');
   await Promise.resolve();
   assertEqual(mem.has('gunwei_ranking'), false, '未入榜不应写排行榜');
+}));
+
+test('结局对话退出：补交失败留在原弹层，恢复存储后只保存一次并返回主菜单', () => withMemoryStorage(async (mem, storage) => {
+  let attempts = 0;
+  const write = storage.setItem;
+  storage.setItem = (key, value) => {
+    if (key === STORAGE_KEYS.ranking && ++attempts === 1) throw new Error('QuotaExceeded');
+    write(key, value);
+  };
+  const pending = {
+    qualifies: true, difficultyId: 'normal', rank: 0,
+    entry: { score: 123, date: 1, name: '甲', cleared: true },
+  };
+  let stopped = 0;
+  let menus = 0;
+  const g = overlayGame({
+    state: 'dialogue', score: 123, _rankingResult: pending,
+    stop() { stopped++; }, ui: { showMenu() { menus++; } },
+  });
+  openPause(g);
+  runOverlayAction(g, 'menu');
+  await Promise.resolve();
+  assertEqual(g.overlayMode, 'pause');
+  assertEqual(g.paused, true);
+  assertEqual(g.state, 'dialogue');
+  assertEqual(g._rankingResult, pending);
+  assert(g.el.overlayHint.textContent.includes('保存失败') && g.el.overlayHint.textContent.includes('重试'));
+  assertEqual(stopped, 0);
+  assertEqual(menus, 0);
+  assertEqual(mem.has(STORAGE_KEYS.ranking), false);
+  assertEqual(mem.has(STORAGE_KEYS.rankingName), false);
+
+  runOverlayAction(g, 'menu');
+  runOverlayAction(g, 'menu');
+  await Promise.resolve();
+  assertEqual(attempts, 2, '一次失败、一次成功，不因连按重复保存');
+  assertEqual(stopped, 1);
+  assertEqual(menus, 1);
+  assertEqual(g._rankingResult, null);
+  const rows = JSON.parse(mem.get(STORAGE_KEYS.ranking)).normal;
+  assertEqual(rows.length, 1);
+  assertEqual(rows[0].score, 123);
+  assertEqual(rows[0].name, '甲');
+}));
+
+test('结算退出：补交失败后可以明确放弃，不再重写排行榜', () => withMemoryStorage(async (mem, storage) => {
+  let attempts = 0;
+  storage.setItem = key => {
+    if (key === STORAGE_KEYS.ranking) attempts++;
+    throw new Error('SecurityError');
+  };
+  let menus = 0;
+  const g = overlayGame({
+    overlayMode: 'result', paused: true, state: 'gameover',
+    _rankingResult: { qualifies: true, difficultyId: 'normal', entry: { score: 50, date: 2 } },
+    stop() {}, ui: { showMenu() { menus++; } },
+  });
+  runOverlayAction(g, 'menu');
+  await Promise.resolve();
+  assertEqual(menus, 0);
+  assertEqual(g.overlayMode, 'result');
+  assert(g._rankingResult?.qualifies);
+  runOverlayAction(g, 'discard-ranking');
+  await Promise.resolve();
+  assertEqual(menus, 1);
+  assertEqual(g._rankingResult, null);
+  assertEqual(attempts, 1);
+  assertEqual(mem.has(STORAGE_KEYS.ranking), false);
 }));

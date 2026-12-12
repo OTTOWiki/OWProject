@@ -32,17 +32,17 @@ export function asStageContext(game) {
       return game.spawnBullet(b);
     },
     /**
-     * @param {{ interval?: number, maxWaves?: number, onWave?: (ctx: object, wave: number) => void, continuous?: (ctx: object, dt: number) => void }} opts
+     * @param {{ interval?: number, maxWaves?: number, onWave?: (ctx: object, wave: number) => void, continuous?: (ctx: object, dt: number, beat: number) => void }} opts
      */
     installWave(opts) {
       const { continuous, onWave, ...rest } = opts || {};
       installMidWave(game, {
         ...rest,
         continuous: continuous
-          ? (g, dt) => continuous(g === game ? ctx : asStageContext(g), dt)
+          ? (g, dt, beat) => continuous(ctx, dt, beat)
           : undefined,
         onWave: onWave
-          ? (g, wave) => onWave(g === game ? ctx : asStageContext(g), wave)
+          ? (g, wave) => onWave(ctx, wave)
           : undefined,
       });
     },

@@ -11,9 +11,8 @@ import {
   debugBlocksHit, debugLocksLives, debugLocksBombs, debugAutoEdit,
 } from './debug.js';
 import { acquireParticle } from './particlePool.js';
-import { acquireItem, releaseItemList } from './itemPool.js';
-import { updateGameHud, updateLetterHud } from './hud.js';
-import { finishChapter, gameOver, startChapter, softClearForNextChapter } from './chapterFlow.js';
+import { acquireItem } from './itemPool.js';
+import { updateGameHud } from './hud.js';
 import { evaluateChapterEnd, chapterEndSnapFromGame } from './chapterEnd.js';
 import { consumeCombatEdges } from './combatEdges.js';
 
@@ -179,6 +178,7 @@ export function stepBossHpShown(shown, real, dt) {
   return Math.min(prev + step, target);
 }
 
+/** @returns {null | {type:'chapterEnd', success:boolean} | {type:'restartChapter'|'gameOver'}} */
 export function updateCombat(game, dt) {
   const p = game.player;
   const ch = game.chapters[game.chapterIndex];
@@ -195,7 +195,7 @@ export function updateCombat(game, dt) {
     }
   }
 
-  if (debugAutoEdit() && p) p.edit = BALANCE.editMax;
+  if (debugAutoEdit(game) && p) p.edit = BALANCE.editMax;
 
   // 决死 Bomb：在审核窗口内优先处理
   let deathSaved = false;
@@ -222,8 +222,18 @@ export function updateCombat(game, dt) {
   // 审核窗口结束且未决死成功 → Miss
   if (!settling && arbBefore > 0 && p.arbitration <= 0 && !deathSaved) {
     game.el.flash.classList.add('hidden');
-    miss(game);
-    if (!game.running || game.player.lives < 0) return;
+    const outcome = miss(game);
+    if (outcome) {
+      game._pendingChapterEnd = null;
+      return outcome;
+    }
+  }
+
+  if (game._pendingChapterEnd) {
+    if (p.arbitration > 0) return null;
+    const end = game._pendingChapterEnd;
+    game._pendingChapterEnd = null;
+    return { type: 'chapterEnd', success: end.success };
   }
 
   // tendency (stage 1-3 only): pointer drifts toward side based on player position
@@ -341,7 +351,6 @@ export function updateCombat(game, dt) {
     game.chapterTime += dt;
     if (game.letterTimeMax > 0) {
       game.letterTimeLeft -= dt;
-      updateLetterHud(game);
     }
 
     const end = evaluateChapterEnd(chapterEndSnapFromGame(game, ch));
@@ -350,10 +359,15 @@ export function updateCombat(game, dt) {
         game.bossRef.hp = 0;
         game.bossRef.dead = true;
       }
-      finishChapter(game, end.success);
+      if (p.arbitration > 0) game._pendingChapterEnd = end;
+      else return { type: 'chapterEnd', success: end.success };
     }
   }
+  return null;
+}
 
+/** 章末动作由调用者提交后，统一完成当前块的显示与回收。 */
+export function completeCombatFrame(game, dt) {
   // 非阻塞章标题/结算条
   tickChapterBanner(game, dt);
 
@@ -390,7 +404,7 @@ export function tryBomb(game, isDeath) {
   const p = game.player;
   if (game.noBomb && !isDeath) return false;
   const cost = game.bombCost;
-  const freeBomb = debugLocksBombs();
+  const freeBomb = debugLocksBombs(game);
   if (!freeBomb && p.bombs < cost) return false;
   if (p.bombTimer > 0 && !isDeath) return false;
 
@@ -411,70 +425,33 @@ export function tryBomb(game, isDeath) {
   return true;
 }
 
-/**
- * Nomiss：被弹（决死未救回）→ 不扣残机不 Game Over，自动重开当前章节。
- * - 回滚到进章时状态（该次尝试作废）：Unstable 异常（经 nextUnstableFx）、
- *   分数 score/baseScore/extendCount、残机/Bomb（含尝试内 Extend/生命道具所得一并回滚）、
- *   连击 combo/comboTimer 与编辑度 player.edit（尝试内的击杀/擦弹收益作废）
- * - hiscore 保留峰值不降；stats 不回滚（stats 为累计对局统计，非单章尝试）
- * - BGM 回带到进章位置（chapterFlow.startChapter 章首记录的 _nomissBgmPos）
- */
-export function nomissRestart(game) {
-  game.audio.sfx('dead');
-  burst(game, game.player.x, game.player.y, '#f87171', 30);
-  game.player.resetPos();
-  game.player.invuln = 1.5;
 
-  // startChapter 在 Nomiss 下必写快照；miss 劫持只发生在进章后的 playing 帧
-  const snap = game._nomissSnapshot;
-  if (snap.unstableFx) game.nextUnstableFx = snap.unstableFx;
-  game.score = snap.score;
-  game.baseScore = snap.baseScore;
-  game.extendCount = snap.extendCount;
-  game.player.lives = snap.lives;
-  game.player.bombs = snap.bombs;
-  game.combo = snap.combo;
-  game.comboTimer = snap.comboTimer;
-  game.player.edit = snap.edit;
-  if (game._nomissBgmPos != null) game.audio.seekMusic(game._nomissBgmPos);
-  flashMsg(game, '无伤重开', 1.2);
-
-  softClearForNextChapter(game, { convert: false });
-  releaseItemList(game.items);
-  startChapter(game);
-}
-
+/** Miss 返回生命周期结果，由章节流程在战斗帧退出后处理。 */
 export function miss(game) {
-  // Nomiss：miss 被劫持为自动重开当前章节（不扣残机、不 GameOver）
-  if (game.mode === 'nomiss' && !game.replaying) {
-    nomissRestart(game);
-    return;
-  }
+  if (game.mode === 'nomiss' && !game.replaying) return { type: 'restartChapter' };
   const p = game.player;
   game.chapterMiss = true;
   game.stats.misses++;
   addHitStop(game, BALANCE.feedback.hitStopMiss);
   // 用户调整：Miss 不震屏（停帧保留）；Bomb/击破/Letter 仍震
-  if (!debugLocksLives()) p.lives -= 1;
+  if (!debugLocksLives(game)) p.lives -= 1;
   p.arbitration = 0;
   p.edit = Math.min(p.edit, BALANCE.editMax * 0.3);
   game.audio.sfx('dead');
   burst(game, p.x, p.y, '#f87171', 30);
   fullScreenClear(game);
 
-  if (p.lives < 0) {
-    gameOver(game);
-    return;
-  }
+  if (p.lives < 0) return { type: 'gameOver' };
   const floor = BALANCE.resource.missBombFloor;
   p.bombs = Math.max(p.bombs, floor);
   p.invuln = 3;
   p.resetPos();
+  return null;
 }
 
 export function hitPlayer(game) {
   const p = game.player;
-  if (debugBlocksHit()) return;
+  if (debugBlocksHit(game)) return;
   if (p.invuln > 0 || p.arbitration > 0 || p.bombTimer > 0) return;
   p.arbitration = game.deathBombWindow || BALANCE.deathBombWindow;
   game.audio.sfx('hit');
@@ -540,38 +517,6 @@ export function defaultKillDrop(game, e) {
   return null;
 }
 
-export function isLastLetterOfStage(game, ch) {
-  if (!ch || ch.kind !== 'boss') return false;
-  return letterProgressInStage(game, ch).remain <= 1;
-}
-
-/**
- * 当前 stage 内 Letter（boss 章）进度
- * @returns {{ idx: number, total: number, remain: number }}
- * idx 从 1 起；remain 含当前这张
- */
-export function letterProgressInStage(game, ch) {
-  if (ch === undefined) ch = game.chapters[game.chapterIndex];
-  if (!ch || ch.kind !== 'boss') return { idx: 0, total: 0, remain: 0 };
-  const sk = String(ch.stageKey);
-  let start = game.chapterIndex;
-  while (start > 0 && String(game.chapters[start - 1].stageKey) === sk) start--;
-  let end = game.chapterIndex;
-  while (end + 1 < game.chapters.length && String(game.chapters[end + 1].stageKey) === sk) end++;
-  let total = 0;
-  let idx = 0;
-  let seen = 0;
-  for (let i = start; i <= end; i++) {
-    const n = game.chapters[i];
-    if (n.kind !== 'boss') continue;
-    total++;
-    if (i <= game.chapterIndex) {
-      seen++;
-      if (i === game.chapterIndex) idx = seen;
-    }
-  }
-  return { idx, total, remain: Math.max(0, total - idx + 1) };
-}
 
 export function grantLetterResource(game, ch, perfect, success) {
   if (!success || !perfect) return;
@@ -581,7 +526,7 @@ export function grantLetterResource(game, ch, perfect, success) {
   const by = game.bossRef ? game.bossRef.y : 120;
   const res = BALANCE.resource;
 
-  if (isLastLetterOfStage(game, ch)) {
+  if (game.letterProgress.remain === 1) {
     spawnItem(game, bx, by + 20, 'life');
     return;
   }

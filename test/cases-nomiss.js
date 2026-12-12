@@ -9,7 +9,7 @@ import {
   loadNomissProgress, saveNomissProgress,
 } from '../js/storage.js';
 import { miss, spawnItem, collectItem } from '../js/gameCombat.js';
-import { startChapter, nextChapterOrEnd } from '../js/chapterFlow.js';
+import { startChapter, nextChapterOrEnd, applyCombatResult } from '../js/chapterFlow.js';
 import { wrapMusicPos } from '../js/audio.js';
 import { runOverlayAction } from '../js/gameOverlay.js';
 import { formatRunStatsShort } from '../js/runStats.js';
@@ -125,7 +125,7 @@ test('miss()：nomiss 分支不扣残机、自动重开当前章（Unstable 还�
   };
   g.nextUnstableFx = null;
 
-  miss(g);
+  applyCombatResult(g, miss(g));
 
   // 分数/资源回滚到进章时状态（该次尝试作废）
   assertEqual(g.score, 12000, 'score 回滚');

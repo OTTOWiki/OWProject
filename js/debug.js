@@ -68,29 +68,49 @@ export function isDebugEnabled() {
   return state.enabled;
 }
 
-/** 主循环用：未开启时恒为 1 */
-export function getDebugTimeScale() {
-  return state.enabled ? state.timeScale : 1;
+/** 纯显示调试不影响录像；改变模拟的选项使当前录制失效。 */
+export function debugAffectsGameplay() {
+  return state.enabled && (state.lockLives || state.lockBombs || state.invincible
+    || state.autoEdit || state.skipDialogue || state.timeScale !== 1);
 }
 
-export function debugBlocksHit() {
-  return state.enabled && state.invincible;
+function allowGameplayDebug(game) {
+  return state.enabled && !game?.replaying;
 }
 
-export function debugLocksLives() {
-  return state.enabled && state.lockLives;
+export function getDebugTimeScale(game) {
+  return allowGameplayDebug(game) ? state.timeScale : 1;
 }
 
-export function debugLocksBombs() {
-  return state.enabled && state.lockBombs;
+export function debugBlocksHit(game) {
+  return allowGameplayDebug(game) && state.invincible;
 }
 
-export function debugAutoEdit() {
-  return state.enabled && state.autoEdit;
+export function debugLocksLives(game) {
+  return allowGameplayDebug(game) && state.lockLives;
 }
 
-export function debugSkipDialogue() {
-  return state.enabled && state.skipDialogue;
+export function debugLocksBombs(game) {
+  return allowGameplayDebug(game) && state.lockBombs;
+}
+
+export function debugAutoEdit(game) {
+  return allowGameplayDebug(game) && state.autoEdit;
+}
+
+export function debugSkipDialogue(game) {
+  return allowGameplayDebug(game) && state.skipDialogue;
+}
+
+function invalidateRecording(game) {
+  if (game?.recording) game.disableRecording();
+}
+
+function mutableGame(requireRunning = true) {
+  const game = g();
+  if (!game || game.replaying || (requireRunning && !game.running)) return null;
+  invalidateRecording(game);
+  return game;
 }
 
 export function debugShowOverlay() {
@@ -112,9 +132,8 @@ function g() {
 
 /* ---------- 作弊 / 工具动作 ---------- */
 
-function applyLocksAfterFrame() {
-  const game = g();
-  if (!state.enabled || !game?.player) return;
+function applyLocksAfterFrame(game) {
+  if (!allowGameplayDebug(game) || !game?.player) return;
   const p = game.player;
   if (state.lockLives) {
     const floor = Math.max(0, BALANCE.startLives);
@@ -133,22 +152,23 @@ function applyLocksAfterFrame() {
 }
 
 /** 供 game 每帧调用 */
-export function debugTick() {
+export function debugTick(game = g()) {
   if (!state.enabled) return;
-  applyLocksAfterFrame();
+  if (!game?.replaying && debugAffectsGameplay()) invalidateRecording(game);
+  applyLocksAfterFrame(game);
   refreshHudLine();
 }
 
 export function debugClearBullets() {
-  const game = g();
-  if (!game?.running) return false;
+  const game = mutableGame();
+  if (!game) return false;
   fullScreenClear(game);
   return true;
 }
 
 export function debugKillEnemies({ finish = false } = {}) {
-  const game = g();
-  if (!game?.running) return false;
+  const game = mutableGame();
+  if (!game) return false;
   for (const e of game.enemies) {
     if (e.dead) continue;
     e.hp = 0;
@@ -157,27 +177,27 @@ export function debugKillEnemies({ finish = false } = {}) {
   }
   fullScreenClear(game);
   if (finish && !game.chapterDone) {
-    game._finishChapter(true);
+    game.completeChapter();
   }
   return true;
 }
 
 export function debugAddLife(n = 1) {
-  const game = g();
+  const game = mutableGame(false);
   if (!game?.player) return false;
   game.player.lives = Math.min(BALANCE.maxLives, game.player.lives + n);
   return true;
 }
 
 export function debugAddBomb(n = 1) {
-  const game = g();
+  const game = mutableGame(false);
   if (!game?.player) return false;
   game.player.bombs = Math.min(BALANCE.maxBombs, game.player.bombs + n);
   return true;
 }
 
 export function debugFillEdit() {
-  const game = g();
+  const game = mutableGame(false);
   if (!game?.player) return false;
   game.player.edit = BALANCE.editMax;
   return true;
@@ -185,60 +205,22 @@ export function debugFillEdit() {
 
 export function debugJumpChapter(id) {
   const game = g();
-  if (!game) return false;
-  const cid = Number(id);
-  if (!Number.isFinite(cid)) return false;
-  if (game.chapterIndexById.get(cid) == null) {
-    return false;
-  }
-  const route = game.routeChoice;
-  const opts = {
-    playerId: game.playerId || 'yinquan',
-    startChapter: cid,
-    mode: game.mode || 'stage',
-    difficulty: game.difficultyId || 'normal',
-    singleChapter: false,
-    unstable: game.practiceUnstable !== false,
-  };
-  game.ui?.showGame?.();
-  game.start(opts);
-  if (route) game.routeChoice = route;
-  return true;
+  return !!game && !game.replaying && game.jumpChapter(Number(id), { restart: true });
 }
 
 /** 局内软跳：不重置分数/资源，只换章（更适合连打 EX）。不跑路线 skip，精确落点。 */
 export function debugSoftJumpChapter(id) {
   const game = g();
-  if (!game?.running) {
-    return debugJumpChapter(id);
-  }
-  const cid = Number(id);
-  if (game.chapterIndexById.get(cid) == null) {
-    return false;
-  }
-  game._cancelAdvance?.();
-  game.chapterDone = false;
-  game.chapterIndex = game._indexForChapterId(cid);
-  game._startChapter();
-  return true;
+  return !!game && !game.replaying && game.jumpChapter(Number(id));
 }
 
 export function debugNextChapter() {
   const game = g();
-  if (!game?.running) return false;
-  game._cancelAdvance?.();
-  game.chapterDone = false;
-  game.chapterIndex += 1;
-  if (game.chapterIndex >= game.chapters.length) {
-    game._gameClear();
-    return true;
-  }
-  game._startChapter();
-  return true;
+  return !!game && !game.replaying && game.nextChapter();
 }
 
 export function debugSkipTransit() {
-  const game = g();
+  const game = mutableGame();
   if (!game?.stageTransit) return false;
   game.stageTransit.t = game.stageTransit.duration;
   return true;
@@ -246,21 +228,17 @@ export function debugSkipTransit() {
 
 export function debugChooseRoute(route) {
   const game = g();
-  if (!game) return false;
-  if (game.state === 'routeSelect') {
-    game._chooseRoute(route);
-    return true;
-  }
-  game.routeChoice = route === 'B' ? 'B' : 'A';
-  return true;
+  return !!game && !game.replaying && game.selectRoute(route === 'B' ? 'B' : 'A');
 }
 
 export function debugSkipDialogueNow() {
   const game = g();
-  if (!game || game.state !== 'dialogue') return false;
-  game.dialogueIdx = (game.dialogueQueue?.length || 0);
-  game._showDialogueLine();
-  return true;
+  return !!game && !game.replaying && game.skipDialogue();
+}
+
+function debugShowcase() {
+  const game = mutableGame(false);
+  return game ? startBulletShowcase(game) : false;
 }
 
 /* ---------- Tweakpane 面板（懒加载） ---------- */
@@ -359,10 +337,7 @@ function buildPane(p) {
   const btn = (title, fn) => {
     tools.addButton({ title }).on('click', fn);
   };
-  btn('弹种调试台', () => {
-    const gm = g();
-    if (gm) startBulletShowcase(gm);
-  });
+  btn('弹种调试台', () => debugShowcase());
   btn('清弹', () => debugClearBullets());
   btn('清敌', () => debugKillEnemies({ finish: false }));
   btn('通关本章', () => debugKillEnemies({ finish: true }));
@@ -443,6 +418,7 @@ function refreshHudLine() {
 
 export function setDebugEnabled(on, { openPanel = true } = {}) {
   state.enabled = !!on;
+  if (debugAffectsGameplay() && !g()?.replaying) invalidateRecording(g());
   if (state.enabled) {
     if (openPanel) state.panelOpen = true;
     // 懒加载面板；不阻塞 API 返回
@@ -473,6 +449,7 @@ function cycleSpeed() {
   if (!state.enabled) return;
   const i = (speedIndex() + 1) % TIME_STEPS.length;
   state.timeScale = TIME_STEPS[i];
+  if (!g()?.replaying) invalidateRecording(g());
   syncPanel();
 }
 
@@ -509,6 +486,22 @@ function bindHotkeys() {
   });
 }
 
+export function setDebugOptions(opts = {}) {
+  if (!state.enabled) setDebugEnabled(true, { openPanel: false });
+  for (const key of ['lockLives', 'lockBombs', 'invincible', 'autoEdit', 'skipDialogue', 'showOverlay', 'panelOpen']) {
+    if (opts[key] != null) state[key] = !!opts[key];
+  }
+  if (opts.timeScale != null) state.timeScale = clampScale(opts.timeScale);
+  if (opts.chapterId != null) {
+    const n = Number(opts.chapterId);
+    if (Number.isFinite(n)) jumpParams.chapterId = n;
+  }
+  if (debugAffectsGameplay() && !g()?.replaying) invalidateRecording(g());
+  void ensurePane().then(() => syncPanel());
+  syncPanel();
+  return { ...state };
+}
+
 function exposeConsoleApi() {
   if (typeof window === 'undefined') return;
   const api = (on) => {
@@ -536,28 +529,11 @@ OW Debug 用法
 EX 起点：stageSelectEntries 中 id=EX 的 startChapter
 `);
   };
-  api.set = (opts = {}) => {
-    if (!state.enabled) setDebugEnabled(true, { openPanel: false });
-    if (opts.lockLives != null) state.lockLives = !!opts.lockLives;
-    if (opts.lockBombs != null) state.lockBombs = !!opts.lockBombs;
-    if (opts.invincible != null) state.invincible = !!opts.invincible;
-    if (opts.autoEdit != null) state.autoEdit = !!opts.autoEdit;
-    if (opts.skipDialogue != null) state.skipDialogue = !!opts.skipDialogue;
-    if (opts.showOverlay != null) state.showOverlay = !!opts.showOverlay;
-    if (opts.timeScale != null) state.timeScale = clampScale(opts.timeScale);
-    if (opts.panelOpen != null) state.panelOpen = !!opts.panelOpen;
-    if (opts.chapterId != null) {
-      const n = Number(opts.chapterId);
-      if (Number.isFinite(n)) jumpParams.chapterId = n;
-    }
-    void ensurePane().then(() => syncPanel());
-    syncPanel();
-    return { ...state };
-  };
+  api.set = setDebugOptions;
   api.state = () => ({ ...state });
   api.jump = (id) => debugJumpChapter(id);
   api.softJump = (id) => debugSoftJumpChapter(id);
-  api.showcase = () => startBulletShowcase(g());
+  api.showcase = () => debugShowcase();
   api.next = () => debugNextChapter();
   api.kill = () => debugKillEnemies({ finish: true });
   api.clear = () => debugClearBullets();
@@ -566,7 +542,7 @@ EX 起点：stageSelectEntries 中 id=EX 的 startChapter
   api.edit = () => debugFillEdit();
   /** 强制停帧（仅调试/回归）：直接写 _hitStop，不受 addHitStop 的 cap 限制 */
   api.hitstop = (sec) => {
-    const gm = g();
+    const gm = mutableGame(false);
     const n = Number(sec);
     const dur = Number.isFinite(n) ? Math.max(0, Math.min(1, n)) : 0.2;
     if (gm) gm._hitStop = dur;

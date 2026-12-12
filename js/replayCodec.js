@@ -1,16 +1,18 @@
 /**
- * 录像输入帧的紧凑编码（H7，格式 v2）。
+ * 录像输入帧的紧凑编码（H7，格式 v2/v3）。
  *
  * 每帧是紧凑数组：基础 4 项 `[steps, downMask, pressMask, flags]`，含触摸数据时 8 项：
  * - downMask / pressMask：位掩码，位序由 `replayKeyTable(keys)` 决定
  * - flags：a=1 b=2 i=4 l=8；位 4-5 为 x 轴（1=左 2=右），位 6-7 为 y 轴（1=上 2=下）；
- *   位 8（256）= 触屏低速键按住；位 9（512）= 本帧移动端相对移动限速开启。
+ *   位 8（256）= 触屏低速键按住；位 9（512）= 本帧移动端相对移动限速开启；
+ *   位 10（1024，仅 v3）= 暂停期间丢弃待消费 Bomb/Item 边沿，回放本帧前也要丢弃。
  *   旧 v2 帧没有 8/9 位，解码为 false（等价于旧版直接跟随/无触屏低速）。
  * - 仅当 tap / virtualMove 存在时追加 `[tapX,tapY,vX,vY]`（缺项 null），保持触摸回放精确
  *
  * 解码结果与旧版 `Input.snapshot()` 的对象形状一致，回放输入无需改语义。
  */
 
+export const REPLAY_CLEAR_COMBAT_EDGES_FLAG = 1 << 10;
 /** 固定参与录像的键位：对局、对话、路线选择、暂停等逻辑会查询的 code */
 export const REPLAY_KEY_CODES = [
   'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown',
@@ -108,6 +110,7 @@ export function decodeReplayFrame(frame, table) {
     l: !!(flags & 8),
     sl: !!(flags & 256),
     tl: !!(flags & 512),
+    clearCombatEdges: !!(flags & REPLAY_CLEAR_COMBAT_EDGES_FLAG),
   };
 }
 

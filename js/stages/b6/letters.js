@@ -192,6 +192,9 @@ export function chapter_lastgod_8(g) {
   });
 }
 
+const STORM_TYPES = ['dot', 'rice', 'talisman', 'medium', 'large'];
+const STORM_COLORS = ['#a3e635', '#4d7c0f', '#bef264', '#65a30d'];
+
 export function chapter_lastgod_last(g) {
   pushBossRef(g, { ...BOSS_B6, y: 100, enterY: 100, hp: 7200 }, (en, d, game) => {
     const hpRatio = en.hp / en.maxHp;
@@ -204,8 +207,8 @@ export function chapter_lastgod_last(g) {
         game.spawnBullet(acquireBullet({
           x: en.x, y: en.y, angle: (i / n) * Math.PI * 2,
           speed: 1 + Math.random() * 1.5,
-          type: ['dot', 'rice', 'talisman', 'medium', 'large'][Math.floor(Math.random() * 4)],
-          color: ['#a3e635', '#4d7c0f', '#bef264', '#65a30d'][Math.floor(Math.random() * 4)], from: 'enemy',
+          type: STORM_TYPES[Math.floor(Math.random() * STORM_TYPES.length)],
+          color: STORM_COLORS[Math.floor(Math.random() * STORM_COLORS.length)], from: 'enemy',
         }));
       }
     });

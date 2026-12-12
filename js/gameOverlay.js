@@ -2,10 +2,8 @@
  * 暂停 / 结果叠加层（从 Game 抽出，行为与原先一致）
  * @param {import('./game.js').Game} game
  */
-import { BALANCE } from './config.js';
-import { startChapter } from './chapterFlow.js';
 import { saveHiscore, saveNomissProgress } from './storage.js';
-import { commitRankingEntry, loadName } from './ranking.js';
+import { commitRankingEntry } from './ranking.js';
 import { formatRunStatsShort } from './runStats.js';
 
 export function bindOverlayClicks(game) {
@@ -33,7 +31,7 @@ export function highlightOverlay(game) {
   });
 }
 
-const CONFIRM_ACTIONS = new Set(['menu', 'retry', 'settle', 'continue']);
+const CONFIRM_ACTIONS = new Set(['menu', 'retry', 'settle', 'continue', 'discard-ranking']);
 
 async function transitionOverlay(game, update) {
   if (game._overlayTransition) return;
@@ -126,6 +124,15 @@ export function showOverlay(game, { mode, title, body = '', actions, hint, resul
       container.append(button);
     }
   }
+  const want = new Set(actions);
+  if (want.has('discard-ranking') && container?.ownerDocument && !container.querySelector('[data-overlay="discard-ranking"]')) {
+    const button = container.ownerDocument.createElement('button');
+    button.type = 'button';
+    button.className = 'overlay-btn';
+    button.dataset.overlay = 'discard-ranking';
+    button.textContent = '放弃成绩并退出';
+    container.append(button);
+  }
   game.overlayMode = mode;
   game.overlayActionIndex = 0;
   game.el.overlay?.classList.remove('hidden');
@@ -151,7 +158,6 @@ export function showOverlay(game, { mode, title, body = '', actions, hint, resul
   if (game.el.overlayHint) game.el.overlayHint.textContent = hint || '';
 
   const all = [...(game.el.overlayActions?.querySelectorAll('[data-overlay]') || [])];
-  const want = new Set(actions);
   for (const btn of all) {
     const id = btn.dataset.overlay;
     const show = want.has(id);
@@ -164,7 +170,7 @@ export function showOverlay(game, { mode, title, body = '', actions, hint, resul
     if (id === 'continue') btn.textContent = '继续';
     if (id === 'settings') btn.textContent = '设置';
     if (id === 'retry') btn.textContent = mode === 'pause' ? '重开本章' : '再试一次';
-    if (id === 'menu') btn.textContent = '主菜单';
+    if (id === 'menu') btn.textContent = want.has('discard-ranking') ? '重试保存并退出' : '主菜单';
     if (id === 'save-replay') btn.textContent = mode === 'pause' ? '保存录像' : '保存整局录像';
   }
   highlightOverlay(game);
@@ -253,22 +259,8 @@ export function openResult(game, { title, body, retryChapter, actions, achieveme
 
 export function runOverlayAction(game, action) {
   if (!game.overlayMode) return;
-  // 续关：Game Over 结算里可继续（限未回放 / 结果叠加层 / 次数未用完 / 非练习与非 Nomiss）
   if (action === 'continue') {
-    if (game.replaying || game.overlayMode !== 'result') return;
-    if (game.continuesLeft <= 0 || game.mode === 'practice' || game.mode === 'nomiss') return;
-    // 续关后分数清零重新开始（hiscore 保留全局最高不重置）
-    game.score = 0;
-    game.baseScore = 0;
-    game.continuesLeft--;
-    game.continuesUsed++;
-    game.recording = false; // 续关后不再录制录像
-    hideOverlay(game);
-    game.player.lives = BALANCE.continue.lives;
-    game.player.bombs = BALANCE.continue.bombs;
-    game.player.resetPos();
-    game.state = 'playing';
-    startChapter(game);
+    game.continueRun();
     return;
   }
   if (action === 'resume') {
@@ -325,6 +317,7 @@ export function runOverlayAction(game, action) {
   }
   if (action === 'save-replay') {
     const isPause = game.overlayMode === 'pause';
+    const replayRun = game._replayRun;
     if (game._replaySaved) {
       if (game.el.overlayHint) game.el.overlayHint.textContent = '录像已保存';
       return;
@@ -334,28 +327,42 @@ export function runOverlayAction(game, action) {
       partial: isPause,
       cleared: !isPause && !!game._endCleared,
     }).then((r) => {
+      if (game._replayRun !== replayRun || !game.overlayMode) return;
       const text = r.ok ? '录像已保存' : (r.reason === 'saving' ? '正在保存…' : '录像保存失败');
       if (game.el.overlayHint) game.el.overlayHint.textContent = text;
     }, () => {
+      if (game._replayRun !== replayRun || !game.overlayMode) return;
       if (game.el.overlayHint) game.el.overlayHint.textContent = '录像保存失败';
     });
     return;
   }
-  if (action === 'menu') {
+  if (action === 'menu' || action === 'discard-ranking') {
+    if (action === 'discard-ranking' && !game._overlayView?.actions.includes(action)) return;
     if (!game.replaying) {
       saveHiscore(game.score);
-      // 结局对话中退出：submitRanking 已暂存入榜成绩但还没落盘（正常落盘在成绩排行面板
-      // “保存”时）。这里补交，避免 All Clear 成绩随 stop() 永久丢失。
-      if (game._rankingResult?.qualifies) {
-        commitRankingEntry(game._rankingResult, loadName(game._rankingResult.entry?.playerName));
+      // 结局对话中退出时才需补交。失败保留当前结算和待存成绩，放弃须单独确认。
+      const pending = game._rankingResult;
+      if (pending?.qualifies) {
+        if (action === 'menu' && !commitRankingEntry(pending)) {
+          showOverlay(game, {
+            ...game._overlayView,
+            mode: game.overlayMode,
+            actions: ['menu', 'discard-ranking'],
+            hint: pending.rank < 0
+              ? '排行榜已更新，本局成绩不再入榜。'
+              : '成绩保存失败。请检查浏览器存储权限或空间后重试。',
+          });
+          return;
+        }
         game._rankingResult = null;
       }
     }
     hideOverlay(game);
+    const returnToReplays = game.replaying;
     // 延后到微任务，避免在逻辑块内重入 stop
     queueMicrotask(() => {
       game.stop();
-      if (game.replaying && game.ui?.showReplayScreen) game.ui.showReplayScreen();
+      if (returnToReplays && game.ui?.showReplayScreen) game.ui.showReplayScreen();
       else game.ui.showMenu();
     });
   }

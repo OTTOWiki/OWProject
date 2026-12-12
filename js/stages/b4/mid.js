@@ -94,21 +94,22 @@ export function chapter_b4_midboss(g) {
 
 export function chapter_b4_mid_4(g) {
   // 纯辅压：雨 + 狙激光
+  let rainT = 0;
+  let laserT = 0;
   installMidWave(g, {
     continuous: (game, dt) => {
-      game.rainT = (game.rainT || 0) + dt;
-      if (game.rainT > 0.14) {
-        game.rainT = 0;
-        game.waveCount = (game.waveCount || 0) + 1;
+      rainT += dt;
+      if (rainT > 0.14) {
+        rainT = 0;
         game.spawnBullet(acquireBullet({
           x: Math.random() * LOGICAL_W, y: -10,
           vx: (Math.random() - 0.5) * 1.2, vy: 1.6 + Math.random(),
           type: 'rice', color: '#fda4af', from: 'enemy', gravity: 0.01,
         }));
       }
-      game.laserT = (game.laserT || 0) + dt;
-      if (game.laserT > 0.6) {
-        game.laserT = 0;
+      laserT += dt;
+      if (laserT > 0.6) {
+        laserT = 0;
         spawnAimedLaser(game, { x: LOGICAL_W / 2, y: 30 }, game.player, '#f43f5e');
       }
     },
@@ -116,13 +117,14 @@ export function chapter_b4_mid_4(g) {
 }
 
 export function chapter_b4_mid_5(g) {
+  let rainT = 0;
   installMidWave(g, {
     interval: 0.8,
     maxWaves: 13,
     continuous: (game, dt) => {
-      game.rainT = (game.rainT || 0) + dt;
-      if (game.rainT > 0.2) {
-        game.rainT = 0;
+      rainT += dt;
+      if (rainT > 0.2) {
+        rainT = 0;
         spawnGravityRain(game, 1, 'rice', '#fb7185', 1.3);
       }
     },
@@ -145,18 +147,22 @@ export function chapter_b4_mid_5(g) {
 
 export function chapter_b4_mid_6(g) {
   // 纯辅压：横扫 + 双符雨 + 十字落
+  let laserT = 0;
+  let phase = 0;
+  let rainT = 0;
+  let crossT = 0;
   installMidWave(g, {
     continuous: (game, dt) => {
-      game.laserT = (game.laserT || 0) + dt;
-      if (game.laserT > 0.45) {
-        game.laserT = 0;
-        game.waveCount = (game.waveCount || 0) + 1;
-        const y = 70 + (game.waveCount * 30) % 400;
-        spawnHLaser(game, y, game.waveCount % 2 ? 1 : -1, '#f43f5e');
+      laserT += dt;
+      if (laserT > 0.45) {
+        laserT = 0;
+        phase++;
+        const y = 70 + (phase * 30) % 400;
+        spawnHLaser(game, y, phase % 2 ? 1 : -1, '#f43f5e');
       }
-      game.rainT = (game.rainT || 0) + dt;
-      if (game.rainT > 0.12) {
-        game.rainT = 0;
+      rainT += dt;
+      if (rainT > 0.12) {
+        rainT = 0;
         for (let i = 0; i < 2; i++) {
           game.spawnBullet(acquireBullet({
             x: Math.random() * LOGICAL_W, y: -5, vx: (Math.random() - 0.5) * 0.7, vy: 1.8 + Math.random() * 0.5,
@@ -164,10 +170,10 @@ export function chapter_b4_mid_6(g) {
           }));
         }
       }
-      game.crossT = (game.crossT || 0) + dt;
-      if (game.crossT > 1.5) {
-        game.crossT = 0;
-        spawnCrossFall(game, { type: 'dot', color: '#fb7185', speed: 1.6, columns: 5 });
+      crossT += dt;
+      if (crossT > 1.5) {
+        crossT = 0;
+        spawnCrossFall(game, { type: 'dot', color: '#fb7185', speed: 1.6, lanes: 5 });
       }
     },
   });

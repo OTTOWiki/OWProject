@@ -197,7 +197,7 @@ test('faceDefaults / midChapter / letterChapter 元数据工厂', () => {
 });
 
 test('installMidWave：continuous 先于 spawn 门控', () => {
-  const g = { waveTimer: 0, waveCount: 0, enemies: [] };
+  const g = {};
   const order = [];
   installMidWave(g, {
     interval: 1,
@@ -211,16 +211,15 @@ test('installMidWave：continuous 先于 spawn 门控', () => {
   assertEqual(order.join(''), 'ccw'); // continuous + wave
 });
 
-test('installMidWave：仅 continuous 不推进 waveCount（E03a）', () => {
-  const g = { waveTimer: 0, waveCount: 0 };
+test('installMidWave：纯辅压始终不报告刷怪耗尽', () => {
+  const g = {};
   let ticks = 0;
   installMidWave(g, {
     continuous: () => { ticks += 1; },
   });
-  g.waveFn(1);
-  g.waveFn(1);
+  assertEqual(g.waveFn(1), false);
+  assertEqual(g.waveFn(1), false);
   assertEqual(ticks, 2);
-  assertEqual(g.waveCount, 0); // 勿误触发 wrapWaveFn → wavesExhausted
 });
 
 test('第1–3面章节表经工厂后字段完整（T14）', () => {
@@ -482,7 +481,7 @@ function makeStartChapterGame(ch) {
     totalTendency: 0, chapterTendency: 0, _chapterScriptError: null,
     spawnMul: 1, fireIntervalMul: 1, _lastBgMode: null,
     audio: { playTrack() {}, sfx() {}, stopMusic() {}, seekMusic() {}, currentId: null, musicPosition() { return 0; } },
-    playBg: { setMode() {} }, background: null,
+    playBg: { setMode() {} },
   });
   g.el = new Proxy({}, { get(obj, prop) { if (!(prop in obj)) obj[prop] = makeEl(); return obj[prop]; } });
   g._letterProgressInStage = () => ({ idx: 0, total: 0, remain: 0 });
@@ -518,20 +517,33 @@ test('章节脚本异常：build 抛错不按 wavesClear 假成功，改为失�
   assertEqual(g._chapterScriptError, null, '新章应重置脚本异常标记');
 });
 
-test('startChapter：章内计时器统一归零，跨章不继承（#33）', () => {
-  const ch = { id: 2, stage: 1, stageKey: '1', kind: 'mid', name: '计时器章', music: null, bg: null, build() {} };
+test('startChapter：末波后完整间隔才耗尽；刷怪和开火时钟独立，重开从零计时', () => {
+  const ch = { ...buildChapterList().find((c) => c.id === 1), unstable: false, duration: 30 };
   const g = makeStartChapterGame(ch);
-  Object.assign(g, {
-    crossT: 1.4, aimT: 0.58, rainPhase: 2.1, wallT: 1.2, gapTimer: 0.9, aimTimer: 0.5, _a6Alt: 1,
-  });
+  g.spawnMul = 2;
+  g.fireIntervalMul = 0.5;
   startChapter(g);
-  assertEqual(g.crossT, 0, 'crossT');
-  assertEqual(g.aimT, 0, 'aimT');
-  assertEqual(g.rainPhase, 0, 'rainPhase');
-  assertEqual(g.wallT, 0, 'wallT');
-  assertEqual(g.gapTimer, 0, 'gapTimer');
-  assertEqual(g.aimTimer, 0, 'aimTimer');
-  assertEqual(g._a6Alt, 0, '_a6Alt');
+  assertEqual(g.waveFn(0.9), false);
+  assertEqual(g.enemies.length, 0);
+  assertEqual(g.waveFn(0.9), false);
+  const enemy = g.enemies[0];
+  enemy.script(enemy, 0.01, g);
+  enemy.script(enemy, 0.41, g);
+  assertEqual(g.enemyBullets.length, 1);
+  enemy.script(enemy, 0.02, g);
+  assertEqual(g.enemyBullets.length, 2);
+  for (let i = 1; i < 12; i++) assertEqual(g.waveFn(1.8), false);
+  assertEqual(g.enemies.length, 12);
+  for (const e of g.enemies) e.dead = true;
+  g.chapterTime = 13 * 1.8;
+  assertEqual(g.waveFn(0.9), false);
+  assertEqual(evaluateChapterEnd(chapterEndSnapFromGame(g, ch)), null);
+  assertEqual(g.waveFn(0.9), true);
+  assertEqual(evaluateChapterEnd(chapterEndSnapFromGame(g, ch))?.reason, 'wavesClear');
+  startChapter(g);
+  assertEqual(g.wavesExhausted, false);
+  assertEqual(g.waveFn(0.9), false);
+  assertEqual(g.enemies.length, 0);
 });
 
 test('archetypes：spawnArch 生成 mob、挂 script 并按 timer 开火', () => {

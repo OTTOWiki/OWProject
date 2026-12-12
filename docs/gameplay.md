@@ -8,16 +8,16 @@
 
 | 机制 | 现行契约 | 实现 |
 |------|----------|------|
-| 章节 Perfect | 章节成功且无 Miss/Bomb、非脚本异常 → 章分结算 ×`BALANCE.chapterPerfectMul`；Letter 超时/限时失败不发（`success=false`） | `chapterFlow.js finishChapter`、`chapterEnd.js` |
+| 章节 Perfect | 章节成功且无 Miss/Bomb、非脚本异常 → 章分结算 ×`BALANCE.chapterPerfectMul`；Letter 超时/限时失败不发（`success=false`）。同帧击破 Boss 与被弹时先冻结章末结果和时限，决死窗裁定完再结算；决死 Bomb/Miss 不算 Perfect，Nomiss 重开当前章；无被弹时击破仍优先于超时 | `gameCombat.js updateCombat`、`chapterFlow.js finishChapter`、`chapterEnd.js` |
 | 擦弹 → Edit | 擦弹 `+BALANCE.editPerGraze×grazeMul`；Boss/midboss 战再 ×`BALANCE.editPerGrazeBossMul`，`bossRef` 死亡立即回落；满 `BALANCE.editMax` 且不在被弹审核中（`arbitration<=0`）按 Item → 以自机为圆心 `BALANCE.editClearRadius` 消弹掉道具 | `gameCombat.js`、`patterns.js clearBulletsToItems` |
-| 消弹与道具 | 每 `BALANCE.clearDropEvery` 颗被消敌弹掉 1 个道具（15% 升级 `scoreL`），每颗仍结算 `BALANCE.score.clearBullet`；场上道具 ≥`BALANCE.itemLiveCap` 时 `spawnItem` 静默丢弃 | `patterns.js`、`gameCombat.js spawnItem` |
+| 消弹与道具 | 每 `BALANCE.clearDropEvery` 颗被消敌弹掉 1 个道具（15% 升级 `scoreL`），每颗仍结算 `BALANCE.score.clearBullet`；场上道具 ≥`BALANCE.itemLiveCap` 时 `spawnItem` 静默丢弃。已消除的弹不再移动或分裂，即使寿命在同一逻辑块到期；存活弹自然到期仍可分裂 | `patterns.js`、`entities.js Bullet.update`、`gameCombat.js spawnItem` |
 | 决死窗 | 被弹进入 `BALANCE.deathBombWindow` 审核窗，窗内可 Bomb 救回，否则判 Miss；决死 Bomb 计入 `stats.deathbombs` | `gameCombat.js hitPlayer/miss` |
 | 屏外剔除 | 敌弹出生 `cullGrace=0.08s` 内不剔除；速度仍指向场内时保留（回场弹/雨弹第一帧不消失）；敌方激光未传 `life` 时不按时间销毁，只靠出屏 | `entities.js Bullet.update/_cullAllowed` |
 | Unstable | 章节 `unstable: true` 时从 `UNSTABLE_POOL` 不放回抽取并合并：后三面（A/B 4–6 面）与 EX 叠 2–3 个，其余 1 个；实时生效 `atkMul/scoreMul/fog/noBomb/bombCost`，负面效果在章 NMNB 结算按 `compMul` 补偿 | `config.js`、`chapterFlow.js startChapter` |
-| Combo | 击破 +1、窗口 `BALANCE.combo.window`；实时得分 ×(1+`BALANCE.combo.perPercent`×combo)（每连击按 `BALANCE.combo.perPercent` 加成），只乘实时得分、不计入 `baseScore`；版面与 HUD 同显连击/倍率/剩余窗口 | `gameCombat.js addScore`、`gameDraw.js`、`hud.js` |
-| 续关 | 每次 Game Over 先过成绩排行；`continuesLeft=BALANCE.continue.max`（练习/Nomiss 除外）时可「继续」：残机/Bomb=`BALANCE.continue.lives/bombs`、`score/baseScore` 清零（hiscore 保留）、排行榜标「续」、`game.recording=false` 不再录像 | `chapterFlow.js finalizeGameOver`、`gameOverlay.js` |
+| Combo | 击破 +1、窗口 `BALANCE.combo.window`；实时得分 ×(1+`BALANCE.combo.perPercent`×combo)（每连击按 `BALANCE.combo.perPercent` 加成），只乘实时得分、不计入 `baseScore`；Perfect 的基础分奖励按本章不含 Combo 的基础分增量计算，显示分奖励仍按实时章分计算；版面与 HUD 同显连击/倍率/剩余窗口 | `gameCombat.js addScore`、`chapterFlow.js finishChapter`、`gameDraw.js`、`hud.js` |
+| 续关 | 每次 Game Over 先过成绩排行；`continuesLeft=BALANCE.continue.max`（练习/Nomiss 除外）时可「继续」：残机/Bomb=`BALANCE.continue.lives/bombs`、`score/baseScore/extendCount` 清零（Extend 从首门槛重计，hiscore 保留）、排行榜标「续」、`game.recording=false` 不再录像 | `Game.continueRun`、`chapterFlow.js finalizeGameOver` |
 | 默认资源 | 开局残机/Bomb 与上限由 `BALANCE.startLives/startBombs/maxLives/maxBombs` 决定；Stage Select 全开放不锁关 | `config.js`、`game.js` |
-| Nomiss | `miss()` 被 `nomissRestart` 劫持：不扣残机、不 Game Over，回滚进章快照（分数/资源/combo/edit/Unstable）并回带 BGM，重开当前章；生命道具禁用；进度写 `gunwei_nomiss_progress`；不录像、不入榜 | `gameCombat.js nomissRestart`、`chapterFlow.js startChapter` |
+| Nomiss | `miss()` 返回重开请求，由 `chapterFlow.applyCombatResult` 回滚进章快照、回带 BGM 并重开，不扣残机或 Game Over；旧战斗帧立即退出，不消费新尝试资源；生命道具禁用；进度写 `gunwei_nomiss_progress`；不录像、不入榜 | `gameCombat.js miss`、`chapterFlow.js applyCombatResult/startChapter` |
 | 排行榜条目 | 条目含 `score`、`duration`（秒）、`furthestChapterId`、`stageReached`（`chapterLabel.js` 从章节数据生成）、`continued`、`cheat`；练习/Nomiss 不入榜 | `chapterFlow.js submitRanking`、`ranking.js` |
 
 ## 自机 / 难度
@@ -28,7 +28,7 @@
 | 常规难度 | `easy` / `normal` / `hard` / `lunatic`；中文名（这么菜啊 / 白银 / S6第一个王者 / 职业选手）与参数均以 `DIFFICULTIES` 为准 |
 | Extra 难度 | `DIFFICULTIES.extra`：参数复制 `lunatic`、文案独立；仅 `mode==='extra'`（Extra Start / Stage Select EX）可选（`startMode.js extraDifficultyIds`） |
 | 缩放字段 | 难度只缩 `bulletSpeed` / `fireInterval` / `spawnMul` / `bulletCount` / `grazeMul` / `scoreMul`；残机/Bomb/决死窗/资源掉落全难度共用 `BALANCE` |
-| 资源与敌血 | Extend/掉落见 `BALANCE.resource`；敌血写在 `js/stages/*`，经 `spawnScale.applyEnemyDifficulty` 按难度缩放（倍率见 `game.js`） |
+| 资源与敌血 | Extend/掉落见 `BALANCE.resource`；基础敌血由章节配置，同一配置不随难度变化（`Game.start` 固定 `enemyHpMul=1`）；敌机开火间隔按难度缩放 |
 
 ## 弹种
 
@@ -44,6 +44,9 @@
 - 判定半径在 `entities.js hitR()`，绘制尺寸在 `visualSize()`；视觉尺寸可大于判定，判定以 `entities.js` / `collision.js` 为准。
 - 视觉：`js/draw/bulletArt.js` 把 `assets/bullets/` 灰度 body/hi 按弹色合成（halo×弹色 → body×弹色 multiply → seal → hi screen）并缓存 sprite。20 张弹幕贴图是启动必需素材：任一预载失败即启动失败（报错 + 重新加载），无程序化回退。视觉细节见 [ui-visual.md](./ui-visual.md)。
 - 运动修饰符：`spin` / `accel` / `gravity` / `homing` 为持续性；可传 `tSpin` / `tAccel` / `tGravity` / `tHoming`（秒）限定时长，不传 = 永久，到期自动清除（`entities.js _tickMods`）。
+- `onSplitAtY` 是场内高度分裂条件：存活母弹穿越该高度才分裂，主动清除、出屏和寿命销毁不触发它；第 113 章使用 `y=400`，不因难度速度变化而丢失分裂。没有该条件的存活弹仍按原寿命回调。
+- `spawnCrossFall` 用 `lanes` 表示基数；`spawnAimed` 的扇形基角与发数奇偶分开表达，显式 `baseAngle` 同样适用于奇/偶扇形。固定结构与发数缩放契约见 `patterns.js`。
+- 第 83 章交叉落弹的基数为五列；第一面 Alice 末卡左右交替；第 128 章五种候选弹包含 `large`。对应出弹与第 113 章分裂回归见 [cases-stage-remediation.js](../test/cases-stage-remediation.js)。
 
 ## 操作
 

@@ -1,25 +1,18 @@
 import {
-  LOGICAL_W, PLAYER_DEFS, BALANCE,
+  LOGICAL_W, PLAYER_DEFS, BALANCE, REPLAY_VERSION,
   getDifficulty,
 } from './config.js';
 import { Player } from './entities.js';
-import { drawGameFrame, drawFps } from './gameDraw.js';
+import { drawGameFrame } from './gameDraw.js';
 import {
-  bindOverlayClicks, hideOverlay, openPause, openResult, showOverlay,
-  handleOverlayInput,
+  bindOverlayClicks, hideOverlay, openPause, showOverlay, handleOverlayInput,
 } from './gameOverlay.js';
 import {
-  startChapter, softClearForNextChapter, openDialogue, showDialogueLine,
-  advanceDialogue, finishChapter, scheduleAdvance, cancelAdvance, tickAdvance,
-  nextChapterOrEnd, skipToValidChapter, afterStage3, enterRouteSelect,
-  chooseRoute, jumpToStage, setEndingCinematic, showEnding, gameOver, gameClear,
-  wrapWaveFn,
+  startChapter, advanceCombat, advanceDialogue, finishChapter, cancelAdvance, tickAdvance,
+  chooseRoute, setEndingCinematic, gameClear, showDialogueLine,
 } from './chapterFlow.js';
 import {
-  updateCombat, updateStageTransit, bulletsToPointsAndAttract,
-  tickChapterBanner, tryBomb, miss, hitPlayer, collectItem, addScore,
-  checkExtend, flashMsg, defaultKillDrop, isLastLetterOfStage,
-  letterProgressInStage, grantLetterResource, spawnItem, burst,
+  updateStageTransit, addScore, spawnItem,
 } from './gameCombat.js';
 import { buildChapterList } from './stages/index.js';
 import { getDialogues } from './dialogue.js';
@@ -29,14 +22,15 @@ import { withSeededRng, createRng, randomSeed } from './rng.js';
 import {
   buildReplay, validateAnyReplay, createPlayer, createReplayInput,
 } from './replay.js';
+import { REPLAY_CLEAR_COMBAT_EDGES_FLAG } from './replayCodec.js';
 import { saveReplay } from './replayStore.js';
 import { formatRunStats } from './runStats.js';
 import { handleScoreRankingKey, isScoreRankingOpen } from './scoreRanking.js';
 import { createPlayfieldBackground } from './playfieldBg.js';
 import {
-  createHudCache, updateGameHud, updateLetterHud,
+  createHudCache, updateGameHud,
 } from './hud.js';
-import { getDebugTimeScale, debugTick } from './debug.js';
+import { getDebugTimeScale, debugTick, debugAffectsGameplay } from './debug.js';
 import { applyEnemyDifficulty, applyEnemyBulletDifficulty } from './spawnScale.js';
 import { purgeDeadBullets, releaseBulletList } from './bulletPool.js';
 import { releaseParticleList, releaseParticle } from './particlePool.js';
@@ -76,6 +70,7 @@ export class Game {
 
     this.running = false;
     this.paused = false;
+    this._orientationBlocked = false;
     this.mode = 'story'; // story | practice | stage | extra | nomiss
     this.raf = 0;
     this.lastT = 0;
@@ -109,6 +104,7 @@ export class Game {
     this._replaySeed = null;
     this._rngNext = null;         // 种子 PRNG 的 next（null=Math.random）
     this._recordFrames = [];      // [{s, i}] 原始帧缓冲
+    this._recordClearCombatEdges = false;
     this._startChapterId = null;  // 录像头部：本局起始章节 id
     this._startLives = null;      // 录像头部：起始残机（practice 自定义）
     this.realInput = input;       // 真实输入（回放控制键用）
@@ -116,6 +112,7 @@ export class Game {
     this._replayPlayer = null;
     this._replayFast = false;
     this._replayDone = false;
+    this._replayRun = null;       // 异步保存只更新发起对局的状态
     this._replaySaved = false;    // 本局录像已保存（防重复保存）
     this._replaySaving = false;   // 保存进行中（防连点）
 
@@ -203,6 +200,27 @@ export class Game {
     }
   }
 
+  /** 竖屏门禁是运行许可；已完成的首次揭示也不能绕过它。 */
+  setOrientationBlocked(blocked) {
+    const wasBlocked = this._orientationBlocked;
+    this._orientationBlocked = !!blocked;
+    if (!this._orientationBlocked) {
+      if (wasBlocked) this.realInput._releaseTransientInput?.();
+      return;
+    }
+    this.realInput._releaseTransientInput?.();
+    if (this._combatEdges) {
+      if (this.recording && (this._combatEdges.bomb || this._combatEdges.item)) {
+        this._recordClearCombatEdges = true;
+      }
+      clearCombatEdges(this._combatEdges);
+    }
+    if (this.el?.screenGame?.classList.contains('active') && !this.replaying
+      && !this.overlayMode && ['playing', 'dialogue', 'stageTransit'].includes(this.state)) {
+      openPause(this);
+    }
+  }
+
   start(opts, { deferLoop = false } = {}) {
     const {
       playerId = 'yinquan',
@@ -217,9 +235,9 @@ export class Game {
 
     this.replaying = !!replay;
     this.replay = replay || null;
-    this.recording = !this.replaying;   // 普通对局常驻缓冲；回放不录制
-    if (mode === 'nomiss') this.recording = false; // Nomiss 全程不录制录像
+    this.recording = !this.replaying && mode !== 'nomiss' && !debugAffectsGameplay();
     this._recordFrames = [];
+    this._recordClearCombatEdges = false;
     /** A6 消弹掉道具配额计数（每局重置） */
     this._clearDropAcc = 0;
     /** 本局是否在关闭移动端限速后实际触屏拖动过（作弊标记） */
@@ -230,6 +248,7 @@ export class Game {
     this._letterLogEntry = null;
     this._replayDone = false;
     this._replayFast = false;
+    this._replayRun = {};
     this._replaySaved = false;
     this._replaySaving = false;
     this._startChapterId = startId;
@@ -248,7 +267,7 @@ export class Game {
       this._replayInput.keys = replay.keys ? { ...replay.keys } : { shot: 'KeyZ', bomb: 'KeyX', item: 'KeyC' };
       this._replayInput.shotToggleMode = !!replay.shotToggleMode;
       this.input = this._replayInput;
-      this._replayPlayer = createPlayer(replay.frames, { keys: replay.keys });
+      this._replayPlayer = createPlayer(replay.frames, { keys: this._replayInput.keys });
     } else {
       this.input = this.realInput;
     }
@@ -308,10 +327,6 @@ export class Game {
 
     this.bossRef = null;
     this.waveFn = null;
-    this.waveTimer = 0;
-    this.waveCount = 0;
-    this.rainT = 0;
-    this.laserT = 0;
 
     this.chapterIndex = this._indexForChapterId(startId);
     this.furthestChapterId = 0;
@@ -377,6 +392,7 @@ export class Game {
     );
     this.audio.ensure();
     withSeededRng(() => startChapter(this), this._rngNext);
+    this.setOrientationBlocked(this._orientationBlocked);
     this.lastT = performance.now();
     this._fpsBankMs = 0;
     this._lastDrawT = 0;
@@ -389,6 +405,8 @@ export class Game {
       this.running = false;
       drawGameFrame(this);
       return () => {
+        // 揭幕期间舞台失败已经触发 stop，不能从延迟回调重启循环。
+        if (this.playBg.failed) return;
         this.input.resetShotLatch();
         this.realInput.endFrame();
         this.lastT = performance.now();
@@ -405,11 +423,7 @@ export class Game {
    */
   spawnEnemy(e) {
     applyEnemyDifficulty(e, this.enemyHpMul, this.fireIntervalMul);
-    if (this.state === 'playing') {
-      this._hadWaveEnemySpawn = true;
-      this.wavesExhausted = false;
-      this._dryWaveTicks = 0;
-    }
+    if (this.state === 'playing') this.wavesExhausted = false;
     this.enemies.push(e);
     return e;
   }
@@ -436,6 +450,88 @@ export class Game {
 
   spawnItem(x, y, kind = 'score') {
     spawnItem(this, x, y, kind);
+  }
+
+  /** 续关以一次对局动作重置记分游标及资源，不让弹层直接推进章节。 */
+  continueRun() {
+    if (this.replaying || this.overlayMode !== 'result' || this.continuesLeft <= 0
+      || this.mode === 'practice' || this.mode === 'nomiss') return;
+    this.score = 0;
+    this.baseScore = 0;
+    this.extendCount = 0;
+    this.continuesLeft--;
+    this.continuesUsed++;
+    this.disableRecording();
+    hideOverlay(this);
+    this.player.lives = BALANCE.continue.lives;
+    this.player.bombs = BALANCE.continue.bombs;
+    this.player.resetPos();
+    this.state = 'playing';
+    startChapter(this);
+  }
+
+  togglePause() {
+    if (!this.running || this.replaying || this._orientationBlocked) return;
+    if (this.overlayMode === 'pause') handleOverlayInput(this, true);
+    else if (!this.overlayMode) openPause(this);
+  }
+
+  /** 改变模拟后，该局永远不再进入普通录像保存路径。 */
+  disableRecording() {
+    this.recording = false;
+    this._recordFrames.length = 0;
+    this._replayRun = null;
+    this.el?.overlayActions?.querySelector('[data-overlay="save-replay"]')?.classList.add('hidden');
+  }
+
+  jumpChapter(id, { restart = false } = {}) {
+    if (this.replaying || !this.chapterIndexById.has(id)) return false;
+    if (restart || !this.running) {
+      const route = this.routeChoice;
+      this.ui?.showGame?.();
+      this.start({ playerId: this.playerId || 'yinquan', startChapter: id,
+        mode: this.mode || 'stage', difficulty: this.difficultyId || 'normal',
+        unstable: this.practiceUnstable !== false });
+      if (route) this.routeChoice = route;
+    } else {
+      cancelAdvance(this);
+      this.chapterIndex = this.chapterIndexById.get(id);
+      startChapter(this);
+    }
+    this.disableRecording();
+    return true;
+  }
+
+  completeChapter() {
+    if (!this.running || this.replaying || this.chapterDone) return;
+    this.disableRecording();
+    finishChapter(this, true);
+  }
+
+  nextChapter() {
+    if (!this.running || this.replaying) return false;
+    this.disableRecording();
+    cancelAdvance(this);
+    this.chapterIndex++;
+    if (this.chapterIndex >= this.chapters.length) gameClear(this);
+    else startChapter(this);
+    return true;
+  }
+
+  selectRoute(route) {
+    if (this.replaying) return false;
+    this.disableRecording();
+    if (this.state === 'routeSelect') chooseRoute(this, route);
+    else this.routeChoice = route;
+    return true;
+  }
+
+  skipDialogue() {
+    if (this.replaying || this.state !== 'dialogue') return false;
+    this.disableRecording();
+    this.dialogueIdx = this.dialogueQueue.length;
+    showDialogueLine(this);
+    return true;
   }
 
   /** 敌机等：swap-remove 删 dead（O(n)，无中间 splice） */
@@ -479,7 +575,14 @@ export class Game {
 
   stop() {
     this.running = false;
+    this._replayRun = null;
+    this._recordClearCombatEdges = false;
+    this._replaySaved = false;
+    this._replaySaving = false;
     this.input.resetShotLatch();
+    this.input = this.realInput;
+    this.replaying = false;
+    this.recording = false;
     this.realInput._releaseTransientInput?.();
     cancelAdvance(this);
     setEndingCinematic(this, false);
@@ -501,6 +604,12 @@ export class Game {
     if (!this.lastT) this.lastT = t;
     const elapsedMs = Math.max(0, t - this.lastT);
     this.lastT = t;
+    if (this._orientationBlocked) {
+      this._fpsBankMs = 0;
+      this.input.endFrame();
+      this.realInput.endFrame();
+      return;
+    }
 
     // ---- 逻辑：固定 60Hz 步进（与显示器刷新无关）----
     const LOGIC_FRAME_MS = 1000 / 60;
@@ -584,7 +693,7 @@ export class Game {
   _runLogicBlock(steps, snap) {
     let dt = (1 / 60) * steps;
     if (!this.replaying) {
-      const dbgScale = getDebugTimeScale();
+      const dbgScale = getDebugTimeScale(this);
       if (dbgScale !== 1) {
         dt *= dbgScale;
         const capDt = 0.05 * Math.max(1, dbgScale);
@@ -595,6 +704,9 @@ export class Game {
     let recSnap = null;
     if (this.replaying) {
       this.input.set(snap);
+      if (this.replay?.version === REPLAY_VERSION && snap?.clearCombatEdges) {
+        clearCombatEdges(this._combatEdges);
+      }
     } else {
       recSnap = this.input.recordSnapshot();
     }
@@ -618,21 +730,16 @@ export class Game {
           if (this.state === 'stageTransit' && !this.paused) {
             updateStageTransit(this, dt);
           } else if (this.state === 'playing' && !this.paused) {
-            updateCombat(this, dt);
+            advanceCombat(this, dt);
           }
         }
       }, this._rngNext);
 
-      debugTick();
-      try {
-        const bgMul = this.paused ? 0
-          : this.state === 'dialogue' || this.state === 'stageTransit' ? 0.35
-            : 1;
-        this.playBg?.update(dt * bgMul);
-        this.background?.setTendency(this.totalTendency);
-      } catch (err) {
-        console.error('[game bg]', err);
-      }
+      debugTick(this);
+      const bgMul = this.paused ? 0
+        : this.state === 'dialogue' || this.state === 'stageTransit' ? 0.35
+          : 1;
+      this.playBg?.update(dt * bgMul);
     } finally {
       // 仅逻辑块清边沿；失败也必须清，否则 justPressed 卡死 → 暂停连闪
       this.input.endFrame();
@@ -641,9 +748,13 @@ export class Game {
     // 限速关闭时只要真实触屏拖动过，整局即带作弊标记（回放/排行展示）
     if (!this.replaying && this.realInput.mobileCheat) this._mobileCheat = true;
 
-    // 录制：本逻辑块确实推进了游戏流程（含对话/选线/死亡/取消暂停）
+    // 暂停期间会丢弃停帧边沿；v3 在下一有效逻辑块记录这一语义，而不推进暂停时间。
     if (this.recording && !this.replaying && wasPlaying) {
-      if (Array.isArray(recSnap)) recSnap[0] = steps;
+      if (Array.isArray(recSnap)) {
+        recSnap[0] = steps;
+        if (this._recordClearCombatEdges) recSnap[3] |= REPLAY_CLEAR_COMBAT_EDGES_FLAG;
+      }
+      this._recordClearCombatEdges = false;
       this._recordFrames.push({ s: steps, i: recSnap });
     }
   }
@@ -736,6 +847,7 @@ export class Game {
     if (this._replaySaved) return { ok: false, reason: 'saved' };
     if (this._replaySaving) return { ok: false, reason: 'saving' };
     if (!this._recordFrames.length) return { ok: false, reason: 'empty' };
+    const replayRun = this._replayRun;
     const ch = this.chapters[this.chapterIndex];
     const mobileCheat = !!this._mobileCheat || !!this.realInput.mobileCheat;
     const replay = buildReplay({
@@ -768,19 +880,24 @@ export class Game {
     this._replaySaving = true;
     try {
       await saveReplay(replay);
-      this._replaySaved = true;
+      if (this._replayRun === replayRun) this._replaySaved = true;
       return { ok: true, replayId: replay.replayId };
     } catch (e) {
       console.error('[replay save]', e);
       return { ok: false, reason: 'store' };
     } finally {
-      this._replaySaving = false;
+      if (this._replayRun === replayRun) this._replaySaving = false;
     }
   }
 
   _handleGlobalInput() {
     // 非对局态丢弃未消费的停帧边沿，避免暂停/离开后恢复时误触发
-    if (this.state !== 'playing' || this.paused) clearCombatEdges(this._combatEdges);
+    if (this.state !== 'playing' || this.paused) {
+      if (this.paused && this.recording && (this._combatEdges.bomb || this._combatEdges.item)) {
+        this._recordClearCombatEdges = true;
+      }
+      clearCombatEdges(this._combatEdges);
+    }
 
     // 设置页等非游戏屏时不吃输入（避免 Esc 误开暂停）
     if (!this.el.screenGame.classList.contains('active')) {
@@ -845,64 +962,4 @@ export class Game {
     }
   }
 
-  /* ========== 对外 / debug / main 薄入口：由 GAME_FACADE 表统一绑定 ========== */
-}
-
-/**
- * debug / main / hud 的薄入口表：模块内已直调，这些方法只供外部兼容。
- * 新增导出只需在表中加一行，循环绑定到 Game.prototype，避免手写同名转发。
- */
-const GAME_FACADE = {
-  _startChapter: startChapter,
-  _softClearForNextChapter: softClearForNextChapter,
-  _openDialogue: openDialogue,
-  _showDialogueLine: showDialogueLine,
-  _advanceDialogue: advanceDialogue,
-  _finishChapter: finishChapter,
-  _scheduleAdvance: scheduleAdvance,
-  _cancelAdvance: cancelAdvance,
-  _tickAdvance: tickAdvance,
-  _nextChapterOrEnd: nextChapterOrEnd,
-  _skipToValidChapter: skipToValidChapter,
-  _afterStage3: afterStage3,
-  _enterRouteSelect: enterRouteSelect,
-  _chooseRoute: chooseRoute,
-  _jumpToStage: jumpToStage,
-  _setEndingCinematic: setEndingCinematic,
-  _showEnding: showEnding,
-  _gameOver: gameOver,
-  _gameClear: gameClear,
-  _wrapWaveFn: wrapWaveFn,
-  _bulletsToPointsAndAttract: bulletsToPointsAndAttract,
-  _updateStageTransit: updateStageTransit,
-  _update: updateCombat,
-  _tickChapterBanner: tickChapterBanner,
-  _tryBomb: tryBomb,
-  _miss: miss,
-  _hitPlayer: hitPlayer,
-  _collectItem: collectItem,
-  _checkExtend: checkExtend,
-  _flashMsg: flashMsg,
-  _defaultKillDrop: defaultKillDrop,
-  _isLastLetterOfStage: isLastLetterOfStage,
-  _letterProgressInStage: letterProgressInStage,
-  _grantLetterResource: grantLetterResource,
-  _burst: burst,
-  _hideOverlay: hideOverlay,
-  _openPause: openPause,
-  _openResult: openResult,
-  _updateLetterHud: updateLetterHud,
-  _updateHUD: updateGameHud,
-  _draw: drawGameFrame,
-  _drawFps: drawFps,
-};
-
-for (const [name, fn] of Object.entries(GAME_FACADE)) {
-  Object.defineProperty(Game.prototype, name, {
-    value: function facade(...args) {
-      return fn(this, ...args);
-    },
-    writable: true,
-    configurable: true,
-  });
 }

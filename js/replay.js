@@ -48,7 +48,7 @@ function sameSnap(a, b) {
 
 /**
  * 原始帧 [{s,i}] → RLE runs [[n,s,i], ...]（连续相同 (s,i) 合并）。
- * i 为紧凑数组（v2）或旧对象快照（v1，冻结）。
+ * i 为紧凑数组（v2/v3）或旧对象快照（v1，冻结）。
  */
 export function encodeRuns(frames) {
   const runs = [];
@@ -65,7 +65,7 @@ export function encodeRuns(frames) {
 /**
  * RLE runs → 顺序播放游标。不修改传入的 runs（录像对象会被重复校验/重开）。
  * @param {Array} runs
- * @param {{ keys?: object }} [opts] v2 需要键位表解码
+ * @param {{ keys?: object }} [opts] v2/v3 需要键位表解码
  */
 export function createPlayer(runs, { keys = {} } = {}) {
   let run = 0;
@@ -121,6 +121,16 @@ const REPLAY_MODES = new Set(['story', 'practice', 'stage', 'extra', 'nomiss']);
 /** 单条 RLE run 的帧数上限：正常 60fps 录像远小于此，用于拒绝手写的超大 count */
 const MAX_FRAME_RUN_COUNT = 1_000_000;
 
+/** 列表与导入共用：Letter 元数据必须能安全显示。 */
+export function validReplayLetters(entries) {
+  return Array.isArray(entries) && entries.every((entry) => entry && typeof entry === 'object'
+    && !Array.isArray(entry) && Number.isSafeInteger(entry.chapterId) && entry.chapterId > 0
+    && (entry.name === undefined || typeof entry.name === 'string')
+    && (entry.attempts === undefined || (Number.isSafeInteger(entry.attempts) && entry.attempts >= 0))
+    && (entry.captures === undefined || (Number.isSafeInteger(entry.captures) && entry.captures >= 0))
+    && (entry.bestTimeSec == null || (Number.isFinite(entry.bestTimeSec) && entry.bestTimeSec >= 0)));
+}
+
 /**
  * 录像头契约：导入/播放前必须校验，坏文件不得进入回放（playerId/difficultyId
  * 会直接影响玩家与难度创建；startChapter 越界会静默落到第 1 章）。
@@ -129,6 +139,11 @@ const MAX_FRAME_RUN_COUNT = 1_000_000;
 function hasValidReplayHeader(data) {
   if (!data || typeof data !== 'object') return false;
   const has = (obj, key) => Object.prototype.hasOwnProperty.call(obj, key);
+  if (data.keys !== undefined && (!data.keys || typeof data.keys !== 'object'
+    || Array.isArray(data.keys) || !['shot', 'bomb', 'item'].every(
+      key => typeof data.keys[key] === 'string' && data.keys[key].length > 0))) return false;
+  if (data.endState != null && (typeof data.endState !== 'object' || Array.isArray(data.endState))) return false;
+  if (data.endState?.letters !== undefined && !validReplayLetters(data.endState.letters)) return false;
   return typeof data.playerId === 'string' && has(PLAYER_DEFS, data.playerId)
     && typeof data.difficultyId === 'string' && has(DIFFICULTIES, data.difficultyId)
     && REPLAY_MODES.has(data.mode)
@@ -136,11 +151,11 @@ function hasValidReplayHeader(data) {
 }
 
 /**
- * 当前格式（v2）校验。
+ * 紧凑格式（v2/v3）校验；旧 v2 不会自动补出当年未记录的暂停事件。
  * @param {object} data
  */
 export function validateReplay(data) {
-  if (!(data && data.version === REPLAY_VERSION && Array.isArray(data.frames)
+  if (!(data && (data.version === 2 || data.version === REPLAY_VERSION) && Array.isArray(data.frames)
     && data.seed != null && hasValidReplayHeader(data))) {
     return false;
   }
@@ -161,7 +176,7 @@ export function validateReplay(data) {
  * @deprecated 旧录像只保证可读可播，不随新功能更新。
  */
 export function validateLegacyReplay(data) {
-  if (!(data && REPLAY_LEGACY_VERSIONS.includes(replayVersionOf(data))
+  if (!(data && replayVersionOf(data) === 1
     && Array.isArray(data.frames) && data.seed != null && hasValidReplayHeader(data))) {
     return false;
   }
@@ -182,7 +197,8 @@ export function validateLegacyReplay(data) {
 
 /** 任一新旧格式均可播放 */
 export function validateAnyReplay(data) {
-  return replayVersionOf(data) === REPLAY_VERSION
+  const version = replayVersionOf(data);
+  return version === 2 || version === REPLAY_VERSION
     ? validateReplay(data)
     : validateLegacyReplay(data);
 }

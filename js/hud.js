@@ -269,9 +269,8 @@ export function updateLetterHud(game) {
   const ch = game.chapters[game.chapterIndex];
   const tLeft = Math.max(0, game.letterTimeLeft);
 
-  if (el.letterRemain && ch) {
-    // 经 Game 薄入口，避免 hud ↔ gameCombat 循环依赖
-    const { idx, total, remain } = game._letterProgressInStage(ch);
+  if (el.letterRemain && ch && game.letterProgress) {
+    const { idx, total, remain } = game.letterProgress;
     const text = total > 0 ? `LETTER ${idx}/${total} · 剩余 ${remain}` : '';
     setText(el.letterRemain, text, 'letterRemain', cache);
   }
