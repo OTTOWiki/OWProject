@@ -8,7 +8,7 @@
 1. **禁止直推 `main`**：一律功能分支 + Pull Request；本地 commit 不等于获准推送/合并。
 2. **文档只写当前事实与可执行契约**：禁历史叙述、变更过程、「之前/改为/用户要求」、Agent 修改痕迹。
 3. **本文件只放通用基线与路由**：领域规则写进对应 `docs/` 文档；未被明确要求不得向本文件追加内容。
-4. **本机信息不进仓库文档**：本机路径、环境变量、MCP/工具配置、本地证据/参考图目录只允许出现在 `docs/local-environment.md` 并标 ⚠️。
+4. **仓库外/未入库信息不进仓库文档**：只存在于提交者机器、未随仓库提交的路径、环境变量、工具配置、证据/参考图目录，不得写进 `docs/` 外的现行文档；必须登记时只写在 `docs/local-environment.md` 或归档证据中，标 ⚠️「未入库；clone 后不存在」，不得当作依赖（定义见 [`docs/README.md`](docs/README.md) 信息红线）。
 5. **玩家可见文案不写版本说明/修复列表/PR 摘要**：这类内容只进 Git、文档、发布说明。
 6. 不引入打包器、框架、运行时 npm 依赖。
 
@@ -22,7 +22,7 @@
 | `js/bg3d/**`、`js/bg/**`、`js/backgrounds/**`、`js/bgModes.js`、`js/playfieldBg.js` | [`docs/level-backgrounds.md`](docs/level-backgrounds.md) |
 | 运行、调试、测试、E2E、CI、新增用例 | [`docs/testing.md`](docs/testing.md) |
 | 分支/PR/提交/发版/hooks | [`CONTRIBUTING.md`](CONTRIBUTING.md)（版本字段语义见 architecture） |
-| 本机环境、外部素材来源、本地证据 | [`docs/local-environment.md`](docs/local-environment.md)（⚠️ 非规格） |
+| 仓库外引用/原提交者环境（⚠️ 未入库） | [`docs/local-environment.md`](docs/local-environment.md)（⚠️ 非规格） |
 | 文档边界与索引 | [`docs/README.md`](docs/README.md) |
 
 ## 变更路径 → 最小验证 / 文档动作

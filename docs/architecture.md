@@ -12,7 +12,7 @@
 - **移动端仅横屏**：竖屏显示全屏旋转引导 `#rotate-gate`；进行中的对局先暂停，不提供竖屏战斗版面。横屏中央版面优先利用可用宽高，右侧 HUD 固定完整显示、不内部滚动；低速/Item/Bomb/暂停操作条位于 HUD 下方，不占用版面。横屏 ≤1100px 固定两区（版面 + HUD）；仅 `min-width:1101px` 桌面宽屏恢复三栏。0.5 视口使 CSS 尺寸翻倍后，宽屏触屏（`pointer: coarse` + `min-aspect-ratio: 2/1`）保留三栏/左侧标题但启用紧凑 HUD。移动端版面向下预留 24px 给 ENEMY 标记，避免 `.game-layout` 的 overflow 裁掉版面下标。
 - 版面画布无 CSS 边框，装饰由外围容器承载；Letter 卡是版面内右上角叠加层，不占用版面布局；Boss 标记贴底边。HUD 详情用原生 `details.open`，横屏始终展开，不依赖 `::details-content`。
 - 触屏选择屏（模式/难度/自机）：coarse pointer 下两段式——轻点未选项只切换焦点，再点选中项确认；左上角固定返回键，保证所有难度/模式可触达。
-- 菜单按住方向键由 `config.MENU_REPEAT`（350ms 首延迟 / 80ms 间隔）驱动，与系统键盘连发无关；确认/返回/删除始终边沿触发，设置屏左右调值不自动重复。
+- 菜单按住方向键由 `config.MENU_REPEAT` 驱动（首延迟/间隔见 config），与系统键盘连发无关；确认/返回/删除始终边沿触发，设置屏左右调值不自动重复。
 - 视觉呈现细节（布局断点长什么样、动画时长）见 [ui-visual.md](./ui-visual.md)。
 
 ## 目录（要点）
@@ -107,14 +107,14 @@ docs/                       # 文档索引、现行契约、归档（非运行�
 **`Game.mode`**：`story` | `practice` | `stage` | `extra` | `nomiss`。入口策略见 `startMode.js`（Stage Select 进 EX / 主菜单 Extra Start → `extra`）。
 
 - **Nomiss**：Start Game 后先选普通模式 / Nomiss，再选难度与自机；有 `gunwei_nomiss_progress` 时从保存的下一章续接，否则从第 1 章开始。被弹不扣残机不 Game Over，回滚进章快照重开当前章；禁录像、进度持久化、仅暂停结算或结局结算，不入榜。
-- **练习模式**：难度用内联标签选择（`DIFFICULTIES`），关卡用标签单选（11 组，按 `stageSelectEntries` 分组），章节列表只显示当前关卡的章节（`practiceChapterGroups`）；记住上次选择（`gunwei_practice`）；不经难度页，直接选自机。
+- **练习模式**：难度用内联标签选择（`DIFFICULTIES`），关卡用标签单选（按 `stageSelectEntries` 分组），章节列表只显示当前关卡的章节（`practiceChapterGroups`）；记住上次选择（`gunwei_practice`）；不经难度页，直接选自机。
 - **录像回放**：`Game.replaying` 标志（不是 `mode`/`state`）；回放复用同一状态机，输入来自录像快照、随机数来自录像头种子；回放期间跳过暂停/叠加层。
 - **录像格式**：`REPLAY_VERSION=2`，每帧为紧凑数组 `[steps, downMask, pressMask, flags, ...触摸坐标]`（`replayCodec.js`）；flags 位 8=触屏低速、位 9=本帧移动端限速，旧帧缺位按 false。触屏相对拖动以既有绝对目标记录；抬手后 `virtualMove` 清空；旧格式的绝对目标按旧语义回放，回放按原目标/限速语义行走，不新增帧字段。`REPLAY_LEGACY_VERSIONS=[1]` 只保留冻结的旧格式读取/播放分支，不维护。录像头携带 `mobileSpeedLimit` 与 `cheat`；`endState.letters` 携带本局 Letter 记录（章节、尝试/收取、最佳用时），列表行显示 `Letter x/y`。关闭限速并实际触屏拖动的对局在录像与排行榜标「作弊」。导入/播放前校验录像契约：`playerId` ∈ `PLAYER_DEFS`、`difficultyId` ∈ `DIFFICULTIES`、`mode` 合法、`startChapter` 为正整数，每帧 `steps≥1`、RLE `count≥1` 且不超过上限；坏文件在录像屏报错，不进入回放。
 
 ## 章节流
 
 1. 前三面：章节 id **1–22**
-2. 3 面后：|倾向| ≥ `BALANCE.tendencyThreshold`（70）进 A/B；否则巡查 **23–24**
+2. 3 面后：|倾向| ≥ `BALANCE.tendencyThreshold` 进 A/B；否则巡查 **23–24**
 3. 拦截胜 → `routeSelect` 手选 A/B
 4. A 线（门百梁 → 对手 → 一美个）/ B 线（赌人 → 棍电 → 拉斯特）→ 对应结局；**EX** 自 id **129**
 5. 每面多 mid + midboss + 多 Letter（中立拦截 23–24 例外：仅 2 个 Letter Boss，无道中）；以 `js/stages/` 为准
@@ -149,7 +149,7 @@ docs/                       # 文档索引、现行契约、归档（非运行�
 | 字段 | 含义 |
 |------|------|
 | `VERSION` | 构建号（自然数，pre-commit +1） |
-| `VERSION_NAME` | 展示语义段（以 `js/version.js` 为准，现值 `0.5.0`） |
+| `VERSION_NAME` | 展示语义段（以 `js/version.js` 为准） |
 | `DEPLOY_GIT_HASH` | 仓库恒 `''`；CF 构建注入 |
 | `VERSION_LABEL` | 有 hash → `v{NAME}.{hash}`，否则 `v{NAME}` |
 

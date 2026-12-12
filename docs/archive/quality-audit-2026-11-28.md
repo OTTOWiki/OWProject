@@ -1,13 +1,13 @@
 # 全仓质量审计报告（2026-11-28）— 已归档
 
-> **状态：已归档（2026-12-05）** — 一次性审计报告，49 项发现未排期，**不是现行规格**；基线 `main` @ `aa3228c`（VERSION 295 / VERSION_NAME `0.5.0`），审计后 `main` 已前进多个提交，开工前须按当前 `main` 复核。分诊后的任务按 [`../README.md`](../README.md) 维护规则落到现行文档或新方案。 ⚠️ 本文含仅本机可复现的调研/实测信息，非仓库可复现（见 [`../local-environment.md`](../local-environment.md)）。
+> **状态：已归档（2026-12-05）** — 一次性审计报告，49 项发现未排期，**不是现行规格**；基线 `main` @ `aa3228c`（VERSION 295 / VERSION_NAME `0.5.0`），审计后 `main` 已前进多个提交，开工前须按当前 `main` 复核。分诊后的任务按 [`../README.md`](../README.md) 维护规则落到现行文档或新方案。 ⚠️ 本文含仅原提交者机器可复现的调研/实测信息（未入库；clone 后不存在）（见 [`../local-environment.md`](../local-environment.md)）。
 
 - 日期：2026-11-28
 - 基线：`main` @ `aa3228c`（VERSION 295 / VERSION_NAME `0.5.0`）
 - 范围：整个仓库（332 个跟踪文件，约 45.4k 行 JS）；未限定模块
 - 方法：核心路径逐行阅读 + 3 个并行只读深审（渲染/UI/测试与 CI）+ 章节与资源数据程序化校验 + `npm test` + **Android WebView 实机运行（WebViewProbe）**
 - ⚠️ 性质：一次性审计报告，**不修改任何运行时代码**。本次落盘仅新增本文件与 `.local-evidence/ponytail-audit-20261128/` 下的运行截图证据。
-- ⚠️ 测试基线：`npm test` **205/205 pass**（本机 bun 可用，`test/run-tests.mjs` 实际走 `bun test`；Node 26 路径同样可运行）。
+- ⚠️ 测试基线：`npm test` **205/205 pass**（原提交者机器 bun 可用，`test/run-tests.mjs` 实际走 `bun test`；Node 26 路径同样可运行）。
 
 ## 这个仓库是什么
 
@@ -157,7 +157,7 @@
 
 ## 未检查 / 边界
 
-- ⚠️ 未跑 Playwright e2e（本机无 Chromium；e2e 结果来自代码审查，结论 #7/#17 未实测）。
+- ⚠️ 未跑 Playwright e2e（原提交者机器无 Chromium；e2e 结果来自代码审查，结论 #7/#17 未实测）。
 - 未逐行审计 202 个章节脚本：只做了数据校验（id 唯一且 1–202 / EX 129–202、music/bg/stage 映射全部可解析、每种 stage 的 mid/boss 模式齐全）与 `_shared`/`archetypes`/`ex_shared` 通用层；各章逐帧弹幕逻辑未审。
 - 未细读：`js/bg/atoms.js`（891 行）、大部分 `js/bg3d/scenes/*` 构建器、`js/backgrounds/*`、4595 行 CSS 全文、`docs/` 既有文档、`tools/bg-assets`、`tools/to-avif*`。
 - 未验证 Cloudflare Dashboard 变量与线上 ruleset 实际配置；`/api/versions` 的线上缓存行为未实测。
@@ -172,7 +172,7 @@
 - **#6 冲突键位（已确认）**：按设置页同一条写入路径把 `{shot:'KeyZ', bomb:'KeyZ'}` 写进 `gunwei_keys` 并 `reloadKeys()` 后，一次 Z 按下同时 `shotHeld` 与 `bombPressed` 为真；350 ms 内 Bomb 4→3、射出 63 发子弹（55 普通 + Bomb 巨弹）——一次按键同时开火与消耗 Bomb。仓库内无按键冲突校验；暂停菜单改键也不会对当前局生效（`reloadKeys` 仅在下一次开局调用）。
 - **#4 后半（已确认）**：`openScoreRanking` 打开后把真实焦点放到「取消」按钮（`document.activeElement.dataset.srAction==='cancel'`），派发 Space：全局 `preventDefault` 生效，随后面板关闭并**写入** `gunwei_ranking`（score 1234）与 `gunwei_ranking_name`——键盘用户选择“取消”却保存了成绩。
 
-⚠️ 复现要点：本机为竖屏 WebView，需先 `#app.inert=false` 且隐藏 `#rotate-gate` 才能原生聚焦按钮；测试后已恢复 `app.inert` 并清理 `gunwei_keys`/`gunwei_ranking` 测试数据，WebView 已 reset、本地服务器已关闭。
+⚠️ 复现要点：原提交者机器为竖屏 WebView，需先 `#app.inert=false` 且隐藏 `#rotate-gate` 才能原生聚焦按钮；测试后已恢复 `app.inert` 并清理 `gunwei_keys`/`gunwei_ranking` 测试数据，WebView 已 reset、本地服务器已关闭。
 
 ## 第三轮：全 202 章节运行冒烟（WebViewProbe）
 
@@ -184,7 +184,7 @@
 
 ## 第四轮：渲染 / WebGL 深审增补（render-deep）
 
-⚠️ 以下为子代理只读深审、主代理逐条回源码核对后确认的增补发现（编号接续 #20）。它们同属 GPU/内存生命周期问题，会与 #1 的 2 GB 音频叠加；本机 WebView 日志中已实际出现 `THREE.WARNING: Multiple instances of Three.js being imported.` 与 renderer gone 记录，可解释部分渲染进程回收现象。数值为按纹理/RT 尺寸估算的量级，未做 GPU 显存实测。
+⚠️ 以下为子代理只读深审、主代理逐条回源码核对后确认的增补发现（编号接续 #20）。它们同属 GPU/内存生命周期问题，会与 #1 的 2 GB 音频叠加；原提交者机器 WebView 日志中已实际出现 `THREE.WARNING: Multiple instances of Three.js being imported.` 与 renderer gone 记录，可解释部分渲染进程回收现象。数值为按纹理/RT 尺寸估算的量级，未做 GPU 显存实测。
 
 21. **Must — 每次背景 mode 重建泄漏一张 1024² 阴影贴图（约 8 MB GPU）** — `js/bg3d/stage3d.js:649-655`、`js/bg3d/kit.js:587-616`
     - **这是什么**：`_clear()` 对旧灯光只调 `l.dispose?.()`；THREE 的 Light 没有 dispose，阴影 RT 由 `light.shadow.map` 持有。`atmosphere()` 每次重建都新建 hemi/amb/dir/rim 四盏灯（dir 默认 `castShadow=true`、`mapSize=1024`），而全仓库没有任何 `shadow.dispose`/`shadow.map.dispose` 调用（grep 确认）。
@@ -226,7 +226,7 @@
 
 ## 第七轮：热路径性能深审增补（hotperf-deep）
 
-⚠️ 子代理用 Node + 真实模块 + `test/mockGame.js` 模拟高密度场景（A5 mid #43 峰值约 945 发敌弹、stage-3 boss 稳态 548 发、628 发基准场景），并用 no-op 插桩 `CanvasRenderingContext2D` 量 JS/绘制调用开销；主代理回源码核对。**注意：所有数值是 JS/Canvas 调用侧成本，不含光栅化；本机为 ARM 设备，非目标手机实测。** 增补发现（编号接续）：
+⚠️ 子代理用 Node + 真实模块 + `test/mockGame.js` 模拟高密度场景（A5 mid #43 峰值约 945 发敌弹、stage-3 boss 稳态 548 发、628 发基准场景），并用 no-op 插桩 `CanvasRenderingContext2D` 量 JS/绘制调用开销；主代理回源码核对。**注意：所有数值是 JS/Canvas 调用侧成本，不含光栅化；原提交者机器为 ARM 设备，非目标手机实测。** 增补发现（编号接续）：
 
 42. **Should — 每颗 rice/talisman/laser 每帧重建模板字符串 cache key + `Map.get`** — `js/draw/bulletDraw.js:88,160,184`、`js/draw/drawUtils.js:109-114`
     - **这是什么**：`const key = \`rice|\${b.w}|\${b.h}|\${col}|\${col2}|\${grazeFx?1:0}\`` 每帧对每颗弹重新拼字符串并哈希；除 `grazeFx` 外参数对单颗弹是不变的，却每帧重算。

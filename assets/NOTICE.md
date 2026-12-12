@@ -82,14 +82,14 @@
   - **Porcelain 001** / ambientCG / CC0 1.0 / https://ambientcg.com/a/Porcelain001 / 用于 ceramic
   - **Surface Imperfections 014** / ambientCG / CC0 1.0 / https://ambientcg.com/a/SurfaceImperfections014 / 用于 glass
   - **Fabric 030** / ambientCG / CC0 1.0 / https://ambientcg.com/a/Fabric030 / 用于 fabric
-- 处理可复现：`bash tools/bg3d-textures/fetch-sources.sh`（下载 CC0 源包与许可证证据）与 `bash tools/bg3d-textures/build-textures.sh`（ImageMagick/avifenc 全量命令）；源包与许可证证据不随仓库分发（`.scratch/` 已 gitignore）。
+- 处理可复现：`bash tools/bg3d-textures/fetch-sources.sh`（下载 CC0 源包与许可证证据）与 `bash tools/bg3d-textures/build-textures.sh`（ImageMagick/avifenc 全量命令）；源包与许可证证据不随仓库分发（生成到 `.scratch/`，未入库；clone 后不存在，运行上述脚本可重新生成）。
 
 ### 弹幕贴图（写实贴图管线）
 
 - `bullets/*.avif`（20 张）：`dot` 96²、`rice` 128×256、`talisman` 160×288（+`talisman-seal`）、`medium` 128²、`large` 224²、`laser` 160×640、`shot` 128×288、`option` 96²、`bomb` 320²、`halo` 256²；每种含灰度 `body` + 灰度高光 `hi` 两层，运行时由 `js/draw/bulletArt.js` 按弹色合成（halo×弹色 → body×弹色 multiply → talisman 朱印不 tint → hi screen）。`talisman-seal.avif` 是唯一保留彩色的叠加层（朱印）。
 - 全部由下列**公有领域 / CC0** 素材经 numpy+PIL 处理（球透镜折射映射、玻璃壳菲涅尔/焦散、纸纤维与毛笔笔画提取、长曝光光带与火花叠加、金箔/金块微距的金属拉丝与各向异性反射、AVIF 编码）；**不含**从东方原作提取的游戏素材，也不含 AI 生成图。
 - `bullets/rice.avif` / `rice-hi.avif`：**抛光黄金/金属米粒**——真实金箔（Met《Rough Waves》）纵向箔纹拉丝 + USGS 金块微距碎晶亮面 + 散景灯光环境反射；锐利细长镜面高光由 hi 层承担，无中缝暗线。
-- 处理可复现：`tools/bullet-assets/fetch-sources.sh`（下载 + 许可证核验）与 `tools/bullet-assets/build-bullets.py`（numpy+PIL → avifenc）、素材清单 `tools/bullet-assets/sources.json`；源图与许可证证据不随仓库分发（`.scratch/` 已 gitignore）。
+- 处理可复现：`tools/bullet-assets/fetch-sources.sh`（下载 + 许可证核验）与 `tools/bullet-assets/build-bullets.py`（numpy+PIL → avifenc）、素材清单 `tools/bullet-assets/sources.json`；源图与许可证证据不随仓库分发（生成到 `.scratch/`，未入库；clone 后不存在，运行上述脚本可重新生成）。
 - 来源清单（`tools/bullet-assets/sources.json` 为机器可读权威）：
   - **James Webb Space Telescope NIRCam Image of the "Cosmic Cliffs" in Carina Nebula** / NASA, ESA, CSA, STScI / Public Domain（NASA Media Usage Guidelines; NASA 内容一般不受版权保护）/ https://images.nasa.gov/details/carina_nebula / 球体内部折射星云
   - **Orion Nebula in Infrared** / NASA/JPL-Caltech / Public Domain（NASA Media Usage Guidelines）/ https://images.nasa.gov/details/PIA25434 / 球体内部第二环境

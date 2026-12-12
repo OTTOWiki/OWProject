@@ -13,7 +13,7 @@
 
 | 项 | 行为 |
 |----|------|
-| 安装 | `npm run hooks:install` → 设置 `core.hooksPath=.githooks`（本机配置，每个工作副本跑一次） |
+| 安装 | `npm run hooks:install` → 设置 `core.hooksPath=.githooks`（本地 git 配置，每个工作副本跑一次） |
 | 普通 commit | pre-commit 将 `js/version.js` 的 `VERSION` +1 并入**同一次**提交 |
 | 跳过 | `git commit --no-verify` |
 | 不 +1 | `amend` / `rebase` / `merge` / `cherry-pick` / `revert` 过程中 |
@@ -44,19 +44,19 @@
 | `npm run test:syntax` | `node --check` 覆盖 `js/` `test/` `functions/` `tools/`，并校验相对 import 目标文件存在 |
 | `npm run test:bun` | 强制 `bun test test/run-bun.test.mjs` |
 | `npm run test:e2e` | Playwright e2e（`playwright.config.mjs` + `test/e2e/*.spec.js`；devDependency 仅 `@playwright/test`，不进浏览器产物） |
-| 浏览器 | serve 后打开 `/test/`：`test/index.html` → `run.js` + `cases.js`，并读取 `test-results/e2e.json` 展示 e2e 结果（`test/e2e-results.js`） |
+| 浏览器 | serve 后打开 `/test/`：`test/index.html` → `run.js` + `cases.js`，并读取 `test-results/e2e.json`（生成物；未跑 e2e 时不存在）展示 e2e 结果（`test/e2e-results.js`） |
 
-- 分文件：`test/cases-*.js` 为用例模块，`test/cases.js` 统一 import；当前 **32 个用例模块**（以 `test/cases.js` 的 import 为准），覆盖配置/弹幕/碰撞/章节/存档/录像/触控/背景/音频/性能绘制等。
+- 分文件：`test/cases-*.js` 为用例模块，`test/cases.js` 统一 import；模块清单与覆盖范围以该文件为准。
 - CLI 不 import Three；`cases-load.js` 仅浏览器动态 import 主模块；`cases-functions.js` / `cases-syntax.js` 仅 Node（浏览器不加载 `functions/` 与 `check-syntax.mjs`）。
 - E2E：`playwright.config.mjs` 单 worker、webServer `npx --yes serve . -l 3000`（`reuseExistingServer`，复用已有 3000 端口）、JSON reporter 写 `test-results/e2e.json`；spec：`test/e2e/` 下 boot / smoke / menu / game / hud / touch / mobile-landscape / replay / settings / ranking-nomiss / loading-petals（公共助手 `helpers.js`）。
-- E2E 就绪助手：可恢复资源失败时点击真实「继续进入」并等待初始化与菜单入场；核心程序失败直接抛出真实加载状态——两分支由 `boot.spec.js` 覆盖。本地首次跑 e2e 需 `npx playwright install chromium`。
+- E2E 就绪助手：可恢复资源失败时点击真实「继续进入」并等待初始化与菜单入场；核心程序失败直接抛出真实加载状态——两分支由 `boot.spec.js` 覆盖。跑 e2e 需要可用的桌面浏览器环境（首次需 `npx playwright install chromium`）；本地不具备时以 `npm test` 为验证下限，完整 E2E 以 CI 为准。
 
 ## CI
 
 | 项 | 契约 |
 |----|------|
-| 工作流 | `.github/workflows/test.yml`：两个 job — `Test`（`npm test` 逻辑，Node 26，每次 push/PR 都跑）+ `E2E`（`npm ci` + Playwright Chromium，上传 `test-results` Artifact） |
-| E2E 范围 | 普通 PR 跑必过子集 `test/e2e/boot.spec.js` + `test/e2e/game.spec.js`（约数分钟）；PR 加 `run-e2e` 标签或 `workflow_dispatch` 跑全量（约 14–16 分钟） |
+| 工作流 | `.github/workflows/test.yml`：两个 job — `Test`（`npm test` 逻辑，每次 push/PR 都跑）+ `E2E`（`npm ci` + Playwright Chromium，上传 `test-results` Artifact） |
+| E2E 范围 | 普通 PR 跑必过子集 `test/e2e/boot.spec.js` + `test/e2e/game.spec.js`；PR 加 `run-e2e` 标签或 `workflow_dispatch` 跑全量 |
 | 合并门禁 | 见 [`CONTRIBUTING.md`](../CONTRIBUTING.md)（required checks：`Test` + `E2E` + `CodeRabbit`）；逻辑加测进 `Test` job，浏览器加测进 E2E |
 | 合入 | 一律功能分支 + PR（见 [`CONTRIBUTING.md`](../CONTRIBUTING.md)），required checks 全绿才合并 |
 
