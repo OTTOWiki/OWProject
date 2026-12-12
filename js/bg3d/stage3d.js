@@ -5,7 +5,7 @@
  *         合成（ACES 色调映射 + 分级 + 色散 + 暗角 + 胶片颗粒）→ sRGB 输出。
  * 场景设计：持续深入的 3D 空间 + Billboard 绘卷 + 真 3D 物体 + 超现实构图。
  * 失败语义：构造/场景构建/后处理/贴图/运行期渲染任一失败 → throw 或 onError，
- * 由包装层（js/playfieldBg.js）报错+重试；本文件不做直出渲染、不做 2D 回退。
+ * 由包装层（js/playfieldBg.js）上报，错误界面提供重新加载。
  *
  * 设计说明：docs/level-backgrounds.md。
  */
@@ -13,8 +13,15 @@ import { getThree } from './threeLoader.js';
 import { resolveBgMode, stageForMode } from '../bgModes.js';
 import { SCENES3D } from './scenes/index.js';
 import { STAGE_PALETTES } from './palettes.js';
-import * as K from './kit.js';
+import * as geometry from './geometry.js';
+import {
+  basic, cropTexture, disposeEnvironment, disposeTextureCache, emissive, environment,
+  glass, hash01, matTexture, plateTexture, rr,
+} from './materials.js';
 import { makeCameraDirector } from './cameraDirectors.js';
+
+// builder 只拿到构图工具，不能绕过舞台的裁片登记和缓存生命周期。
+const K = Object.freeze({ ...geometry, basic, emissive, glass, hash01, rr });
 
 const W = 450;
 const H = 600;
@@ -221,6 +228,17 @@ export class PlayfieldStage3D {
       canvas, antialias: false, alpha: false, powerPreference: 'high-performance',
       preserveDrawingBuffer: false,
     });
+    this.is3D = true;
+    try {
+      this._init();
+    } catch (err) {
+      this.dispose();
+      throw err;
+    }
+  }
+
+  _init() {
+    const THREE = this.THREE;
     this.renderer.setPixelRatio(1);
     this.renderer.setSize(this._renderW, this._renderH, false);
     this.renderer.shadowMap.enabled = true;
@@ -235,7 +253,6 @@ export class PlayfieldStage3D {
     this.mode = null;
     this.stage = null;
     this.sceneReady = false;
-    this.is3D = true;
     this.t = 0;
     this.speed = 10;
     this.swayX = 0.4;
@@ -261,24 +278,25 @@ export class PlayfieldStage3D {
 
     this.onContextLost = null;
     this.onContextRestored = null;
-    /** @type {((err: Error) => void) | null} 运行期错误回调（包装层接此报错+重试） */
+    /** @type {((err: Error) => void) | null} 异步恢复失败由包装层上报 */
     this.onError = null;
     this._onLost = (e) => {
       e.preventDefault();
       this._contextLost = true;
+      this.sceneReady = false;
       this.onContextLost?.();
     };
     this._onRestored = () => {
+      if (!this.is3D || !this._contextLost) return;
       this._contextLost = false;
-      this.sceneReady = false;
       // 上下文丢失后 PMREM/IBL 的显存内容已不存在，缓存必须丢弃重建，否则光照全黑
-      try { K.disposeEnvironment?.(this.renderer); } catch (err) { /* renderer 已失效时忽略 */ }
       try {
+        disposeEnvironment(this.renderer);
         this.setMode(this.mode || 's1_mid', { transition: false, rebuild: true });
         this.onContextRestored?.();
       } catch (err) {
-        // 恢复后重建失败：上报包装层报错+重试，不静默回退
-        this.onError?.(err);
+        if (!this.onError) throw err;
+        this.onError(err);
       }
     };
     this.canvas.addEventListener('webglcontextlost', this._onLost, false);
@@ -300,9 +318,10 @@ export class PlayfieldStage3D {
     this._blurB = new THREE.WebGLRenderTarget(bw, bh, base);
 
     this._quadCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+    this._quadGeometry = new THREE.PlaneGeometry(2, 2);
     const makePass = (fragmentShader, uniforms, scene) => {
       const mat = new THREE.ShaderMaterial({ vertexShader: VERT_QUAD, fragmentShader, uniforms, depthTest: false, depthWrite: false });
-      const mesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), mat);
+      const mesh = new THREE.Mesh(this._quadGeometry, mat);
       scene.add(mesh);
       return mat;
     };
@@ -372,10 +391,6 @@ export class PlayfieldStage3D {
         const ud = obj.userData || (obj.userData = {});
         // 背景是无限且不可达的世界：除 ambient（水/地/雾/光/天体/粒子）外，景物在镜头越过之后回收到前方
         if (!ud.ambient) ud.recyclable = true;
-        if (ud.water) self.specials.water.push(obj);
-        if (ud.mist) self.specials.mist.push(obj);
-        if (ud.beam) self.specials.beam.push(obj);
-        if (ud.cloth) self.specials.cloth.push(obj);
         return obj;
       },
       animate(obj, spec) {
@@ -420,18 +435,18 @@ export class PlayfieldStage3D {
         return lights;
       },
       environment() {
-        return K.environment(self.renderer, self.mode, self.palette);
+        return environment(self.renderer, self.mode, self.palette);
       },
-      /** 注册逐帧更新（水面/布幔/光束等特殊动画由 ctx.add 自动注册，也可手动追加） */
+      /** 自定义逐帧更新；内置特效在 builder 完成后统一收集。 */
       updater(fn) {
         if (typeof fn === 'function') self.animated.push({ custom: fn });
       },
       setSpeed(v) { self.speed = v; },
       setSway(x, y) { self.swayX = x; self.swayY = y; },
-      plateTexture() { return K.plateTexture(self.mode); },
-      matTexture(name, color) { return K.matTexture(name, color); },
+      plateTexture() { return plateTexture(self.mode); },
+      matTexture,
       plateCrop(sx, sy, sw, sh) {
-        const tex = K.cropTexture(K.plateTexture(self.mode), sx, sy, sw, sh);
+        const tex = cropTexture(ctx.plateTexture(), sx, sy, sw, sh);
         self.ownedTextures.push(tex);
         return tex;
       },
@@ -577,6 +592,10 @@ export class PlayfieldStage3D {
 
   setMode(mode, { transition = true, rebuild = false } = {}) {
     const next = resolveBgMode(mode);
+    if (this._contextLost) {
+      this.mode = next; // 宽限期内仅记录最新目标，恢复时不捕获失效上下文的快照。
+      return;
+    }
     if (!rebuild && this.sceneReady && next === this.mode) return;
     const canTrans = !!(transition && this.sceneReady && !this._reduceMotion);
     const captured = canTrans ? this._capturePrev() : false;
@@ -589,11 +608,18 @@ export class PlayfieldStage3D {
     const builder = SCENES3D[next];
     if (typeof builder !== 'function') throw new Error(`missing 3D scene: ${next}`);
     builder(this._makeCtx());
+    // 巡查塔的光束在 ctx.add(tower) 后挂入；field 和重挂父节点的对象也只收集一次。
+    this.root.traverse((obj) => {
+      const data = obj.userData;
+      if (data.water) this.specials.water.push(obj);
+      if (data.mist) this.specials.mist.push(obj);
+      if (data.beam) this.specials.beam.push(obj);
+      if (data.cloth) this.specials.cloth.push(obj);
+    });
     // IBL 环境 + 可见天空（PMREM 失败 = 场景构建失败，不降级纯色）
-    const env = K.environment(this.renderer, next, this.palette);
+    const env = environment(this.renderer, next, this.palette);
     this.scene.environment = env.envMap;
     this.scene.background = env.background;
-    this.sceneReady = true;
     if (this._compositeMat) {
       const accent = new THREE.Color(this.palette.accent);
       const glow = new THREE.Color(this.palette.glow);
@@ -611,6 +637,7 @@ export class PlayfieldStage3D {
     } else if (transition) {
       this.flash(0.5);
     }
+    this.sceneReady = true;
   }
 
   flash(strength = 0.4) {
@@ -623,32 +650,28 @@ export class PlayfieldStage3D {
   }
 
   _clear() {
-    if (!this.scene) return;
+    this.sceneReady = false;
     for (const l of this.lights) {
       this.scene.remove(l);
-      // THREE 的 Light 没有 dispose；投射阴影的 RT 由 light.shadow.map 持有，
-      // 不显式释放的话每次场景重建泄漏一张 shadowSize² 阴影贴图。
-      if (l.shadow?.dispose) l.shadow.dispose();
-      else l.shadow?.map?.dispose?.();
+      // r185 的 DirectionalLight.dispose 同时释放 shadow 和它的渲染目标。
       l.dispose?.();
     }
     this.lights.length = 0;
-    for (const tex of this.ownedTextures) tex?.dispose?.();
+    // 克隆网格共享几何和材质；只释放显式登记的场景纹理，PBR 和整幅 plate 跨场复用。
+    const resources = new Set(this.ownedTextures);
     this.ownedTextures.length = 0;
-    while (this.root.children.length) {
-      const o = this.root.children[0];
-      this.root.remove(o);
-      o.traverse?.((c) => {
-        for (const tex of c.userData?.disposeTextures || []) tex?.dispose?.();
-        c.geometry?.dispose?.();
-        if (c.material) {
-          const mats = Array.isArray(c.material) ? c.material : [c.material];
-          // 只 dispose 材质本身；map/normalMap/roughnessMap 是 kit 全局共享缓存，
-          // 由 kit.clearKitTextureCache() 统一管理，章节切换不得释放（否则下一章黑纹理/重传抖动）。
-          for (const m of mats) m.dispose?.();
-        }
-      });
-    }
+    this.root.traverse((obj) => {
+      if (obj.isInstancedMesh || obj.isLight) obj.dispose();
+      if (obj.geometry) resources.add(obj.geometry);
+      if (Array.isArray(obj.material)) {
+        for (const material of obj.material) resources.add(material);
+      } else if (obj.material) resources.add(obj.material);
+      if (obj.userData.disposeTextures) {
+        for (const texture of obj.userData.disposeTextures) resources.add(texture);
+      }
+    });
+    while (this.root.children.length) this.root.remove(this.root.children.at(-1));
+    for (const resource of resources) resource.dispose();
     this.animated.length = 0;
     this.fields.length = 0;
     this.pointSets.length = 0;
@@ -660,7 +683,6 @@ export class PlayfieldStage3D {
     this.scene.environment = null;
     // 环境强度是 scene 级状态：A4/A5/A6 会改成 0.62~0.74，不重置会漂到后续关卡
     this.scene.environmentIntensity = 1;
-    this.sceneReady = false;
   }
 
   _updateSpecials(dt, t) {
@@ -698,9 +720,8 @@ export class PlayfieldStage3D {
 
   update(dt) {
     // 仅测试/诊断开关：?bgrender=0 时不推进 3D 世界（不渲染，节省 headless GPU）
-    if (!this._renderEnabled) return;
+    if (!this._renderEnabled || !this.sceneReady || this._contextLost) return;
     this.t += dt;
-    if (!this.sceneReady) return;
     if (this._transition) {
       this._transition.t += dt;
       if (this._transition.t >= this._transition.dur) this._transition = null;
@@ -765,7 +786,15 @@ export class PlayfieldStage3D {
   }
 
   dispose() {
-    this._clear();
+    if (!this.is3D) return;
+    this.is3D = false;
+    if (this._onLost) this.canvas.removeEventListener('webglcontextlost', this._onLost, false);
+    if (this._onRestored) this.canvas.removeEventListener('webglcontextrestored', this._onRestored, false);
+    this.onContextLost = null;
+    this.onContextRestored = null;
+    this.onError = null;
+    if (this.mode) this._clear();
+    this._quadGeometry?.dispose();
     this._rt?.dispose?.();
     this._brightRT?.dispose?.();
     this._blurA?.dispose?.();
@@ -776,22 +805,8 @@ export class PlayfieldStage3D {
     this._outRT?.dispose?.();
     this._prevOutRT?.dispose?.();
     this._presentMat?.dispose?.();
-    try {
-      this.canvas?.removeEventListener?.('webglcontextlost', this._onLost, false);
-      this.canvas?.removeEventListener?.('webglcontextrestored', this._onRestored, false);
-    } catch (err) {
-      /* ignore */
-    }
-    this.onContextLost = null;
-    this.onContextRestored = null;
-    try {
-      K.disposeEnvironment?.(this.renderer);
-    } catch (err) {
-      /* ignore */
-    }
-    // 销毁/重建 3D 舞台时释放 kit 共享纹理缓存，否则 GPU 纹理只涨不跌
-    try { K.clearKitTextureCache?.(); } catch (err) { /* ignore */ }
-    this.renderer?.dispose?.();
-    this.is3D = false;
+    disposeEnvironment(this.renderer);
+    disposeTextureCache();
+    this.renderer.dispose();
   }
 }

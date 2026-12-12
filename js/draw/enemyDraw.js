@@ -94,6 +94,7 @@ export function drawEnemy(ctx, e) {
   }
 
   const drawn = drawSpriteCirc(ctx, img, e.x, e.y, size, {
+    alpha: bodyAlpha,
     glow: e.color,
     rot: isBoss ? e.spin * 0.25 : e.spin * 0.8,
     glowBlur: isBoss ? 22 : 12,

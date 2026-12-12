@@ -107,8 +107,7 @@ let preloadPromise = null;
  */
 export function preloadSprites() {
   if (preloadPromise) return preloadPromise;
-  const paths = [...new Set(Object.values(SPRITE_PATHS))];
-  const jobs = paths.map((path) => new Promise((resolve) => {
+  const jobs = getSpritePaths().map((path) => new Promise((resolve) => {
     const img = loadSprite(path);
     if (!img) {
       resolve(path);
@@ -122,7 +121,7 @@ export function preloadSprites() {
     img.addEventListener('error', () => resolve(path));
   }));
   preloadPromise = Promise.all(jobs).then((results) => {
-    const failed = [...new Set(results.filter(Boolean))];
+    const failed = results.filter(Boolean);
     if (failed.length) {
       throw new Error(`精灵贴图预载失败（${failed.length} 项）：${failed.join('、')}`);
     }
