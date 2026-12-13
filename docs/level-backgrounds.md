@@ -121,8 +121,6 @@ export function mid(ctx) {
 |------|------|
 | `?bgrender=0` | **仅测试/诊断**：舞台照常构建，但 `update`/`draw` 直接 return（不渲染）。用于 headless/E2E 确定性；不是自动兜底，正常玩家路径始终渲染 |
 
-无其它背景 URL 降级参数（`bgpost`/`bgscale`/`bgshadow`/`bg2d`/`no3dleft` 均已移除）。
-
 ## 7. 分面 brief
 
 > 21 mode = 10 stage × mid/boss + `patrol` 单 mode；`ex_mid`/`ex_boss` 与 A 线共用章节结构、素材独立。细节以 `js/bg3d/scenes/<stage>.js` 为准。
