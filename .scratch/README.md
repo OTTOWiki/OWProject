@@ -8,3 +8,4 @@
 
 - 工具：`face-capture.mjs`、`face-difficulty.mjs`、`v3.py`、`thanm.c` / `thanm.h` / `reg.h` / `anmmap.c`
 - 已提取数据：`th20-bullet-radii.json`、`th20-ecl-shots.json`
+- 只读参考快照：`th20-ref/`（TH20 STD 背景系统源码、STD/ANM 文本；来源与许可见其 README）

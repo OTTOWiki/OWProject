@@ -27,6 +27,17 @@
 | [`level-backgrounds.md`](./level-backgrounds.md) | 版面背景系统（3D 唯一舞台、预载与失败策略）、分面 brief、素材规范 |
 | [`local-environment.md`](./local-environment.md) | ⚠️ 原提交者机器专属信息与仓库外引用登记（未入库、clone 后不存在；非规格） |
 
+## 进行中的方案（非契约）
+
+| 文档 | 内容 |
+|------|------|
+| [`level-art-plan.md`](./level-art-plan.md) | 关卡美术（版面 3D 舞台、绘卷、外围底材、调色、转场）改进计划与验收口径（现行实现见 [`level-backgrounds.md`](./level-backgrounds.md)） |
+| [`danmaku-rhythm-plan.md`](./danmaku-rhythm-plan.md) | 弹幕节奏（单敌、波次、段落、难度）改进方向与验收口径（现行机制见 [`gameplay.md`](./gameplay.md)） |
+| [`content-variety-plan.md`](./content-variety-plan.md) | 内容种类（弹种、怪种）的维度、复用与验收方向（现行机制见 [`gameplay.md`](./gameplay.md)） |
+| [`boss-fight-plan.md`](./boss-fight-plan.md) | Boss 战结构（输出曲线、游走、HP/限时）方向与验收问题（现行机制见 [`gameplay.md`](./gameplay.md)） |
+| [`score-system-plan.md`](./score-system-plan.md) | 得分系统（来源 vs 倍率、资源联动、奖励曲线）方向与验收问题（现行机制见 [`gameplay.md`](./gameplay.md)） |
+| [`story-plan.md`](./story-plan.md) | 剧情文本量与编排（触发点、场景演出、角色变体）方向与验收问题（现行实现见 [`dialogue.js`](../js/dialogue.js)） |
+
 ## 归档（非现行）
 
 [`archive/`](./archive/) 保留已完成或被接替的方案、报告与证据，仅用于追溯决策：`refactor-queue.md`（已完成的改造队列与进度日志）、`background-rebuild-plan.md`、`loading-petals-plan.md`、`items-score-progress-plan.md`、`stage-content-plan.md`、`stage-difficulty-model.md`、`content-volume-outlook.md`、`th20-reference-report.md` / `th20-handling-plan.md`、`perf-optimization.md`、`ui-hud-redesign/`、`evidence/`。归档文档只改状态/链接，不改写历史结论。
