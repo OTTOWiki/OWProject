@@ -1,6 +1,6 @@
 # 弹幕节奏改进计划
 
-> 状态：进行中的方案（非现行规格）；2026-12-13。现行机制以 [gameplay.md](./gameplay.md) 与 `js/stages/`、`js/config.js` 为准；本文只记录节奏对照、改进方向与验收口径。
+> 状态：进行中的方案（非现行规格）；2026-12-13。现行机制以 [gameplay.md](./gameplay.md) 与 `js/stages/`、`js/config.js` 为准；本文只给节奏方向与验收，不写具体拍点、参数或命名章节；具体设计在实现 PR 内决定。
 > 参考数据：TH20 侧静态统计见 [`.scratch/th20-ref/ecl-rhythm-stats.json`](../.scratch/th20-ref/ecl-rhythm-stats.json) 与 [`.scratch/th20-ecl-shots.json`](../.scratch/th20-ecl-shots.json)；口径见 §6。
 
 ## 0. 范围与判定
@@ -48,36 +48,34 @@
 
 ## 4. 改进方向
 
-### P1 节拍轨（最小改动，先做）
+### P1 节拍轨（能力，最小改动）
 
-- 在 [`js/stages/_shared.js`](../js/stages/_shared.js) 增加 `installBeatTrack(e, key, steps)`：`steps = [{ wait, fire }]`，按序执行，`wait` 秒乘 `_fireMul`，末步后循环；与 `timer` 并存。
-- 首个落地章：`chapter_lastgod_3`（[`js/stages/b6/letters.js:57`](../js/stages/b6/letters.js#L57)）当前 4 条 timer——fog 0.15、aim 0.4、ring 1.5、laser 0.7（`:61-73`）。改为节拍轨 `[aim 0, aim 0, aim 0.45, ring 0.45, laser 1.2, aim 0.45, aim 0.45, 留白 2.4]`，fog 保留 0.15 常驻。
-- 验收（`chapter_lastgod_3`）：连续 3 拍 ≤0.45s、单次留白 2.4s；回放逐帧一致。
+- 在 `js/stages/_shared.js` 增加串行节拍原语：一只怪一条按序执行的 waits 轨，每步执行一次发弹，步间可停不同时长；与 `timer` 并存，`_fireMul` 对所有 wait 生效，确定性、可回放。
+- 具体 API 形状与首个落地章由实现 PR 定；本文只要求能力能表达「连发 → 停顿 → 留白」。
+- 验收：新增能力至少在 1 个 Boss 章落地，且该章实拍/回放中能指出连发、停顿、留白三段。
 
 ### P2 难度节奏形状
 
-- 允许章内节拍轨按难度覆盖 `waits[]`；全局倍率保留为默认值。
-- 首个落地章：`chapter_menbailiang_5`（[`js/stages/a4/letters.js:91`](../js/stages/a4/letters.js#L91)）当前是 `speedup * 0.55 / 1.4 / 1.5`（`:96-105`）——改成 Normal `[0.55, 1.4, 1.5]`、Hard `[0.4, 1.1, 1.2]`、Lunatic `[0.3, 0.9, 1.0]` 三套 wait 序列。
-- 第二处：`chapter_alice_2`（[`js/stages/s1_alice.js:104`](../js/stages/s1_alice.js#L104)）当前 `big 2.5 / side 0.28`（`:110`/`:115`）；Hard/Lunatic 改为 `big 2.0 / side 0.22`。
-- 验收：两章 Hard/Lunatic 的 wait 序列 ≠ Normal（单测断言），不只是倍率缩放。
+- 方向：难度差异除了倍率，还应允许改变节奏形状（如某章在 Hard/Lunatic 有不同 wait 序列）。
+- 覆盖数据放在 `_shared.js` 与章节数据，不散落 per-difficulty 分支。
+- 验收：至少 1 章的难度差异是 wait 序列差异而非倍率（单测断言）。
 
 ### P3 弹幕纹理
 
-- `spawnAimed` / `spawnRingAt` / `spawnGravityRain` 的 opts 透传实体已有的 `spin` / `accel`（[`js/entities.js:53`](../js/entities.js#L53)）；不改判定与弹速基准。
-- 首个落地：`chapter_lastgod_1`（[`js/stages/b6/letters.js:16`](../js/stages/b6/letters.js#L16)）的 12 发环加 `accel: 0.15`；`chapter_menbailiang_2`（[`js/stages/a4/letters.js:26`](../js/stages/a4/letters.js#L26)）的 14 发环加 `spin: 0.06`。
-- 验收：静态统计 `spin:`/`accel:` 使用数 > 0；两章回放一致；`npm test` 通过。
+- 方向：让弹幕具备旋转/变速纹理，而不只是直线/扇形/环。
+- `spawnAimed` / `spawnRingAt` / `spawnGravityRain` 透出实体已有的 `spin` / `accel`；不改判定与弹速基准。
+- 验收：至少 1 处弹幕使用 `spin` / `accel`，回放一致，`npm test` 通过。
 
 ### P4 度量与回归
 
-- 新增 `tools/rhythm-capture/`：输入 `--chapter <id> --difficulty <d> --seed <n>`，输出 JSON（每 0.5s 弹/秒曲线、连发占比、停顿占比、留白次数）；走现有 replay 输入，不改运行时。
-- 与 [testing.md](./testing.md) 的测试矩阵接入；节奏数值变化走 `js/config.js` 评审。
-
-**验收**：21 mode × 4 难度可产出报告；同 seed 两次输出一致。
+- 新增 `tools/rhythm-capture/`：按章节与难度输出弹/秒曲线、连发/停顿/留白比例；走现有 replay 输入，不改运行时。接口在实现 PR 定。
+- 与 [testing.md](./testing.md) 测试矩阵接入；节奏数值变化走 `js/config.js` 评审。
+- 验收：全部 mode × 难度可产出报告；同 seed 两次输出一致。
 
 ## 5. 验收指标
 
-- **节奏**：`chapter_lastgod_3`、`chapter_menbailiang_4`、`chapter_alice_2` 三章各至少 1 次「密 → 疏」；报告给出连发占比与留白次数。
-- **难度**：`chapter_menbailiang_5`、`chapter_alice_2` 的 Hard/Lunatic wait 序列与 Normal 不同（单测断言）。
+- **节奏**：采用节拍轨的章节必须能表达至少 1 次「密 → 疏」；报告给出连发占比与留白次数，具体阈值在首个落地 PR 定。
+- **难度**：至少 1 章的 Hard/Lunatic 与 Normal 是 wait 序列差异，不是仅倍率。
 - **确定性**：同种子回放逐帧一致；录制/回放不新增状态。
 - **性能与平衡**：弹幕数量沿用 `BALANCE` 上限；不改判定、弹速基准与现有难度口径（需单独评审）。
 
