@@ -10,7 +10,7 @@ import './cases-smoke.js';
 import './cases-load.js'; // 浏览器：动态 import 主模块；Node 跳过
 import './cases-loadanim.js';
 import './cases-edges.js';
-import './cases-golden.js';
+import './cases-chapter-invariants.js';
 import './cases-bg-schema.js';
 import './cases-menu-repeat.js';
 import './cases-mobile.js';
