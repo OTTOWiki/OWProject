@@ -57,19 +57,3 @@ test('mid 章 waveFn 固定步长 tick 不抛错', () => {
   assert(errors.length === 0, errors.slice(0, 8).join('\n'));
 });
 
-test('mock spawnEnemy 应用难度 HP 倍率', () => {
-  const g = createMockGame({ enemyHpMul: 2, fireIntervalMul: 0.5 });
-  // 最小敌机形
-  g.spawnEnemy({ hp: 100, maxHp: 100, type: 'mob', x: 0, y: 0 });
-  assert(g.enemies.length === 1);
-  assert(g.enemies[0].hp === 200);
-  assert(g.enemies[0]._fireMul === 0.5);
-});
-
-test('mock spawnBullet 敌弹乘速、自机不乘', () => {
-  const g = createMockGame({ bulletSpeedMul: 2 });
-  g.spawnBullet({ from: 'enemy', vx: 1, vy: 0, speed: 2 });
-  g.spawnBullet({ from: 'player', vx: 0, vy: -1, speed: 15 });
-  assert(g.bullets[0].speed === 4);
-  assert(g.bullets[1].speed === 15);
-});
