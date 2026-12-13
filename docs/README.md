@@ -31,7 +31,7 @@
 
 | 文档 | 内容 |
 |------|------|
-| [`bg3d-outlook.md`](./bg3d-outlook.md) | 版面 3D 舞台表现力方向与验收口径（现行实现见 [`level-backgrounds.md`](./level-backgrounds.md)） |
+| [`level-art-plan.md`](./level-art-plan.md) | 关卡美术（版面 3D 舞台、绘卷、外围底材、调色、转场）改进计划与验收口径（现行实现见 [`level-backgrounds.md`](./level-backgrounds.md)） |
 
 ## 归档（非现行）
 
