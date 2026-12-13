@@ -19,9 +19,7 @@ import { getDialogues } from './dialogue.js';
 import { chapterStageLabel } from './chapterLabel.js';
 import { loadHiscore, loadSettings } from './storage.js';
 import { withSeededRng, createRng, randomSeed } from './rng.js';
-import {
-  buildReplay, validateAnyReplay, createPlayer, createReplayInput,
-} from './replay.js';
+import { buildReplay, validateReplay, createPlayer, createReplayInput } from './replay.js';
 import { REPLAY_CLEAR_COMBAT_EDGES_FLAG } from './replayCodec.js';
 import { saveReplay } from './replayStore.js';
 import { formatRunStats } from './runStats.js';
@@ -823,8 +821,8 @@ export class Game {
   }
 
   startReplay(replay) {
-    // validateAnyReplay 已校验录像头（playerId/difficultyId/mode/startChapter）与帧契约
-    if (!validateAnyReplay(replay)) return false;
+    // validateReplay 已校验录像头（playerId/difficultyId/mode/startChapter）与帧契约
+    if (!validateReplay(replay)) return false;
     this.start({
       playerId: replay.playerId,
       startChapter: replay.startChapter,

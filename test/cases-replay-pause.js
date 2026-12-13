@@ -3,13 +3,13 @@ import { Game } from '../js/game.js';
 import { REPLAY_VERSION } from '../js/config.js';
 import { createCombatEdges } from '../js/combatEdges.js';
 import { createRng } from '../js/rng.js';
-import { createPlayer, createReplayInput, encodeRuns, validateAnyReplay } from '../js/replay.js';
+import { createPlayer, createReplayInput, encodeRuns, validateReplay } from '../js/replay.js';
 import { REPLAY_CLEAR_COMBAT_EDGES_FLAG } from '../js/replayCodec.js';
 import { encodeReplayFrame, replayKeyTable } from '../js/replayCodec.js';
 import { Bullet } from '../js/entities.js';
 import { combatGame, withMemoryStorage } from './combat-fixture.js';
 
-function makeGame(replaying = false, version = REPLAY_VERSION) {
+function makeGame(replaying = false) {
   const game = Object.create(Game.prototype);
   const input = replaying ? createReplayInput() : {
     recordSnapshot: () => [1, 0, 0, 0],
@@ -17,7 +17,7 @@ function makeGame(replaying = false, version = REPLAY_VERSION) {
     updateShotToggle() {}, bombPressed: () => false, itemPressed: () => false,
   };
   Object.assign(game, {
-    replaying, recording: !replaying, replay: replaying ? { version } : null,
+    replaying, recording: !replaying, replay: replaying ? { version: REPLAY_VERSION } : null,
     input, realInput: { mobileCheat: false },
     state: 'playing', paused: false, overlayMode: null,
     el: { screenGame: { classList: { contains: () => true } } },
@@ -54,7 +54,7 @@ test('v3：暂停块清空的 X/C 边沿在下一有效帧重放；不推进暂�
 
   const runs = encodeRuns(live._recordFrames);
   const replay = { version: REPLAY_VERSION, seed: 1, playerId: 'yinquan', difficultyId: 'normal', mode: 'story', startChapter: 1, frames: runs };
-  assert(validateAnyReplay(replay));
+  assert(validateReplay(replay));
   const played = makeGame(true);
   played._combatEdges.bomb = true;
   played._combatEdges.item = true;
@@ -66,20 +66,12 @@ test('v3：暂停块清空的 X/C 边沿在下一有效帧重放；不推进暂�
   assertEqual(played.stats.time, live.stats.time);
 }));
 
-test('v3：无暂停时边沿继续保留，旧 v2 帧保持既有读取语义', () => withDocument(() => {
+test('v3：无暂停时边沿继续保留', () => withDocument(() => {
   const live = makeGame();
   live._combatEdges.bomb = true;
   live._runLogicBlock(1, null);
   assertEqual(live._combatEdges.bomb, true);
   assertEqual(live._recordFrames[0].i[3] & REPLAY_CLEAR_COMBAT_EDGES_FLAG, 0);
-
-  const old = { version: 2, seed: 1, playerId: 'yinquan', difficultyId: 'normal', mode: 'story', startChapter: 1, frames: [[1, 1, [1, 0, 0, 0]]] };
-  assert(validateAnyReplay(old));
-  const played = makeGame(true, 2);
-  played._combatEdges.bomb = true;
-  const read = createPlayer(old.frames).next();
-  played._runLogicBlock(read.steps, read.snapshot);
-  assertEqual(played._combatEdges.bomb, true, '旧 v2 不添加不存在的暂停取消事件');
 }));
 
 function simulation(replaying = false) {

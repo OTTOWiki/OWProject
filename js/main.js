@@ -12,7 +12,7 @@ import { VERSION_LABEL, applyVersionToDom } from './version.js';
 import { installDebug } from './debug.js';
 import { startBulletShowcase } from './debugBullets.js';
 import { loadReplay } from './replayStore.js';
-import { validateAnyReplay } from './replay.js';
+import { validateReplay } from './replay.js';
 import { bindScoreRanking } from './scoreRanking.js';
 import { onStorageError } from './storage.js';
 import { initLoadingPetals } from './loadingPetals.js';
@@ -354,7 +354,7 @@ async function boot() {
           return;
         }
         if (!isCurrent()) return;
-        if (!data || !validateAnyReplay(data)) {
+        if (!data || !validateReplay(data)) {
           ui.replay.showError(data ? '录像读取失败：数据损坏或版本不受支持' : '录像读取失败：本机已找不到这条录像');
           return;
         }

@@ -31,9 +31,8 @@ export const MENU_REPEAT = Object.freeze({ firstMs: 350, rateMs: 80 });
 
 /** 每难度排行榜条目上限 */
 export const RANKING_LIMIT = 10;
-/** 录像格式：v3 在 v2 紧凑帧 flags 增加暂停时取消待消费战斗边沿事件；v1/v2 只读兼容。 */
+/** 录像格式：紧凑帧 flags 位 10 记录暂停期间取消的待消费战斗边沿事件。 */
 export const REPLAY_VERSION = 3;
-export const REPLAY_LEGACY_VERSIONS = [1, 2];
 
 /** 自机子弹不透明度下限（设置滑条与存档钳制） */
 export const PLAYER_BULLET_OPACITY_MIN = 0.1;
