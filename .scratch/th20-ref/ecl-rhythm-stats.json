@@ -1,0 +1,309 @@
+{
+ "source": "TH20 ver 1.00c recovered ECL text (21 files) + .scratch/th20-ecl-shots.json",
+ "ecl": {
+  "files": 21,
+  "lines": 24643,
+  "asyncSubroutines": 217,
+  "rankBlockLines": 2153,
+  "rankBlockTop": [
+   [
+    "!L67",
+    527
+   ],
+   [
+    "!H67",
+    524
+   ],
+   [
+    "!E67",
+    515
+   ],
+   [
+    "!N67",
+    514
+   ],
+   [
+    "!HL67",
+    26
+   ],
+   [
+    "!EN67",
+    26
+   ],
+   [
+    "!NHL67",
+    21
+   ]
+  ],
+  "perFile": {
+   "common.ecl.txt": {
+    "lines": 85,
+    "ins23Numeric": 7,
+    "ins23RankDependent": 0
+   },
+   "default.ecl.txt": {
+    "lines": 1179,
+    "ins23Numeric": 35,
+    "ins23RankDependent": 1
+   },
+   "st01.ecl.txt": {
+    "lines": 1671,
+    "ins23Numeric": 95,
+    "ins23RankDependent": 20
+   },
+   "st01bs.ecl.txt": {
+    "lines": 928,
+    "ins23Numeric": 28,
+    "ins23RankDependent": 11
+   },
+   "st01mbs.ecl.txt": {
+    "lines": 236,
+    "ins23Numeric": 13,
+    "ins23RankDependent": 3
+   },
+   "st02.ecl.txt": {
+    "lines": 2035,
+    "ins23Numeric": 145,
+    "ins23RankDependent": 19
+   },
+   "st02bs.ecl.txt": {
+    "lines": 840,
+    "ins23Numeric": 25,
+    "ins23RankDependent": 9
+   },
+   "st02mbs.ecl.txt": {
+    "lines": 257,
+    "ins23Numeric": 11,
+    "ins23RankDependent": 5
+   },
+   "st03.ecl.txt": {
+    "lines": 2231,
+    "ins23Numeric": 124,
+    "ins23RankDependent": 11
+   },
+   "st03bs.ecl.txt": {
+    "lines": 1389,
+    "ins23Numeric": 58,
+    "ins23RankDependent": 13
+   },
+   "st04.ecl.txt": {
+    "lines": 1932,
+    "ins23Numeric": 136,
+    "ins23RankDependent": 9
+   },
+   "st04bs.ecl.txt": {
+    "lines": 1165,
+    "ins23Numeric": 36,
+    "ins23RankDependent": 6
+   },
+   "st04mbs.ecl.txt": {
+    "lines": 577,
+    "ins23Numeric": 16,
+    "ins23RankDependent": 4
+   },
+   "st05.ecl.txt": {
+    "lines": 1067,
+    "ins23Numeric": 77,
+    "ins23RankDependent": 4
+   },
+   "st05bs.ecl.txt": {
+    "lines": 1215,
+    "ins23Numeric": 41,
+    "ins23RankDependent": 7
+   },
+   "st05mbs.ecl.txt": {
+    "lines": 596,
+    "ins23Numeric": 31,
+    "ins23RankDependent": 0
+   },
+   "st06.ecl.txt": {
+    "lines": 1154,
+    "ins23Numeric": 69,
+    "ins23RankDependent": 7
+   },
+   "st06bs.ecl.txt": {
+    "lines": 2027,
+    "ins23Numeric": 54,
+    "ins23RankDependent": 5
+   },
+   "st07.ecl.txt": {
+    "lines": 1205,
+    "ins23Numeric": 105,
+    "ins23RankDependent": 0
+   },
+   "st07bs.ecl.txt": {
+    "lines": 2310,
+    "ins23Numeric": 133,
+    "ins23RankDependent": 1
+   },
+   "st07mbs.ecl.txt": {
+    "lines": 544,
+    "ins23Numeric": 16,
+    "ins23RankDependent": 0
+   }
+  }
+ },
+ "ins23": {
+  "numeric": 1255,
+  "rankDependent": 135,
+  "rankDependentSharePct": 9.7,
+  "histogramNumeric": {
+   "0": 2,
+   "1": 80,
+   "2": 19,
+   "3": 2,
+   "4": 18,
+   "5": 13,
+   "6": 2,
+   "7": 1,
+   "8": 3,
+   "10": 72,
+   "12": 1,
+   "13": 1,
+   "15": 3,
+   "16": 1,
+   "18": 1,
+   "20": 91,
+   "23": 2,
+   "30": 83,
+   "40": 7,
+   "50": 42,
+   "60": 222,
+   "70": 4,
+   "80": 45,
+   "90": 39,
+   "100": 55,
+   "101": 8,
+   "110": 4,
+   "116": 1,
+   "120": 91,
+   "130": 4,
+   "140": 6,
+   "160": 19,
+   "170": 4,
+   "180": 26,
+   "200": 43,
+   "220": 2,
+   "240": 3,
+   "260": 1,
+   "270": 2,
+   "280": 11,
+   "290": 1,
+   "300": 17,
+   "310": 2,
+   "320": 1,
+   "340": 1,
+   "350": 5,
+   "380": 2,
+   "400": 12,
+   "410": 1,
+   "420": 3,
+   "500": 9,
+   "520": 1,
+   "560": 1,
+   "600": 6,
+   "620": 1,
+   "660": 1,
+   "670": 1,
+   "680": 1,
+   "700": 5,
+   "710": 1,
+   "800": 1,
+   "1000": 146,
+   "1400": 1,
+   "1480": 1
+  }
+ },
+ "shotWaits": {
+  "events": 278,
+  "withWait": 210,
+  "medianFrames": 60.0,
+  "meanFrames": 82.0,
+  "min": 1.0,
+  "max": 1000.0,
+  "multiplesOf30Pct": 44.8,
+  "sharesPct": {
+   "le5f": 23.3,
+   "f6to15": 13.8,
+   "f16to29": 5.2,
+   "f30to59": 7.1,
+   "f60to119": 30.0,
+   "f120to179": 9.0,
+   "ge180f": 11.4,
+   "ge300f": 6.7
+  },
+  "histogram": {
+   "1.0": 16,
+   "2.0": 11,
+   "3.0": 1,
+   "4.0": 10,
+   "5.0": 11,
+   "6.0": 2,
+   "7.0": 1,
+   "8.0": 3,
+   "10.0": 20,
+   "12.0": 1,
+   "13.0": 1,
+   "15.0": 1,
+   "20.0": 11,
+   "30.0": 15,
+   "60.0": 39,
+   "70.0": 1,
+   "80.0": 4,
+   "90.0": 11,
+   "100.0": 8,
+   "120.0": 12,
+   "160.0": 6,
+   "170.0": 1,
+   "180.0": 8,
+   "200.0": 2,
+   "300.0": 4,
+   "320.0": 1,
+   "400.0": 1,
+   "600.0": 5,
+   "620.0": 1,
+   "670.0": 1,
+   "1000.0": 1
+  }
+ },
+ "volleys": {
+  "known": 124,
+  "median": 1.0,
+  "mean": 7.6,
+  "max": 80.0,
+  "histogram": {
+   "1.0": 81,
+   "2.0": 7,
+   "3.0": 9,
+   "5.0": 4,
+   "7.0": 1,
+   "8.0": 1,
+   "12.0": 2,
+   "13.0": 1,
+   "16.0": 1,
+   "20.0": 1,
+   "25.0": 1,
+   "26.0": 4,
+   "32.0": 2,
+   "40.0": 1,
+   "48.0": 1,
+   "50.0": 1,
+   "56.0": 1,
+   "60.0": 3,
+   "64.0": 1,
+   "80.0": 1
+  }
+ },
+ "emitterRateBulletsPerSec": {
+  "n": 94,
+  "median": 4.81,
+  "p90": 60.0,
+  "max": 480.0
+ },
+ "modulation": {
+  "angleStepSamples": 265,
+  "angleStepNonzero": 166,
+  "speedStepSamples": 235,
+  "speedStepNot1": 100
+ }
+}
