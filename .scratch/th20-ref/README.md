@@ -10,6 +10,9 @@
 - `std/`：10 个关卡 STD 文本（`ENTRY:` / `QUAD:` / `INSTANCE:` / `SCRIPT:` 时间轴）。
 - `anm/`：上述 STD 引用的关卡 ANM 文本（贴图清单 + 动画脚本）。
 - `ecl-rhythm-stats.json`：TH20 ECL 节奏静态统计（等待直方图、rank 变体、调制计数），由 `scripts/recovered/ecl/` 与 `.scratch/th20-ecl-shots.json` 汇总。
+- `gameplay/`：Boss 阶段血量/限时/超时推进（`enemy_opcode_state.cpp`、`enemy_damage.cpp`）与敌方运动指令（`enemy_opcode_movement.cpp`）。
+- `player_entity/`：玩家射击与火力（`firing.cpp`、`power.cpp`）。
+- `boss-fight-stats.json`：各关 Boss/道中 Boss 的阶段数、血量、限时、运动指令数统计（帧→秒按 60Hz）。
 
 原游戏资源（`th20.dat`、贴图、音频）不在本目录，也不能随本仓库分发。
 

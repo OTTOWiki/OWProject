@@ -34,6 +34,7 @@
 | [`level-art-plan.md`](./level-art-plan.md) | 关卡美术（版面 3D 舞台、绘卷、外围底材、调色、转场）改进计划与验收口径（现行实现见 [`level-backgrounds.md`](./level-backgrounds.md)） |
 | [`danmaku-rhythm-plan.md`](./danmaku-rhythm-plan.md) | 弹幕节奏（单敌、波次、段落、难度）改进方向与验收口径（现行机制见 [`gameplay.md`](./gameplay.md)） |
 | [`content-variety-plan.md`](./content-variety-plan.md) | 内容种类（弹种、怪种）的维度、复用与验收方向（现行机制见 [`gameplay.md`](./gameplay.md)） |
+| [`boss-fight-plan.md`](./boss-fight-plan.md) | Boss 战结构（输出曲线、游走、HP/限时）方向与验收问题（现行机制见 [`gameplay.md`](./gameplay.md)） |
 
 ## 归档（非现行）
 
