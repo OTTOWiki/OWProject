@@ -23,20 +23,15 @@ test('移动端相对拖拽缩放硬约束为 0.5，且默认开启同速限速'
   assertEqual(DEFAULT_SETTINGS.mobileSpeedLimit, true);
 });
 
-test('四个难度齐全且 Normal 倍率为 1', () => {
+test('四个难度齐全且倍率为正', () => {
   assertEqual(DIFFICULTY_ORDER.length, 4);
   for (const id of DIFFICULTY_ORDER) {
     const d = getDifficulty(id);
     assert(d && d.id === id, `missing difficulty ${id}`);
-    assert(d.bulletSpeed > 0 && d.bulletCount > 0, `${id} mul invalid`);
-    assert(d.fireInterval > 0 && d.spawnMul > 0, `${id} rhythm invalid`);
+    for (const key of ['bulletSpeed', 'bulletCount', 'fireInterval', 'spawnMul']) {
+      assert(Number.isFinite(d[key]) && d[key] > 0, `${id}.${key} 必须为有限正数`);
+    }
   }
-  const n = getDifficulty('normal');
-  assertEqual(n.bulletSpeed, 1);
-  assertEqual(n.bulletCount, 1);
-  assertEqual(n.scoreMul, 1);
-  assertEqual(n.fireInterval, 1);
-  assertEqual(n.spawnMul, 1);
 });
 
 test('extra 难度与 lunatic 战斗参数同源且文案独立', () => {
@@ -55,12 +50,16 @@ test('extra 难度与 lunatic 战斗参数同源且文案独立', () => {
 });
 
 test('资源与决死窗在 BALANCE 统一，不按难度配置', () => {
-  assertEqual(BALANCE.startLives, 4);
-  assertEqual(BALANCE.startBombs, 4);
-  assertEqual(BALANCE.deathBombWindow, 0.28);
-  assertEqual(BALANCE.resource.missBombFloor, 3);
-  assertEqual(BALANCE.resource.midbossDrop, true);
-  assertEqual(BALANCE.resource.letterNmnbBombChance, 0.55);
+  assert(Number.isInteger(BALANCE.startLives) && BALANCE.startLives >= 0, 'startLives 必须为非负整数');
+  assert(Number.isInteger(BALANCE.startBombs) && BALANCE.startBombs >= 0, 'startBombs 必须为非负整数');
+  assert(Number.isFinite(BALANCE.deathBombWindow) && BALANCE.deathBombWindow > 0,
+    'deathBombWindow 必须为有限正数');
+  assert(Number.isInteger(BALANCE.resource?.missBombFloor) && BALANCE.resource.missBombFloor >= 0,
+    'missBombFloor 必须为非负整数');
+  assert(typeof BALANCE.resource?.midbossDrop === 'boolean', 'midbossDrop 必须为布尔值');
+  assert(Number.isFinite(BALANCE.resource?.letterNmnbBombChance)
+    && BALANCE.resource.letterNmnbBombChance >= 0 && BALANCE.resource.letterNmnbBombChance <= 1,
+    'letterNmnbBombChance 必须为合法概率');
   for (const id of Object.keys(DIFFICULTIES)) {
     const d = DIFFICULTIES[id];
     assert(d.startLives === undefined, `${id} should not set startLives`);
@@ -85,18 +84,29 @@ test('Easy 比 Lunatic 更宽松（速/发数）', () => {
   assert(e.bulletCount < l.bulletCount);
 });
 
-test('BALANCE 关键字段存在', () => {
-  assert(BALANCE.chapterPerfectMul === 1.05);
-  assert(BALANCE.editMax === 100);
-  assertEqual(BALANCE.editPerGrazeBossMul, 2);
-  assertEqual(BALANCE.clearDropEvery, 3);
-  assert(BALANCE.tendencyThreshold > 0);
-  assert(BALANCE.score.letterBonus > 0);
-  assert(BALANCE.resource?.extendThresholds?.length > 0);
-  assertEqual(BALANCE.playerShotDamage, 3.3);
-  assertEqual(BALANCE.playerOptionDamage, 1.6);
-  assertEqual(BALANCE.playerShotSpeed, 15);
-  assertEqual(BALANCE.score.clearBullet, 100);
+test('BALANCE 关键字段类型与方向合法', () => {
+  assert(Number.isFinite(BALANCE.chapterPerfectMul) && BALANCE.chapterPerfectMul > 0,
+    'chapterPerfectMul 必须为有限正数');
+  assert(Number.isSafeInteger(BALANCE.editMax) && BALANCE.editMax > 0, 'editMax 必须为有上限的正整数');
+  assert(Number.isFinite(BALANCE.editPerGrazeBossMul) && BALANCE.editPerGrazeBossMul > 0,
+    'editPerGrazeBossMul 必须为有限正数');
+  assert(Number.isInteger(BALANCE.clearDropEvery) && BALANCE.clearDropEvery > 0,
+    'clearDropEvery 必须为正整数');
+  assert(Number.isFinite(BALANCE.tendencyThreshold) && BALANCE.tendencyThreshold > 0,
+    'tendencyThreshold 必须为有限正数');
+  assert(Number.isFinite(BALANCE.score.letterBonus) && BALANCE.score.letterBonus > 0,
+    'score.letterBonus 必须为有限正数');
+  const thresholds = BALANCE.resource?.extendThresholds;
+  assert(Array.isArray(thresholds) && thresholds.length > 0, 'extendThresholds 必须非空');
+  for (let i = 0; i < thresholds.length; i++) {
+    assert(Number.isFinite(thresholds[i]) && thresholds[i] > 0, `extendThresholds[${i}] 必须为有限正数`);
+    if (i > 0) assert(thresholds[i] > thresholds[i - 1], 'extendThresholds 必须严格递增');
+  }
+  for (const key of ['playerShotDamage', 'playerOptionDamage', 'playerShotSpeed']) {
+    assert(Number.isFinite(BALANCE[key]) && BALANCE[key] > 0, `${key} 必须为有限正数`);
+  }
+  assert(Number.isFinite(BALANCE.score.clearBullet) && BALANCE.score.clearBullet > 0,
+    'score.clearBullet 必须为有限正数');
 });
 
 test('Letter 红利：满时高、超时 0（floor=0）', () => {

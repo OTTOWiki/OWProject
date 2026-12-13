@@ -1,4 +1,4 @@
-/** F12：以实际 drawImage 的源图、目标矩形及当时的画布状态为准。 */
+/** 以实际 drawImage 的源图、目标矩形及当时的画布状态为准。 */
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { preloadSprites } from '../js/sprites.js';
@@ -68,7 +68,14 @@ function installImages() {
 function drawOne(b, alpha = 1) {
   const ctx = context2d();
   drawBullet(ctx, b, alpha);
-  assertEqual(ctx.images.length, 1, `${b.type} 每帧只需一张贴图`);
+  const draws = ctx.images.length;
+  assert(draws >= 1 && draws <= 2, `${b.type} 每帧贴图数量必须为正且有上限`);
+  for (const image of ctx.images) {
+    assert(Number.isFinite(image.x) && Number.isFinite(image.y)
+      && Number.isFinite(image.w) && Number.isFinite(image.h), `${b.type} drawImage 参数必须有限`);
+    assert(image.w > 0 && image.h > 0, `${b.type} drawImage 尺寸必须为正`);
+    assert(image.globalAlpha >= 0 && image.globalAlpha <= 1, `${b.type} 绘制透明度必须在 [0,1]`);
+  }
   const [image] = ctx.images;
   assertClose(image.globalAlpha, alpha);
   assertEqual(ctx.globalAlpha, 1);
@@ -77,6 +84,8 @@ function drawOne(b, alpha = 1) {
 }
 
 function checkRect(image, x, y, w, h) {
+  for (const value of [x, y, w, h]) assert(Number.isFinite(value), '期望矩形参数必须有限');
+  assert(w > 0 && h > 0, '期望矩形尺寸必须为正');
   assertClose(image.w, w);
   assertClose(image.h, h);
   assertClose(image.x, x);
@@ -109,11 +118,15 @@ function checkLarge() {
   const layers = full.source.getContext('2d').images;
   const body = layers.find(({ source }) => source.getContext('2d').images[0].source.src.endsWith('/large.avif'));
   assert(body, '合成图必须包含真实大弹素材层');
-  assertClose(body.w / full.source.width * full.w, 40);
-  assertClose(body.w / half.source.width * half.w, 20);
+  assertClose(half.w, full.w / 2, 1e-9, '半尺寸渲染宽度为全尺寸一半');
+  assertClose(half.h, full.h / 2, 1e-9, '半尺寸渲染高度为全尺寸一半');
+  const fullBodyW = body.w / full.source.width * full.w;
+  assert(fullBodyW > 0 && fullBodyW < full.w, '本体层应小于整张合成图');
+  const halfBodyW = body.w / half.source.width * half.w;
+  assertClose(halfBodyW, fullBodyW / 2, 1e-9, '半尺寸渲染按整图比例缩放');
   // 分离宽高和 r，避免仅按碰撞半径或单轴缩放也能通过。
   const wide = drawOne(new Bullet({ ...opts, h: 16 }));
-  checkRect(wide, normal.x - 38, normal.y - 19, 76, 38);
+  checkRect(wide, normal.x - full.w / 2, normal.y - full.h / 4, full.w, full.h / 2);
   assertEqual(canvases, built);
 }
 
@@ -198,9 +211,9 @@ if (scenario) {
   }
 } else {
   const cases = [
-    ['failure', 'F12 缺图报错：贴图未就绪不得绘制程序化弹体'],
-    ['bullet', 'F12 大弹比例与缓存、自机弹及激光：按实际 drawImage 矩形校验'],
-    ['fade', 'F12 入场渐显与无敌闪烁：保留画布基准透明度'],
+    ['failure', '缺图报错：贴图未就绪不得绘制程序化弹体'],
+    ['bullet', '大弹比例与缓存、自机弹及激光：按实际 drawImage 矩形校验'],
+    ['fade', '入场渐显与无敌闪烁：保留画布基准透明度'],
   ];
   for (const [name, title] of cases) {
     test(title, () => {

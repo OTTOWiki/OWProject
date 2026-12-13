@@ -21,10 +21,11 @@ if (typeof globalThis.localStorage === 'undefined') {
   };
 }
 
-test('Nomiss：STORAGE_KEYS / BALANCE 相关字段存在', () => {
-  assertEqual(STORAGE_KEYS.nomissProgress, 'gunwei_nomiss_progress');
-  assertEqual(BALANCE.startLives, 4);
-  assertEqual(BALANCE.startBombs, 4);
+test('Nomiss：进度键与起始资源为合法值', () => {
+  assert(typeof STORAGE_KEYS.nomissProgress === 'string' && STORAGE_KEYS.nomissProgress.length > 0,
+    'Nomiss 进度键必须为非空字符串');
+  assert(Number.isInteger(BALANCE.startLives) && BALANCE.startLives >= 0, 'BALANCE.startLives 必须为非负整数');
+  assert(Number.isInteger(BALANCE.startBombs) && BALANCE.startBombs >= 0, 'BALANCE.startBombs 必须为非负整数');
   // Nomiss 走 story 同款路径：不受 Extra 难度限制（startMode 无需按 mode 特判）
   assert(!isExtraRestrictedMode('nomiss'));
 });

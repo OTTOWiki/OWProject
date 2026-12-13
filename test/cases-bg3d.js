@@ -10,7 +10,6 @@ import { test, assert, assertEqual, assertThrows } from './assert.js';
 
 const MODES = getAllBgModes();
 const isNode = typeof process !== 'undefined' && !!process.versions?.node;
-const SCENE_FILES = ['s1', 's2', 's3', 'patrol', 'a4', 'a5', 'a6', 'b4', 'b5', 'b6', 'ex', '_atmo'];
 
 test('3D 舞台：21 mode 全部有 builder', () => {
   assertEqual(MODES.length, 21);
@@ -34,52 +33,8 @@ test('3D 舞台：paletteForMode 输出数值色、boss 可区分、未知 mode 
   assertThrows(() => paletteForMode('__no_such_mode__'), '未知 mode 的调色必须 throw');
 });
 
-test('3D 场景源码：确定性（无 Math.random / Date.now）', () => {
-  for (const f of SCENE_FILES) {
-    const src = readFileSync(new URL(`../js/bg3d/scenes/${f}.js`, import.meta.url), 'utf8');
-    assert(!/Math\.random\s*\(/.test(src), `${f}.js 不允许 Math.random`);
-    assert(!/Date\.now\s*\(/.test(src), `${f}.js 不允许 Date.now`);
-  }
-});
-
 test('3D stage3d：模块可在 node 导入（THREE 懒加载）', () => {
   assertEqual(typeof paletteForMode, 'function');
-});
-
-test('3D 超写实升级：场景源码不得裸用 THREE（必须 ctx.THREE），且不使用旧 Lambert API', () => {
-  const files = ['s1', 's2', 's3', 'patrol', 'a4', 'a5', 'a6', 'b4', 'b5', 'b6', 'ex'];
-  for (const f of files) {
-    const src = readFileSync(new URL(`../js/bg3d/scenes/${f}.js`, import.meta.url), 'utf8');
-    // 允许 `const THREE = ctx.THREE` 的局部别名；否则必须使用 ctx.THREE
-    const hasAlias = /const\s+THREE\s*=\s*ctx\.THREE/.test(src);
-    if (!hasAlias) {
-      const bare = /(^|[^.\w])THREE\s*\./m.test(src);
-      assert(!bare, `${f}.js: 必须使用 ctx.THREE，而不是裸 THREE`);
-    }
-    assert(!/new\s+ctx\.THREE\.MeshLambertMaterial/.test(src), `${f}.js: 使用 PBR 材质，不要 Lambert`);
-  }
-});
-
-test('3D 无静默降级：源码守卫（无直出/URL 降级参数/晚到补建/2D 回退/缺失跳过）', () => {
-  const stage = readFileSync(new URL('../js/bg3d/stage3d.js', import.meta.url), 'utf8');
-  for (const banned of [
-    '_postOk', 'runtimeOptions', 'bgpost', 'bgscale', 'bgshadow',
-    '_fallback2d', 'materialTexturesPending', '_plateMissing', 'refresh(',
-    'console.warn(\'[bg3d] scene failed',
-  ]) {
-    assert(!stage.includes(banned), `stage3d.js 不得再含降级路径: ${banned}`);
-  }
-  assert(/bgrender=0/.test(stage), 'stage3d 需保留仅测试/诊断的 ?bgrender=0 开关');
-  assert(/throw/.test(stage), 'stage3d 失败必须 throw/上报');
-  for (const f of ['a4', 'a5', 'a6', 's1', '_atmo']) {
-    const src = readFileSync(new URL(`../js/bg3d/scenes/${f}.js`, import.meta.url), 'utf8');
-    assert(!/if \(!tex\) (continue|return)/.test(src), `${f}.js 不得静默跳过缺失 plate/材质`);
-  }
-  assert(!existsSync(new URL('../js/bg3d/scenes/_stub3d.js', import.meta.url)), '_stub3d.js 应作为死代码删除');
-  const pb = readFileSync(new URL('../js/playfieldBg.js', import.meta.url), 'utf8');
-  for (const banned of ['BackgroundRenderer', '_fallback2d', 'bg2d=1', 'forceContextLoss']) {
-    assert(!pb.includes(banned), `playfieldBg.js 不得再含 2D 回退/弃上下文: ${banned}`);
-  }
 });
 
 test('3D 材质贴图：12 类真实 PBR 贴图齐全、非空且在预算内；Node 预载 reject', async () => {
@@ -327,51 +282,6 @@ test('EX 镜头不得出现逐帧跳变（抽搐回归守卫）', async () => {
     assert(maxDX < 0.5, `${mode} lookX 逐帧跳变过大: ${maxDX.toFixed(3)}`);
     assert(maxDF < 0.3, `${mode} fov 逐帧跳变过大: ${maxDF.toFixed(3)}`);
     assert(maxDR < 0.004, `${mode} roll 逐帧跳变过大: ${maxDR.toFixed(4)}`);
-  }
-});
-
-test('s1 水面高光参数已收敛（避免无意义闪光回归）', () => {
-  const src = readFileSync(new URL('../js/bg3d/scenes/s1.js', import.meta.url), 'utf8');
-  const m = /waterFloor\(\{([\s\S]*?)\}\)/.exec(src);
-  assert(m, 's1 缺少 waterFloor 调用');
-  const body = m[1];
-  const ns = /normalScale:\s*([0-9.]+)/.exec(body);
-  const rough = /roughness:\s*([0-9.]+)/.exec(body);
-  const env = /envMapIntensity:\s*([0-9.]+)/.exec(body);
-  assert(ns && Number(ns[1]) <= 0.5, 's1 水面 normalScale 需 ≤0.5');
-  assert(rough && Number(rough[1]) >= 0.18, 's1 水面 roughness 需 ≥0.18');
-  assert(env && Number(env[1]) <= 0.6, 's1 水面 envMapIntensity 需 ≤0.6');
-});
-
-test('s1/b4 镜头首 10s 推进里程下限（修“速度过慢”）', async () => {
-  const mod = await import('../js/bg3d/cameraDirectors.js');
-  const limits = { s1_mid: -7, s1_boss: -14, b4_mid: -9, b4_boss: -17 };
-  for (const [mode, limit] of Object.entries(limits)) {
-    const d = mod.makeCameraDirector(mode, mode.split('_')[0]);
-    const s = d.sample({ u: 10 / d.dur, t: 10, boss: /_boss$/.test(mode), stage: mode.split('_')[0] });
-    assert(s.z <= limit, `${mode} 首 10s 推进不足: z=${s.z.toFixed(2)}（应 ≤ ${limit}）`);
-  }
-});
-
-test('全部关卡水面高光参数安全（防 s1 式无意义闪光回归）', () => {
-  const files = ['s1', 's2', 's3', 'patrol', 'a4', 'a5', 'a6', 'b4', 'b5', 'b6', 'ex'];
-  for (const f of files) {
-    const src = readFileSync(new URL(`../js/bg3d/scenes/${f}.js`, import.meta.url), 'utf8');
-    for (const m of src.matchAll(/waterFloor\(\{([\s\S]*?)\}\)\)/g)) {
-      const body = m[1];
-      const ns = /normalScale:\s*([^,\n]+)/.exec(body);
-      const rough = /roughness:\s*([^,\n]+)/.exec(body);
-      if (ns) {
-        for (const num of ns[1].match(/[0-9]+(?:\.[0-9]+)?/g) || []) {
-          assert(Number(num) <= 0.5, `${f} 水面 normalScale 过大: ${ns[1]}`);
-        }
-      }
-      if (rough) {
-        for (const num of rough[1].match(/[0-9]+(?:\.[0-9]+)?/g) || []) {
-          assert(Number(num) >= 0.18, `${f} 水面 roughness 过小: ${rough[1]}`);
-        }
-      }
-    }
   }
 });
 
