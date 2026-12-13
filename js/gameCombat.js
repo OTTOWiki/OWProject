@@ -355,7 +355,6 @@ export function updateCombat(game, dt) {
 
 /** 章末动作由调用者提交后，统一完成当前块的显示与回收。 */
 export function completeCombatFrame(game, dt) {
-  // 非阻塞章标题/结算条
   tickChapterBanner(game, dt);
 
   game._purgeDeadBullets();
@@ -419,7 +418,7 @@ export function miss(game) {
   game.chapterMiss = true;
   game.stats.misses++;
   addHitStop(game, BALANCE.feedback.hitStopMiss);
-  // 用户调整：Miss 不震屏（停帧保留）；Bomb/击破/Letter 仍震
+  // Miss 不震屏（停帧保留）；Bomb/击破/Letter 仍震
   if (!debugLocksLives(game)) p.lives -= 1;
   p.arbitration = 0;
   p.edit = Math.min(p.edit, BALANCE.editMax * 0.3);

@@ -88,7 +88,6 @@ export function chapter_b4_midboss(g) {
 }
 
 export function chapter_b4_mid_4(g) {
-  // 纯辅压：雨 + 狙激光
   let rainT = 0;
   let laserT = 0;
   installMidWave(g, {
@@ -141,7 +140,6 @@ export function chapter_b4_mid_5(g) {
 }
 
 export function chapter_b4_mid_6(g) {
-  // 纯辅压：横扫 + 双符雨 + 十字落
   let laserT = 0;
   let phase = 0;
   let rainT = 0;

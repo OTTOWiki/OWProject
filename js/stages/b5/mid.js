@@ -200,7 +200,6 @@ export function chapter_b5_mid_6(g) {
 }
 
 export function chapter_b5_mid_7(g) {
-  // 纯辅压：三色符雨 + 十字落
   let rainT = 0;
   let phase = 0;
   let crossT = 0;
@@ -228,7 +227,6 @@ export function chapter_b5_mid_7(g) {
 }
 
 export function chapter_b5_mid_8(g) {
-  // 纯辅压：横扫 + 双符雨 + 双侧狙激光
   let laserT = 0;
   let phase = 0;
   let rainT = 0;

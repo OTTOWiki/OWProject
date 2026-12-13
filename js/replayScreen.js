@@ -216,7 +216,6 @@ export class ReplayScreen {
     this._setStatus(text, true);
   }
 
-  /** 写入 Replay 屏状态行（error=true 使用错误样式） */
   _setStatus(text, error = false) {
     const statusEl = document.getElementById('replay-status');
     if (!statusEl) return;

@@ -344,7 +344,6 @@ test('#44 自机弹走 shot 贴图 sprite：主画布无渐变/椭圆/模糊，�
     assertEqual(count(ctx, 'drawImage'), 1);
     assertClose(ctx.calls.find(([name]) => name === 'drawImage').alpha, 0.3);
     assertEqual(ctx.globalAlpha, 1, '自机弹不得影响下一次绘制');
-    // 改前 player 型未排除在旋转分支外 → 必须保留 rotate(angle+π/2)
     assertEqual(count(ctx, 'rotate'), 1, '自机弹仍按 angle 旋转（视觉等价）');
     const rot = ctx.calls.find((c) => c[0] === 'rotate');
     assertClose(rot[1], -Math.PI / 2 + Math.PI / 2, 1e-9);

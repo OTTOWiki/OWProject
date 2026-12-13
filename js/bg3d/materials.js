@@ -3,7 +3,6 @@ import { THREE } from './threeLoader.js';
 import { loadImage, loadedImage, plateImage, getMaterialImage, getTintedMaterial } from './assets.js';
 import { PLAYFIELD_BG_TEX } from '../bgModes.js';
 
-/** 确定性随机 [0,1) */
 export function hash01(n) {
   let x = (Math.imul((n | 0) + 0x9e3779b9, 0x85ebca6b) ^ 0x27d4eb2f) >>> 0;
   x ^= x >>> 13;
@@ -12,14 +11,9 @@ export function hash01(n) {
   return (x >>> 0) / 4294967296;
 }
 
-/** 区间随机 */
 export function rr(seed, min, max) {
   return min + hash01(seed) * (max - min);
 }
-
-// ===========================================================================
-// 0. 材质贴图工具（噪声 / 高度场烘焙；仅程序化水面法线使用）
-// ===========================================================================
 
 export function makeCanvas(w, h) {
   const c = document.createElement('canvas');
@@ -272,10 +266,6 @@ export function basic(color, opts = {}) {
   return new THREE.MeshBasicMaterial({ color, fog, transparent, opacity, ...rest });
 }
 
-// ===========================================================================
-// 1. 素材（既有 PD 绘卷/材质）与纹理
-// ===========================================================================
-
 const plateTexCache = new Map();
 const matTexCache = new Map();
 
@@ -288,7 +278,7 @@ function texFromImage(img) {
   return tex;
 }
 
-/** 版面绘卷 plate 纹理（共享缓存，不要 dispose） */
+/** 共享缓存，不要 dispose */
 export function plateTexture(mode) {
   const path = PLAYFIELD_BG_TEX[mode];
   if (!path) throw new Error(`未知背景 mode: ${String(mode)}`);
@@ -300,7 +290,7 @@ export function plateTexture(mode) {
   return tex;
 }
 
-/** 材质纹理（共享缓存，不要 dispose）；color 传入时取染色版 */
+/** 共享缓存，不要 dispose */
 export function matTexture(name, color = null) {
   const key = color ? `${name}|${color}` : name;
   if (matTexCache.has(key)) return matTexCache.get(key);
@@ -370,10 +360,6 @@ export function disposeEnvironment(renderer) {
   ENV_CACHE.clear();
 }
 
-// ===========================================================================
-// 2. 环境光照（IBL）与超现实天空
-// ===========================================================================
-
 const ENV_CACHE = new Map();
 const pmremGeneratorCache = new WeakMap();
 
@@ -395,7 +381,6 @@ function envCanvas(palette, opts = {}) {
   g.fillStyle = grad;
   g.fillRect(0, 0, W, H);
 
-  // 天体（超现实：巨大月亮/多重月）
   const moonCount = opts.moons === undefined ? 2 : opts.moons;
   for (let i = 0; i < moonCount; i++) {
     const mx = (0.16 + i * 0.33 + (hash01(i * 11 + 3) - 0.5) * 0.1) * W;
@@ -423,7 +408,6 @@ function envCanvas(palette, opts = {}) {
     g.globalAlpha = 1;
   }
 
-  // 云带（多层值噪声）
   const noise = valueNoise(256, 128, 991 + (opts.cloudSeed || 0), 5, 4, 0.6);
   const img = g.getImageData(0, 0, W, H);
   for (let y = 0; y < H * 0.3; y++) {
@@ -445,7 +429,6 @@ function envCanvas(palette, opts = {}) {
 }
 
 /**
- * 每 mode 生成/复用 IBL 环境（PMREM）与背景 equirect。
  * @param {THREE.WebGLRenderer} renderer
  * @param {string} key 唯一 key（通常 mode，可加质量后缀）
  * @param {object} palette

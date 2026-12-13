@@ -1,7 +1,3 @@
-/**
- * Extra 道中图案 0–31
- * 由 E03d1 从 ex_mid.js 拆出；数值与顺序不变
- */
 import { timer, installMidWave } from './_shared.js';
 import { LOGICAL_W } from '../config.js';
 import {
@@ -134,7 +130,6 @@ export function mid_laserSniper(g) {
 }
 
 export function mid_hLaserRain(g) {
-  // 纯辅压：横扫 + 雨
   let laserT = 0;
   let phase = 0;
   let rainT = 0;

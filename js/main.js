@@ -382,7 +382,6 @@ async function boot() {
     game = new Game({ canvas, input, audio, ui, onFatal: showFatalError });
     activeGame = game;
     rotationGate.sync();
-    // 启动时套用本地设置
     game.applySettings();
     installDebug(game);
     bindScoreRanking(game);

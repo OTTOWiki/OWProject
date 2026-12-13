@@ -1,7 +1,3 @@
-/**
- * 成绩排行结算弹层：游戏结束且入榜时，先展示排行榜 + 本局名次（高亮）+ 可编辑机签，
- * 保存/取消后再进入常规 game over / all clear / 结局 结算。
- */
 import { DIFFICULTIES } from './config.js';
 import { loadRanking, insertRankingEntry, commitRankingEntry, ROUTE_LABEL } from './ranking.js';
 
