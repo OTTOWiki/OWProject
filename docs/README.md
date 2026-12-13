@@ -27,6 +27,12 @@
 | [`level-backgrounds.md`](./level-backgrounds.md) | 版面背景系统（3D 唯一舞台、预载与失败策略）、分面 brief、素材规范 |
 | [`local-environment.md`](./local-environment.md) | ⚠️ 原提交者机器专属信息与仓库外引用登记（未入库、clone 后不存在；非规格） |
 
+## 进行中的方案（非契约）
+
+| 文档 | 内容 |
+|------|------|
+| [`bg3d-outlook.md`](./bg3d-outlook.md) | 版面 3D 舞台表现力方向与验收口径（现行实现见 [`level-backgrounds.md`](./level-backgrounds.md)） |
+
 ## 归档（非现行）
 
 [`archive/`](./archive/) 保留已完成或被接替的方案、报告与证据，仅用于追溯决策：`refactor-queue.md`（已完成的改造队列与进度日志）、`background-rebuild-plan.md`、`loading-petals-plan.md`、`items-score-progress-plan.md`、`stage-content-plan.md`、`stage-difficulty-model.md`、`content-volume-outlook.md`、`th20-reference-report.md` / `th20-handling-plan.md`、`perf-optimization.md`、`ui-hud-redesign/`、`evidence/`。归档文档只改状态/链接，不改写历史结论。

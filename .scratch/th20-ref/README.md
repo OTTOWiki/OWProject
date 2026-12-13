@@ -1,0 +1,28 @@
+# TH20 STD 背景系统 · 只读参考快照
+
+> 状态：调研参考（非运行时、非本作规格）；2026-12-13 从上游复制。
+> 来源：`https://github.com/Oracatt/Touhou20` — TH20 ver 1.00c PE32/x86 的独立 C++ 源码重建工程。
+> 许可：上游仓库根未声明许可证（其 README 只说明外部工具与参考代码的许可证在各目录）；本目录仅作调研参考，不参与构建、不随运行时分发。
+
+## 内容
+
+- `stage_background/`：STD 背景对象、脚本 VM、相机/雾插值、分层绘制、视锥裁剪、网格扭曲的源码只读副本。
+- `std/`：10 个关卡 STD 文本（`ENTRY:` / `QUAD:` / `INSTANCE:` / `SCRIPT:` 时间轴）。
+- `anm/`：上述 STD 引用的关卡 ANM 文本（贴图清单 + 动画脚本）。
+
+原游戏资源（`th20.dat`、贴图、音频）不在本目录，也不能随本仓库分发。
+
+## 读法
+
+1. `stage_background/README.md`：模块覆盖范围与已知验证边界。
+2. `stage_background/background.hpp`：`Header` / `Object` / `Primitive` / `Instance` / `Instruction` 数据模型。
+3. `stage_background/vm.cpp`：时间轴推进、同帧连续执行与 5 组插值。
+4. `stage_background/camera_motion.cpp`：12 种运镜预设的参数化运动。
+5. `stage_background/draw.cpp`：12 图层、D3D 雾状态、屏幕过渡。
+6. `std/st01.std.txt` 最小、`std/st04a.std.txt` 最大；`anm/st04wla.anm.txt` 展示单关手绘贴图与关键帧规模。
+
+## 边界
+
+- 这是另一个游戏（原版 640×480、D3D9 固定管线）的实现，只对照机制，不搬坐标与数值。
+- 上游源码按二进制恢复，验证覆盖因模块而异；CPU 对照 JSON 保留在 `stage_background/` 内，完整报告在上游 `reports/`。
+- 需要更新时从上游重新复制并同步本 README；不要在本目录修改副本。
