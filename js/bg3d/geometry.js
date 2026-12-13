@@ -502,7 +502,7 @@ export function ferrisWheel({
   return g;
 }
 
-export function lantern({ x = 0, y = 0, z = -12, scale = 1, color = 0xf0a04b, light = false, intensity = 8 } = {}) {
+function lantern({ x = 0, y = 0, z = -12, scale = 1, color = 0xf0a04b, light = false, intensity = 8 } = {}) {
   const g = new THREE.Group();
   const paper = materialTextureSet('paper');
   const body = new THREE.Mesh(new THREE.SphereGeometry(0.55 * scale, 18, 12), new THREE.MeshStandardMaterial({
