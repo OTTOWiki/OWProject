@@ -86,8 +86,6 @@
   .edit-row { grid-template-columns: auto auto minmax(0, 1fr); gap: 5px; padding-block: 1px; }
   .edit-row .edit-value { font-size: 11px; }
   .edit-meter { height: 6px; }
-  .combo-row { display: none; }
-  .combo-row.active { display: flex; }
   .status-row strong { font-size: 11px; line-height: 1.2; }
   #ui-chapter-tendency { font-size: 9px; }
   .hud-details { margin-top: auto; padding-top: 1px; }
