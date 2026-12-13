@@ -172,7 +172,10 @@ function checkFade() {
 }
 
 // 贴图预载和精灵缓存都是模块单例。独立进程保证用例不依赖注册顺序，也不污染素材缺失及重载用例。
-if (process.argv.includes('--loaded-art')) {
+const artFlag = process.argv.indexOf('--loaded-art');
+const scenario = artFlag >= 0 ? process.argv[artFlag + 1] : null;
+
+if (scenario) {
   installImages();
   let failure;
   try {
@@ -180,17 +183,31 @@ if (process.argv.includes('--loaded-art')) {
   } catch (error) {
     failure = error;
   }
-  assert(failure?.message.includes('assets/bullets/large-hi.avif'), '缺高光层必须报出失败路径');
-  const missing = new Bullet({ type: 'large', x: 100, y: 200 });
-  assertThrows(() => drawBullet(context2d(), missing), '贴图未就绪不得绘制程序化弹体');
-  await Promise.all([preloadBulletArt(), preloadSprites()]);
-  checkLarge();
-  checkLocalArt();
-  checkFade();
+  if (scenario === 'failure') {
+    assert(failure?.message.includes('assets/bullets/large-hi.avif'), '缺高光层必须报出失败路径');
+    const missing = new Bullet({ type: 'large', x: 100, y: 200 });
+    assertThrows(() => drawBullet(context2d(), missing), '贴图未就绪不得绘制程序化弹体');
+  } else {
+    await Promise.all([preloadBulletArt(), preloadSprites()]);
+    if (scenario === 'bullet') {
+      checkLarge();
+      checkLocalArt();
+    } else if (scenario === 'fade') {
+      checkFade();
+    }
+  }
 } else {
-  test('F12 缺图报错与重载：A5 大弹比例与缓存、自机弹及激光、入场渐显和无敌闪烁', () => {
-    const run = spawnSync('node', [fileURLToPath(import.meta.url), '--loaded-art'], { encoding: 'utf8' });
-    if (run.error) throw run.error;
-    assertEqual(run.status, 0, run.stderr || run.stdout);
-  });
+  const cases = [
+    ['failure', 'F12 缺图报错：贴图未就绪不得绘制程序化弹体'],
+    ['bullet', 'F12 大弹比例与缓存、自机弹及激光：按实际 drawImage 矩形校验'],
+    ['fade', 'F12 入场渐显与无敌闪烁：保留画布基准透明度'],
+  ];
+  for (const [name, title] of cases) {
+    test(title, () => {
+      const args = [fileURLToPath(import.meta.url), '--loaded-art', name];
+      const run = spawnSync('node', args, { encoding: 'utf8' });
+      if (run.error) throw run.error;
+      assertEqual(run.status, 0, run.stderr || run.stdout);
+    });
+  }
 }
