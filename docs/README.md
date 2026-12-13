@@ -36,6 +36,7 @@
 | [`content-variety-plan.md`](./content-variety-plan.md) | 内容种类（弹种、怪种）的维度、复用与验收方向（现行机制见 [`gameplay.md`](./gameplay.md)） |
 | [`boss-fight-plan.md`](./boss-fight-plan.md) | Boss 战结构（输出曲线、游走、HP/限时）方向与验收问题（现行机制见 [`gameplay.md`](./gameplay.md)） |
 | [`score-system-plan.md`](./score-system-plan.md) | 得分系统（来源 vs 倍率、资源联动、奖励曲线）方向与验收问题（现行机制见 [`gameplay.md`](./gameplay.md)） |
+| [`story-plan.md`](./story-plan.md) | 剧情文本量与编排（触发点、场景演出、角色变体）方向与验收问题（现行实现见 [`dialogue.js`](../js/dialogue.js)） |
 
 ## 归档（非现行）
 

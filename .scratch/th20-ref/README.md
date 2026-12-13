@@ -13,6 +13,7 @@
 - `gameplay/`：Boss 阶段血量/限时/超时推进（`enemy_opcode_state.cpp`、`enemy_damage.cpp`）与敌方运动指令（`enemy_opcode_movement.cpp`）。
 - `player_entity/`：玩家射击与火力（`firing.cpp`、`power.cpp`）。
 - `boss-fight-stats.json`：各关 Boss/道中 Boss 的阶段数、血量、限时、运动指令数统计（帧→秒按 60Hz）。
+- `msg-stats.json`：TH20 87 个 MSG 脚本的 entry/文本行/日文字符/opcode 统计。
 - `scoring/`：TH20 计分相关源码——`hud_system/scoring.cpp`（分数滚动/新高）、`damage_regions/score.cpp`（内部 /10 计分）、`item_system/rewards.cpp`（点道具/满火力转分/碎片 Extend）、`card_system/finish.cpp`（符卡奖励结算）、`small_score/frame.cpp`（浮字）。
 
 原游戏资源（`th20.dat`、贴图、音频）不在本目录，也不能随本仓库分发。

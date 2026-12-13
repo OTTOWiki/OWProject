@@ -1,0 +1,660 @@
+{
+ "source": "TH20 ver 1.00c recovered MSG text (utf8), CJK chars only; opcode histogram over all lines with numeric opcode prefix",
+ "total": {
+  "files": 87,
+  "entries": 6125,
+  "textLines": 4602,
+  "cjkChars": 51050
+ },
+ "categories": {
+  "stage": {
+   "files": 64,
+   "entries": 5199,
+   "textLines": 3660,
+   "cjkChars": 36138
+  },
+  "ending": {
+   "files": 18,
+   "entries": 836,
+   "textLines": 942,
+   "cjkChars": 14912
+  },
+  "staff": {
+   "files": 5,
+   "entries": 90,
+   "textLines": 0,
+   "cjkChars": 0
+  }
+ },
+ "opcodeHistogram": {
+  "1": 188,
+  "2": 144,
+  "3": 974,
+  "4": 212,
+  "5": 688,
+  "6": 215,
+  "7": 941,
+  "8": 1358,
+  "9": 440,
+  "10": 783,
+  "11": 2153,
+  "12": 18,
+  "13": 1130,
+  "14": 1283,
+  "17": 3667,
+  "20": 64,
+  "28": 2310,
+  "29": 245
+ },
+ "files": [
+  {
+   "file": "e00a0.msg",
+   "category": "ending",
+   "entries": 45,
+   "textLines": 47,
+   "cjkChars": 738
+  },
+  {
+   "file": "e00a1.msg",
+   "category": "ending",
+   "entries": 46,
+   "textLines": 50,
+   "cjkChars": 759
+  },
+  {
+   "file": "e00a2.msg",
+   "category": "ending",
+   "entries": 45,
+   "textLines": 51,
+   "cjkChars": 805
+  },
+  {
+   "file": "e00a3.msg",
+   "category": "ending",
+   "entries": 64,
+   "textLines": 76,
+   "cjkChars": 1174
+  },
+  {
+   "file": "e00a4.msg",
+   "category": "ending",
+   "entries": 45,
+   "textLines": 53,
+   "cjkChars": 819
+  },
+  {
+   "file": "e00a5.msg",
+   "category": "ending",
+   "entries": 46,
+   "textLines": 53,
+   "cjkChars": 782
+  },
+  {
+   "file": "e00a6.msg",
+   "category": "ending",
+   "entries": 46,
+   "textLines": 56,
+   "cjkChars": 896
+  },
+  {
+   "file": "e00a7.msg",
+   "category": "ending",
+   "entries": 47,
+   "textLines": 54,
+   "cjkChars": 813
+  },
+  {
+   "file": "e00b.msg",
+   "category": "ending",
+   "entries": 21,
+   "textLines": 17,
+   "cjkChars": 226
+  },
+  {
+   "file": "e01a0.msg",
+   "category": "ending",
+   "entries": 53,
+   "textLines": 57,
+   "cjkChars": 913
+  },
+  {
+   "file": "e01a1.msg",
+   "category": "ending",
+   "entries": 45,
+   "textLines": 52,
+   "cjkChars": 799
+  },
+  {
+   "file": "e01a2.msg",
+   "category": "ending",
+   "entries": 56,
+   "textLines": 64,
+   "cjkChars": 1077
+  },
+  {
+   "file": "e01a3.msg",
+   "category": "ending",
+   "entries": 47,
+   "textLines": 56,
+   "cjkChars": 941
+  },
+  {
+   "file": "e01a4.msg",
+   "category": "ending",
+   "entries": 41,
+   "textLines": 45,
+   "cjkChars": 691
+  },
+  {
+   "file": "e01a5.msg",
+   "category": "ending",
+   "entries": 62,
+   "textLines": 71,
+   "cjkChars": 1217
+  },
+  {
+   "file": "e01a6.msg",
+   "category": "ending",
+   "entries": 46,
+   "textLines": 52,
+   "cjkChars": 869
+  },
+  {
+   "file": "e01a7.msg",
+   "category": "ending",
+   "entries": 60,
+   "textLines": 72,
+   "cjkChars": 1153
+  },
+  {
+   "file": "e01b.msg",
+   "category": "ending",
+   "entries": 21,
+   "textLines": 16,
+   "cjkChars": 240
+  },
+  {
+   "file": "st01m0.msg",
+   "category": "stage",
+   "entries": 43,
+   "textLines": 26,
+   "cjkChars": 250
+  },
+  {
+   "file": "st01m1.msg",
+   "category": "stage",
+   "entries": 43,
+   "textLines": 27,
+   "cjkChars": 256
+  },
+  {
+   "file": "st01m2.msg",
+   "category": "stage",
+   "entries": 43,
+   "textLines": 26,
+   "cjkChars": 248
+  },
+  {
+   "file": "st01m3.msg",
+   "category": "stage",
+   "entries": 43,
+   "textLines": 28,
+   "cjkChars": 255
+  },
+  {
+   "file": "st01r0.msg",
+   "category": "stage",
+   "entries": 43,
+   "textLines": 25,
+   "cjkChars": 231
+  },
+  {
+   "file": "st01r1.msg",
+   "category": "stage",
+   "entries": 43,
+   "textLines": 26,
+   "cjkChars": 231
+  },
+  {
+   "file": "st01r2.msg",
+   "category": "stage",
+   "entries": 43,
+   "textLines": 26,
+   "cjkChars": 230
+  },
+  {
+   "file": "st01r3.msg",
+   "category": "stage",
+   "entries": 43,
+   "textLines": 25,
+   "cjkChars": 227
+  },
+  {
+   "file": "st02m0.msg",
+   "category": "stage",
+   "entries": 73,
+   "textLines": 54,
+   "cjkChars": 543
+  },
+  {
+   "file": "st02m1.msg",
+   "category": "stage",
+   "entries": 73,
+   "textLines": 54,
+   "cjkChars": 545
+  },
+  {
+   "file": "st02m2.msg",
+   "category": "stage",
+   "entries": 73,
+   "textLines": 54,
+   "cjkChars": 539
+  },
+  {
+   "file": "st02m3.msg",
+   "category": "stage",
+   "entries": 73,
+   "textLines": 54,
+   "cjkChars": 564
+  },
+  {
+   "file": "st02r0.msg",
+   "category": "stage",
+   "entries": 71,
+   "textLines": 51,
+   "cjkChars": 516
+  },
+  {
+   "file": "st02r1.msg",
+   "category": "stage",
+   "entries": 71,
+   "textLines": 50,
+   "cjkChars": 510
+  },
+  {
+   "file": "st02r2.msg",
+   "category": "stage",
+   "entries": 71,
+   "textLines": 50,
+   "cjkChars": 517
+  },
+  {
+   "file": "st02r3.msg",
+   "category": "stage",
+   "entries": 71,
+   "textLines": 50,
+   "cjkChars": 507
+  },
+  {
+   "file": "st03m0.msg",
+   "category": "stage",
+   "entries": 95,
+   "textLines": 67,
+   "cjkChars": 693
+  },
+  {
+   "file": "st03m1.msg",
+   "category": "stage",
+   "entries": 95,
+   "textLines": 68,
+   "cjkChars": 708
+  },
+  {
+   "file": "st03m2.msg",
+   "category": "stage",
+   "entries": 95,
+   "textLines": 68,
+   "cjkChars": 707
+  },
+  {
+   "file": "st03m3.msg",
+   "category": "stage",
+   "entries": 94,
+   "textLines": 68,
+   "cjkChars": 702
+  },
+  {
+   "file": "st03r0.msg",
+   "category": "stage",
+   "entries": 89,
+   "textLines": 57,
+   "cjkChars": 555
+  },
+  {
+   "file": "st03r1.msg",
+   "category": "stage",
+   "entries": 89,
+   "textLines": 56,
+   "cjkChars": 550
+  },
+  {
+   "file": "st03r2.msg",
+   "category": "stage",
+   "entries": 89,
+   "textLines": 56,
+   "cjkChars": 555
+  },
+  {
+   "file": "st03r3.msg",
+   "category": "stage",
+   "entries": 89,
+   "textLines": 57,
+   "cjkChars": 551
+  },
+  {
+   "file": "st04m0.msg",
+   "category": "stage",
+   "entries": 97,
+   "textLines": 75,
+   "cjkChars": 675
+  },
+  {
+   "file": "st04m1.msg",
+   "category": "stage",
+   "entries": 91,
+   "textLines": 72,
+   "cjkChars": 637
+  },
+  {
+   "file": "st04m2.msg",
+   "category": "stage",
+   "entries": 95,
+   "textLines": 71,
+   "cjkChars": 665
+  },
+  {
+   "file": "st04m3.msg",
+   "category": "stage",
+   "entries": 93,
+   "textLines": 70,
+   "cjkChars": 651
+  },
+  {
+   "file": "st04r0.msg",
+   "category": "stage",
+   "entries": 95,
+   "textLines": 69,
+   "cjkChars": 605
+  },
+  {
+   "file": "st04r1.msg",
+   "category": "stage",
+   "entries": 89,
+   "textLines": 70,
+   "cjkChars": 608
+  },
+  {
+   "file": "st04r2.msg",
+   "category": "stage",
+   "entries": 103,
+   "textLines": 75,
+   "cjkChars": 653
+  },
+  {
+   "file": "st04r3.msg",
+   "category": "stage",
+   "entries": 83,
+   "textLines": 68,
+   "cjkChars": 632
+  },
+  {
+   "file": "st05m0.msg",
+   "category": "stage",
+   "entries": 98,
+   "textLines": 80,
+   "cjkChars": 870
+  },
+  {
+   "file": "st05m1.msg",
+   "category": "stage",
+   "entries": 88,
+   "textLines": 68,
+   "cjkChars": 696
+  },
+  {
+   "file": "st05m2.msg",
+   "category": "stage",
+   "entries": 86,
+   "textLines": 62,
+   "cjkChars": 641
+  },
+  {
+   "file": "st05m3.msg",
+   "category": "stage",
+   "entries": 88,
+   "textLines": 66,
+   "cjkChars": 697
+  },
+  {
+   "file": "st05r0.msg",
+   "category": "stage",
+   "entries": 83,
+   "textLines": 62,
+   "cjkChars": 602
+  },
+  {
+   "file": "st05r1.msg",
+   "category": "stage",
+   "entries": 89,
+   "textLines": 68,
+   "cjkChars": 668
+  },
+  {
+   "file": "st05r2.msg",
+   "category": "stage",
+   "entries": 81,
+   "textLines": 66,
+   "cjkChars": 656
+  },
+  {
+   "file": "st05r3.msg",
+   "category": "stage",
+   "entries": 89,
+   "textLines": 67,
+   "cjkChars": 646
+  },
+  {
+   "file": "st06m0.msg",
+   "category": "stage",
+   "entries": 78,
+   "textLines": 53,
+   "cjkChars": 524
+  },
+  {
+   "file": "st06m1.msg",
+   "category": "stage",
+   "entries": 86,
+   "textLines": 60,
+   "cjkChars": 614
+  },
+  {
+   "file": "st06m2.msg",
+   "category": "stage",
+   "entries": 84,
+   "textLines": 60,
+   "cjkChars": 575
+  },
+  {
+   "file": "st06m3.msg",
+   "category": "stage",
+   "entries": 94,
+   "textLines": 66,
+   "cjkChars": 687
+  },
+  {
+   "file": "st06r0.msg",
+   "category": "stage",
+   "entries": 92,
+   "textLines": 68,
+   "cjkChars": 673
+  },
+  {
+   "file": "st06r1.msg",
+   "category": "stage",
+   "entries": 94,
+   "textLines": 67,
+   "cjkChars": 644
+  },
+  {
+   "file": "st06r2.msg",
+   "category": "stage",
+   "entries": 106,
+   "textLines": 78,
+   "cjkChars": 774
+  },
+  {
+   "file": "st06r3.msg",
+   "category": "stage",
+   "entries": 90,
+   "textLines": 61,
+   "cjkChars": 572
+  },
+  {
+   "file": "st07m0.msg",
+   "category": "stage",
+   "entries": 90,
+   "textLines": 66,
+   "cjkChars": 668
+  },
+  {
+   "file": "st07m1.msg",
+   "category": "stage",
+   "entries": 82,
+   "textLines": 59,
+   "cjkChars": 556
+  },
+  {
+   "file": "st07m2.msg",
+   "category": "stage",
+   "entries": 88,
+   "textLines": 51,
+   "cjkChars": 519
+  },
+  {
+   "file": "st07m3.msg",
+   "category": "stage",
+   "entries": 84,
+   "textLines": 52,
+   "cjkChars": 495
+  },
+  {
+   "file": "st07m4.msg",
+   "category": "stage",
+   "entries": 80,
+   "textLines": 52,
+   "cjkChars": 536
+  },
+  {
+   "file": "st07m5.msg",
+   "category": "stage",
+   "entries": 86,
+   "textLines": 65,
+   "cjkChars": 617
+  },
+  {
+   "file": "st07m6.msg",
+   "category": "stage",
+   "entries": 82,
+   "textLines": 51,
+   "cjkChars": 483
+  },
+  {
+   "file": "st07m7.msg",
+   "category": "stage",
+   "entries": 90,
+   "textLines": 61,
+   "cjkChars": 642
+  },
+  {
+   "file": "st07r0.msg",
+   "category": "stage",
+   "entries": 88,
+   "textLines": 58,
+   "cjkChars": 618
+  },
+  {
+   "file": "st07r1.msg",
+   "category": "stage",
+   "entries": 88,
+   "textLines": 57,
+   "cjkChars": 584
+  },
+  {
+   "file": "st07r2.msg",
+   "category": "stage",
+   "entries": 78,
+   "textLines": 54,
+   "cjkChars": 565
+  },
+  {
+   "file": "st07r3.msg",
+   "category": "stage",
+   "entries": 82,
+   "textLines": 56,
+   "cjkChars": 580
+  },
+  {
+   "file": "st07r4.msg",
+   "category": "stage",
+   "entries": 86,
+   "textLines": 56,
+   "cjkChars": 593
+  },
+  {
+   "file": "st07r5.msg",
+   "category": "stage",
+   "entries": 96,
+   "textLines": 60,
+   "cjkChars": 620
+  },
+  {
+   "file": "st07r6.msg",
+   "category": "stage",
+   "entries": 82,
+   "textLines": 54,
+   "cjkChars": 553
+  },
+  {
+   "file": "st07r7.msg",
+   "category": "stage",
+   "entries": 90,
+   "textLines": 63,
+   "cjkChars": 654
+  },
+  {
+   "file": "staff1.msg",
+   "category": "staff",
+   "entries": 18,
+   "textLines": 0,
+   "cjkChars": 0
+  },
+  {
+   "file": "staff2.msg",
+   "category": "staff",
+   "entries": 18,
+   "textLines": 0,
+   "cjkChars": 0
+  },
+  {
+   "file": "staff3.msg",
+   "category": "staff",
+   "entries": 18,
+   "textLines": 0,
+   "cjkChars": 0
+  },
+  {
+   "file": "staff4.msg",
+   "category": "staff",
+   "entries": 18,
+   "textLines": 0,
+   "cjkChars": 0
+  },
+  {
+   "file": "staff5.msg",
+   "category": "staff",
+   "entries": 18,
+   "textLines": 0,
+   "cjkChars": 0
+  }
+ ]
+}
