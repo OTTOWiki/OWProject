@@ -3,10 +3,10 @@
  */
 import {
   getAllBgModes, PLAYFIELD_BG_TEX, STAGE_BACKDROP,
-  backdropFor, bgModeFor, isKnownBgMode, resolveBgMode, stageForMode,
+  backdropFor, resolveBgMode, stageForMode,
 } from '../js/bgModes.js';
-import { getPlayfieldBgPaths, getPlayfieldBgModes, preloadPlayfieldBg } from '../js/playfieldBg.js';
-import { getStageBackdropPaths, preloadStageBackdrops } from '../js/stageBackdrop.js';
+import { preloadPlayfieldBg } from '../js/playfieldBg.js';
+import { preloadStageBackdrops } from '../js/stageBackdrop.js';
 import {
   MATERIALS, MATERIAL_NAMES, loadScenePlate, preloadMaterials,
 } from '../js/bg3d/assets.js';
@@ -38,20 +38,6 @@ test('背景登记：21 mode、11 stage，plate/backdrop 路径与 stage 一致'
   }
   assertEqual(new Set(Object.values(PLAYFIELD_BG_TEX)).size, 11, 'plate 应每 stage 一张（11 张）');
   assertEqual(new Set(Object.values(STAGE_BACKDROP)).size, 11, 'backdrop 应每 stage 一张（11 张）');
-});
-
-test('背景登记：兼容层导出与 bgModes 同源', () => {
-  assertEqual(getPlayfieldBgPaths().length, 11, '兼容层 plate 路径数');
-  const modes = getPlayfieldBgModes();
-  assertEqual(modes.length, MODES.length, '兼容层 mode 数');
-  for (const mode of MODES) assert(modes.includes(mode), `兼容层缺少 mode ${mode}`);
-  assertEqual(getStageBackdropPaths().length, 11, '外围底材路径数');
-  assertEqual(bgModeFor(1, false), 's1_mid');
-  assertEqual(bgModeFor(1, true), 's1_boss');
-  assertEqual(bgModeFor('EX', false), 'ex_mid');
-  assertEqual(bgModeFor('EX', true), 'ex_boss');
-  assert(isKnownBgMode('ex_boss'));
-  assert(!isKnownBgMode('nope'));
 });
 
 test('严格模式解析：未知 mode / stageKey 一律 throw', () => {

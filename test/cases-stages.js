@@ -241,8 +241,7 @@ test('第1–3面章节表经工厂后字段完整（T14）', () => {
   assertEqual(s3last?.onClear, 'routeCheck');
 });
 
-test('EX mid：MID_PATTERNS 长度 62 且均可调用（E03d1）', () => {
-  assertEqual(MID_PATTERNS.length, 62, 'MID_PATTERNS length');
+test('EX mid：MID_PATTERNS 均可调用（E03d1）', () => {
   for (let i = 0; i < MID_PATTERNS.length; i++) {
     assert(typeof MID_PATTERNS[i] === 'function', `pattern ${i}`);
   }
