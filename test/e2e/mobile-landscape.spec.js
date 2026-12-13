@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { waitForGameReady, cleanStorage } from './helpers.js';
+import { gameApi } from './gameApi.js';
 
 test.use({ hasTouch: true, isMobile: true, viewport: { width: 844, height: 390 } });
 
@@ -10,35 +11,6 @@ async function startPractice(page) {
   await expect(page.locator('#screen-game')).toHaveClass(/active/);
   await expect(page.locator('#ui-player-name')).not.toHaveText('—');
   await page.waitForTimeout(400);
-}
-
-async function gameApi(page) {
-  const cdp = await page.context().newCDPSession(page);
-  const prototype = await cdp.send('Runtime.evaluate', {
-    expression: "import('/js/game.js').then(module => module.Game.prototype)",
-    awaitPromise: true,
-  });
-  const instances = await cdp.send('Runtime.queryObjects', {
-    prototypeObjectId: prototype.result.objectId, objectGroup: 'mobile-game',
-  });
-  const call = async (fn, args = [], { awaitPromise = false } = {}) => {
-    const res = await cdp.send('Runtime.callFunctionOn', {
-      objectId: instances.objects.objectId,
-      functionDeclaration: `function(...args) { if (this.length !== 1) throw new Error('Expected one live game'); return (${fn}).apply(this[0], args); }`,
-      arguments: args.map((value) => ({ value })),
-      returnByValue: true,
-      awaitPromise,
-    });
-    if (res.exceptionDetails) {
-      throw new Error(res.exceptionDetails.exception?.description || res.exceptionDetails.text);
-    }
-    return res.result.value;
-  };
-  const close = async () => {
-    await cdp.send('Runtime.releaseObjectGroup', { objectGroup: 'mobile-game' });
-    await cdp.detach();
-  };
-  return { call, close };
 }
 
 test('竖屏显示旋转引导，横屏后恢复；对局中旋转会先暂停', async ({ page }) => {
@@ -64,6 +36,95 @@ test('竖屏显示旋转引导，横屏后恢复；对局中旋转会先暂停',
   await expect(page.locator('#game-overlay')).not.toHaveClass(/hidden/);
   await page.locator('#game-overlay [data-overlay="resume"]').click();
   await expect(page.locator('#game-overlay')).toHaveClass(/hidden/);
+});
+
+for (const phase of ['confirm', 'hold', 'reveal', 'playing']) {
+  test(phase + ' 旋成竖屏：冻结战斗和按键，回横屏仍需手动继续', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await page.goto('/?bgrender=0');
+    await waitForGameReady(page);
+    await cleanStorage(page);
+    await page.locator('#main-menu-nav [data-action="practice"]').click();
+    await page.locator('[data-action="practice-start"]').click();
+    const api = await gameApi(page);
+    try {
+      const read = () => api.call(
+        'function() { return { time: this.stats.time, paused: this.paused, blocked: this._orientationBlocked }; }',
+      );
+      const curtain = page.locator('.scene-curtain');
+      const player = page.locator('.player-card.current-player');
+      if (phase === 'confirm') {
+        // 同一任务固定闪烁进度，确保转向发生在创建幕布之前。
+        await player.evaluate(card => {
+          card.click();
+          const flash = card.getAnimations().find(a => a.effect.getTiming().iterations === 3);
+          flash.pause();
+          flash.currentTime = 90;
+        });
+        await expect(curtain).toHaveCount(0);
+      } else {
+        await player.click();
+        if (phase === 'playing') {
+          await expect(page.locator('#screen-game.active')).toHaveJSProperty('inert', false, { timeout: 8000 });
+          await expect.poll(async () => (await read()).time, { timeout: 15000 }).toBeGreaterThan(0);
+        } else {
+          await expect(curtain).toHaveAttribute('data-phase', phase, { timeout: 6000 });
+        }
+      }
+      await page.setViewportSize({ width: 390, height: 844 });
+      await expect(page.locator('#rotate-gate')).toBeVisible();
+      if (phase === 'confirm') {
+        await player.evaluate(card => card.getAnimations().find(a => a.effect.getTiming().iterations === 3).finish());
+      } else if (phase !== 'playing') {
+        await expect(curtain).toHaveAttribute('data-phase', phase);
+      }
+      await expect(page.locator('#screen-game.active')).toHaveJSProperty('inert', false, { timeout: 10000 });
+      await expect(curtain).toHaveCount(0);
+      const before = await read();
+      expect(before.blocked).toBe(true);
+      expect(before.paused).toBe(true);
+      if (phase !== 'playing') expect(before.time).toBe(0);
+      await page.keyboard.press('Escape');
+      await page.keyboard.press('Enter');
+      await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+      expect(await read()).toEqual(before);
+      await page.setViewportSize({ width: 844, height: 390 });
+      await expect(page.locator('#rotate-gate')).toBeHidden();
+      expect(await read()).toEqual({ ...before, blocked: false });
+      await page.locator('#game-overlay [data-overlay="resume"]').click();
+      await expect(page.locator('#game-overlay')).toHaveClass(/hidden/);
+      await expect.poll(async () => (await read()).time, { timeout: 15000 }).toBeGreaterThan(before.time);
+    } finally {
+      await api.close();
+    }
+  });
+}
+
+test('开局等待期间转竖屏再转回：揭幕后仍需手动继续', async ({ page }) => {
+  await page.goto('/?bgrender=0');
+  await waitForGameReady(page);
+  await page.locator('#main-menu-nav [data-action="practice"]').click();
+  await page.locator('[data-action="practice-start"]').click();
+  await page.locator('.player-card.current-player').click();
+  const curtain = page.locator('.scene-curtain');
+  await expect(curtain).toHaveAttribute('data-phase', 'hold');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.locator('#rotate-gate')).toBeVisible();
+  await page.setViewportSize({ width: 844, height: 390 });
+  await expect(page.locator('#rotate-gate')).toBeHidden();
+  await expect(curtain).toHaveAttribute('data-phase', 'hold');
+  await expect(curtain).toHaveCount(0);
+  const resume = page.locator('#game-overlay [data-overlay="resume"]');
+  await expect(resume).toBeVisible();
+  const api = await gameApi(page);
+  try {
+    const time = () => api.call('function() { return this.stats.time; }');
+    expect(await time()).toBe(0);
+    await resume.click();
+    await expect.poll(time).toBeGreaterThan(0);
+  } finally {
+    await api.close();
+  }
 });
 
 test('横屏版面、完整不可滚动 HUD、HUD 下方四键与暂停菜单尺寸', async ({ page }) => {

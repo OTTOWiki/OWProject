@@ -4,9 +4,11 @@
  */
 import { STORAGE_KEYS } from './config.js';
 import { parseStored, writeStored } from './storage.js';
+import { validReplayLetters } from './replay.js';
 
 const DB_NAME = 'owproject-replays';
 const STORE = 'replays';
+const INDEX_SCALAR_FIELDS = ['mode', 'playerId', 'difficultyId', 'score', 'date'];
 
 function openDb() {
   return new Promise((resolve, reject) => {
@@ -31,9 +33,16 @@ function openDb() {
 async function withStore(mode, fn) {
   const db = await openDb();
   try {
-    const tx = db.transaction(STORE, mode);
-    const store = tx.objectStore(STORE);
-    return await fn(store);
+    return await new Promise((resolve, reject) => {
+      const tx = db.transaction(STORE, mode);
+      let req;
+      const fail = () => reject(tx.error || req?.error || new Error('replay transaction failed'));
+      tx.oncomplete = () => resolve(req.result);
+      tx.onabort = fail;
+      tx.onerror = fail;
+      req = fn(tx.objectStore(STORE));
+      req.onerror = fail;
+    });
   } finally {
     db.close();
   }
@@ -41,7 +50,11 @@ async function withStore(mode, fn) {
 
 export function loadReplayIndex() {
   const parsed = parseStored(STORAGE_KEYS.replayIndex);
-  return Array.isArray(parsed) ? parsed : [];
+  if (!Array.isArray(parsed)) return [];
+  return parsed.filter((entry) => entry && typeof entry === 'object'
+    && !Array.isArray(entry) && typeof entry.replayId === 'string' && entry.replayId.length > 0
+    && INDEX_SCALAR_FIELDS.every(key => entry[key] === null || typeof entry[key] !== 'object')
+    && (entry.letters === undefined || validReplayLetters(entry.letters)));
 }
 
 function saveReplayIndex(list) {
@@ -49,22 +62,22 @@ function saveReplayIndex(list) {
 }
 
 function putFrame(replay) {
-  return withStore('readwrite', (store) => new Promise((resolve, reject) => {
-    const req = store.put(replay);
-    req.onsuccess = () => resolve();
-    req.onerror = () => reject(req.error);
-  }));
+  return withStore('readwrite', (store) => store.put(replay));
 }
 
 function deleteFrame(replayId) {
-  return withStore('readwrite', (store) => new Promise((resolve, reject) => {
-    const req = store.delete(replayId);
-    req.onsuccess = () => resolve();
-    req.onerror = () => reject(req.error);
-  }));
+  return withStore('readwrite', (store) => store.delete(replayId));
 }
 
 export async function saveReplay(replay) {
+  // 在首次等待前固定本次保存的元数据；帧数组由录像构造阶段独立封装。
+  replay = { ...replay };
+  if (replay.endState) {
+    const endState = { ...replay.endState };
+    if (endState.stats) endState.stats = { ...endState.stats };
+    if (Array.isArray(endState.letters)) endState.letters = endState.letters.map(entry => ({ ...entry }));
+    replay.endState = endState;
+  }
   await putFrame(replay);
 
   const meta = {
@@ -98,12 +111,7 @@ export async function saveReplay(replay) {
 }
 
 export async function loadReplay(replayId) {
-  const rec = await withStore('readonly', (store) => new Promise((resolve, reject) => {
-    const req = store.get(replayId);
-    req.onsuccess = () => resolve(req.result || null);
-    req.onerror = () => reject(req.error);
-  }));
-  return rec;
+  return (await withStore('readonly', (store) => store.get(replayId))) || null;
 }
 
 export async function deleteReplay(replayId) {

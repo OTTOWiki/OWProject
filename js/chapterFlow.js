@@ -7,9 +7,10 @@ import {
 } from './config.js';
 import { stageIntroFor } from './stages/index.js';
 import { chapterStageLabel } from './chapterLabel.js';
+import { letterProgressFor } from './chapterProgress.js';
 import { getEndingDialogue } from './dialogue.js';
 import { saveHiscore, unlockStage, unlockRoute, saveNomissProgress, recordLetterTry, rollbackLetterTry, recordLetterCapture, loadLetterRate, letterRateText, savePracticeBest } from './storage.js';
-import { loadRanking, rankFor, loadName } from './ranking.js';
+import { loadRanking, insertRankingEntry, loadName } from './ranking.js';
 import { openScoreRanking } from './scoreRanking.js';
 import { formatRunStats, formatRunStatsShort } from './runStats.js';
 import { trackForStage } from './audio.js';
@@ -23,29 +24,56 @@ import { releaseItemList } from './itemPool.js';
 import { releaseParticleList } from './particlePool.js';
 import {
   bulletsToPointsAndAttract, checkExtend, grantLetterResource, addScore,
-  addHitStop, addShake,
+  addHitStop, addShake, burst, updateCombat, completeCombatFrame,
 } from './gameCombat.js';
 import { openResult } from './gameOverlay.js';
 
-export function wrapWaveFn(game, raw) {
-  return (dt) => {
-    const beforeLen = game.enemies.length;
-    const beforeWc = game.waveCount || 0;
-    raw.call(game, dt);
-    const afterLen = game.enemies.length;
-    const afterWc = game.waveCount || 0;
-    if (afterLen > beforeLen) {
-      game._hadWaveEnemySpawn = true;
-      game.wavesExhausted = false;
-      game._dryWaveTicks = 0;
-    } else if (afterWc > beforeWc) {
-      game._dryWaveTicks = (game._dryWaveTicks || 0) + 1;
-      if (game._hadWaveEnemySpawn && game._dryWaveTicks >= 1) {
-        game.wavesExhausted = true;
-      }
-    }
-  };
+/** 由章流程提交战斗结果；false 表示旧尝试已经结束，不能再完成旧帧。 */
+export function applyCombatResult(game, outcome) {
+  if (!outcome) return true;
+  if (outcome.type === 'chapterEnd') {
+    finishChapter(game, outcome.success);
+    return true;
+  }
+  if (outcome.type === 'gameOver') {
+    gameOver(game);
+    return false;
+  }
+  if (outcome.type === 'restartChapter') {
+    const p = game.player;
+    const snap = game._nomissSnapshot;
+    game.audio.sfx('dead');
+    burst(game, p.x, p.y, '#f87171', 30);
+    p.resetPos();
+    p.invuln = 1.5;
+    p.arbitration = 0;
+    if (snap.unstableFx) game.nextUnstableFx = snap.unstableFx;
+    game.score = snap.score;
+    game.baseScore = snap.baseScore;
+    game.extendCount = snap.extendCount;
+    p.lives = snap.lives;
+    p.bombs = snap.bombs;
+    game.combo = snap.combo;
+    game.comboTimer = snap.comboTimer;
+    p.edit = snap.edit;
+    if (game._nomissBgmPos != null) game.audio.seekMusic(game._nomissBgmPos);
+    game.el.flash.textContent = '无伤重开';
+    game.el.flash.classList.remove('hidden');
+    game._flashTimer = 1.2;
+    releaseItemList(game.items);
+    startChapter(game);
+    return false;
+  }
+  throw new Error(`Unknown combat outcome: ${outcome.type}`);
 }
+
+/** 战斗先返回结果，章节提交后再清理/显示；底层战斗不反向启动章节。 */
+export function advanceCombat(game, dt) {
+  const outcome = updateCombat(game, dt);
+  if (applyCombatResult(game, outcome)) completeCombatFrame(game, dt);
+}
+
+
 
 export function softClearForNextChapter(game, { convert = true } = {}) {
   if (convert) {
@@ -70,26 +98,15 @@ export function startChapter(game) {
   softClearForNextChapter(game, { convert: false });
 
   game.waveFn = null;
-  game.waveTimer = 0;
-  game.waveCount = 0;
   game.wavesExhausted = false;
-  game._hadWaveEnemySpawn = false;
-  game._dryWaveTicks = 0;
-  game.rainT = 0;
-  game.laserT = 0;
-  // 章内计时器统一归零：各章直接挂在 game 上，跨章/重开不得继承（否则章首弹幕节奏漂移）
-  game.crossT = 0;
-  game.aimT = 0;
-  game.rainPhase = 0;
-  game.wallT = 0;
-  game.gapTimer = 0;
-  game.aimTimer = 0;
-  game._a6Alt = 0;
   game.chapterTime = 0;
   game.chapterScore = 0;
+  game._chapterBaseScoreStart = game.baseScore ?? 0;
   game.chapterMiss = false;
   game.chapterBomb = false;
   game.chapterDone = false;
+  game._pendingChapterEnd = null;
+  game.letterProgress = letterProgressFor(game.chapters, game.chapterIndex);
   game._chapterScriptError = null;
   game.chapterClearTimer = 0;
   game.chapterTendency = 0;
@@ -193,20 +210,20 @@ export function startChapter(game) {
     }
     if (game.waveFn) {
       const raw = game.waveFn;
-      const scaled = (dt) => {
+      game.waveFn = (dt) => {
         try {
-          raw.call(game, dt / game.spawnMul);
+          game.wavesExhausted = raw.call(game, dt / game.spawnMul) === true;
+          return game.wavesExhausted;
         } catch (err) {
           console.error('[waveFn]', ch?.id, err);
           game._chapterScriptError = err;
           game.waveFn = null;
+          return false;
         }
       };
-      game.waveFn = wrapWaveFn(game, scaled);
     } else {
       game.wavesExhausted = true;
     }
-    if (game.enemies.length > 0) game._hadWaveEnemySpawn = true;
     for (const e of game.enemies) {
       e._fireMul = game.fireIntervalMul;
     }
@@ -268,7 +285,7 @@ export function startChapter(game) {
 }
 
 export function openDialogue(game, lines, after) {
-  if (debugSkipDialogue()) {
+  if (debugSkipDialogue(game)) {
     game.el.dialogueBox?.classList.add('hidden');
     game.state = 'playing';
     after?.();
@@ -326,21 +343,24 @@ export function finishChapter(game, success) {
   const perfect = success && clean && !scriptError;
   if (perfect) game.stats.nmnb++;
 
-  const baseChapter = game.chapterScore;
+  const chapterScore = game.chapterScore;
+  const chapterBaseScore = game.baseScore - (game._chapterBaseScoreStart ?? 0);
   let settleMul = 1;
   let unstableComp = 1;
   if (perfect) {
     settleMul *= BALANCE.chapterPerfectMul;
     unstableComp = unstableCompMul(game.unstableFx);
     if (unstableComp > 1) settleMul *= unstableComp;
-    if (settleMul > 1 && baseChapter > 0) {
-      const bonus = Math.floor(baseChapter * (settleMul - 1));
+    if (settleMul > 1) {
+      const bonus = Math.floor(chapterScore * (settleMul - 1));
+      const baseBonus = Math.floor(chapterBaseScore * (settleMul - 1));
       if (bonus > 0) {
         game.score += bonus;
         game.chapterScore += bonus;
-        const dm = game.diffScoreMul || 1;
-        game.baseScore += Math.floor(bonus / dm);
         if (game.score > game.hiscore) game.hiscore = game.score;
+      }
+      if (baseBonus > 0) {
+        game.baseScore += baseBonus;
         checkExtend(game);
       }
     }
@@ -434,7 +454,7 @@ export function finishChapter(game, success) {
   const NEXT_DELAY_SEC = 0.8;
 
   if (game.singleChapter || game.mode === 'practice') {
-    if (game.mode === 'practice') {
+    if (game.mode === 'practice' && !game.replaying) {
       savePracticeBest(ch.id, game.difficultyId, { score: game.score, perfect });
     }
     const statsLines = formatRunStats(game.stats);
@@ -739,7 +759,7 @@ export function submitRanking(game, { cleared = false } = {}) {
     date: Date.now(),
   };
   const list = loadRanking()[difficultyId] || [];
-  const rank = rankFor(list, entry.score, entry.date);
+  const { rank } = insertRankingEntry(list, entry);
   if (rank < 0) {
     game._rankingResult = { qualifies: false };
     return null;

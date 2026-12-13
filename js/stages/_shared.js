@@ -129,27 +129,28 @@ export function letterChapter(face, row) {
 }
 
 /**
- * continuous 先 tick，再 spawn 门控（避免辅压被 early-return 卡住）。
- * 仅辅压（不传 onWave / maxWaves<=0）不推进 waveCount，避免 wrapWaveFn 误判
- * wavesExhausted 导致「打死精英提前清章」。
+ * waveFn(dt) 先执行辅压，最后一次刷怪再过一个 interval 起返回 true。
+ * 仅辅压（含开场精英）始终返回 false，按章节时限结束。
+ * beat 为已完整经过的刷怪周期数，耗尽后仍供辅压取相位（B5）。
  *
  * @param {object} g game
- * @param {{ interval?: number, maxWaves?: number, onWave?: (g: object, wave: number) => void, continuous?: (g: object, dt: number) => void }} opts
+ * @param {{ interval?: number, maxWaves?: number, onWave?: (g: object, wave: number) => void, continuous?: (g: object, dt: number, beat: number) => void }} opts
  */
 export function installMidWave(g, opts) {
   const { interval = 1, maxWaves = 0, onWave, continuous } = opts;
   const hasWaves = typeof onWave === 'function' && maxWaves > 0;
-  g.waveTimer = 0;
-  g.waveCount = 0;
+  let elapsed = 0;
+  let beat = 0;
   g.waveFn = (dt) => {
-    continuous?.(g, dt);
-    if (!hasWaves) return;
-    g.waveTimer += dt;
-    if (g.waveTimer < interval) return;
-    g.waveTimer = 0;
-    g.waveCount = (g.waveCount || 0) + 1;
-    if (g.waveCount > maxWaves) return;
-    onWave(g, g.waveCount);
+    continuous?.(g, dt, beat);
+    if (!hasWaves) return false;
+    elapsed += dt;
+    if (elapsed >= interval) {
+      elapsed = 0;
+      beat++;
+      if (beat <= maxWaves) onWave(g, beat);
+    }
+    return beat > maxWaves;
   };
 }
 

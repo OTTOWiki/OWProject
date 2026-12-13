@@ -32,6 +32,20 @@ test('boot 致命态：图片失败时只能重新加载，不能带病进入菜
   await expect(waitForGameReady(page)).rejects.toThrow(/启动失败/);
 });
 
+async function injectStartFailure(page) {
+  await page.evaluate(async () => {
+    const { Game } = await import('/js/game.js');
+    const start = Game.prototype.start;
+    window.__startAttempts = 0;
+    Game.prototype.start = function (...args) {
+      window.__testGame = this;
+      window.__startAttempts++;
+      start.apply(this, args);
+      throw new Error('injected start failure');
+    };
+  });
+}
+
 test('game start failure stops initialized game and restores usable player screen', async ({ page }) => {
   const unhandledRejections = [];
   page.on('pageerror', (error) => unhandledRejections.push(error.message));
@@ -41,19 +55,9 @@ test('game start failure stops initialized game and restores usable player scree
       window.__unhandledRejections.push(String(event.reason?.message || event.reason));
     });
   });
-  await page.route('**/js/main.js', async (route) => {
-    const response = await route.fetch();
-    const source = await response.text();
-    const construction = 'game = new Game({ canvas, input, audio, ui, onFatal: showFatalError });';
-    if (!source.includes(construction)) throw new Error('Game construction hook not found');
-    await route.fulfill({
-      response,
-      body: source.replace(construction, `${construction}\n    const realStart = game.start.bind(game);\n    window.__testGame = game;\n    window.__startAttempts = 0;\n    game.start = (...args) => { window.__startAttempts += 1; realStart(...args); game.running = true; throw new Error('injected start failure'); };`),
-    });
-  });
-
-  await page.goto('/');
+  await page.goto('/?bgrender=0');
   await waitForGameReady(page);
+  await injectStartFailure(page);
   await page.locator('[data-action="start"]').click();
   await expect(page.locator('#screen-mode-select')).toHaveClass(/active/);
   await page.locator('#mode-list .mode-btn[data-mode="story"]').click();
@@ -62,14 +66,13 @@ test('game start failure stops initialized game and restores usable player scree
   await page.locator('#diff-list .diff-btn[data-diff="normal"]').click();
   await finishSelectionAnimations(page);
   await expect(page.locator('#screen-player-select')).toHaveClass(/active/);
-  await expect(page.locator('#screen-player-select')).toHaveClass(/active/);
   await page.locator('.player-card[data-player="yinquan"]').click();
 
-  await expect(page.locator('#screen-player-select')).toHaveClass(/active/);
-  await expect(page.locator('#screen-game')).not.toHaveClass(/active/);
-  await expect.poll(() => page.evaluate(() => window.__testGame?.player != null)).toBe(true);
-  await expect.poll(() => page.evaluate(() => window.__testGame?.running)).toBe(false);
   await expect.poll(() => page.evaluate(() => window.__startAttempts)).toBe(1);
+  await expect(page.locator('#screen-player-select.active')).toHaveJSProperty('inert', false);
+  await expect(page.locator('#screen-game')).not.toHaveClass(/active/);
+  expect(await page.evaluate(() => window.__testGame.player != null)).toBe(true);
+  expect(await page.evaluate(() => window.__testGame.running)).toBe(false);
   await expect(page.locator('.scene-curtain')).toHaveCount(0);
   expect(await page.evaluate(() => window.__unhandledRejections || [])).toEqual([]);
   expect(unhandledRejections).toEqual([]);
@@ -80,7 +83,6 @@ test('game start failure stops initialized game and restores usable player scree
   await page.locator('#diff-list .diff-btn[data-diff="normal"]').click();
   await finishSelectionAnimations(page);
   await expect(page.locator('#screen-player-select')).toHaveClass(/active/);
-  await page.locator('.player-card[data-player="yinquan"]').click();
   await page.locator('.player-card[data-player="yinquan"]').click();
   await expect.poll(() => page.evaluate(() => window.__startAttempts)).toBe(2);
   await expect(page.locator('#screen-player-select')).toHaveClass(/active/);
@@ -97,19 +99,9 @@ test('reduced-motion game start failure restores the source screen', async ({ pa
       window.__unhandledRejections.push(String(event.reason?.message || event.reason));
     });
   });
-  await page.route('**/js/main.js', async (route) => {
-    const response = await route.fetch();
-    const source = await response.text();
-    const construction = 'game = new Game({ canvas, input, audio, ui, onFatal: showFatalError });';
-    if (!source.includes(construction)) throw new Error('Game construction hook not found');
-    await route.fulfill({
-      response,
-      body: source.replace(construction, `${construction}\n    const realStart = game.start.bind(game);\n    window.__testGame = game;\n    game.start = (...args) => { realStart(...args); game.running = true; throw new Error('injected start failure'); };`),
-    });
-  });
-
-  await page.goto('/');
+  await page.goto('/?bgrender=0');
   await waitForGameReady(page);
+  await injectStartFailure(page);
   await page.locator('[data-action="start"]').click();
   await page.locator('#mode-list .mode-btn[data-mode="story"]').click();
   await expect(page.locator('#screen-difficulty')).toHaveClass(/active/);
@@ -118,11 +110,13 @@ test('reduced-motion game start failure restores the source screen', async ({ pa
   await finishSelectionAnimations(page);
   await expect(page.locator('#screen-player-select')).toHaveClass(/active/);
   await page.locator('.player-card[data-player="yinquan"]').click();
+  expect(await page.evaluate(() => window.__startAttempts)).toBe(1);
   await expect(page.locator('#screen-player-select')).toHaveClass(/active/);
   await expect(page.locator('#screen-game')).not.toHaveClass(/active/);
   await expect.poll(() => page.evaluate(() => window.__testGame?.running)).toBe(false);
   expect(await page.evaluate(() => window.__unhandledRejections || [])).toEqual([]);
 });
+
 test('boot 致命态：核心模块失败时 helper 显式报告 load-status', async ({ page }) => {
   await page.route('**/js/main.js', (route) => route.abort());
   await page.goto('/');
@@ -136,4 +130,13 @@ test('boot 致命态：核心模块失败时 helper 显式报告 load-status', a
   // production-facing wait budget.
   page.setDefaultTimeout(2500);
   await expect(waitForGameReady(page)).rejects.toThrow(statusText);
+});
+
+test('场景遮罩资源缺失：在启动期报告路径，不允许进入无图幕布', async ({ page }) => {
+  await page.route('**/assets/ui/scene-wipe-mask.avif', route => route.abort());
+  await page.goto('/?bgrender=0');
+  await expect(page.locator('#load-reload')).toBeVisible();
+  await expect(page.locator('#load-status')).toContainText('scene-wipe-mask.avif');
+  await expect(page.locator('#load-continue')).toHaveCount(0);
+  await expect(page.locator('#screen-menu')).toHaveJSProperty('inert', true);
 });

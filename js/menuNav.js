@@ -22,15 +22,37 @@ export function isNavLeft(e) {
   return e.code === 'ArrowLeft' || e.code === 'KeyA';
 }
 
-export function isFormField(el) {
-  if (!el || el === document.body) return false;
-  const tag = el.tagName;
-  return tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA' || el.isContentEditable;
+/** 仅放行浏览器本来就会触发的动作；Z、FPS 无限切换等仍走菜单。 */
+export function nativeActivation(e) {
+  const target = e.target;
+  if (e.code !== 'Enter' && e.code !== 'Space') return false;
+  if (target?.tagName === 'BUTTON') return true;
+  return target?.tagName === 'INPUT' && target.type === 'checkbox' && e.code === 'Space';
 }
 
-export function blurActiveField() {
-  const ae = document.activeElement;
-  if (isFormField(ae)) ae.blur();
+/** 按钮组中的子按钮共用一个表单行下标。 */
+export function itemIndex(items, target) {
+  return items.findIndex(item => item.el === target || item.el.contains(target));
+}
+
+export function focusItem({ el }) {
+  const target = el.querySelector('button.selected') || el;
+  target.focus({ preventScroll: true });
+}
+
+const SELECTION = ['mode', 'difficulty', 'player'];
+const MENU_SCENES = ['mode', 'difficulty', 'stage', 'practice'];
+
+/** 只描述相邻页的演出；实际去向来自调用方，转场不再反推页面。 */
+export function screenMotion(from, to, reduced) {
+  if (reduced) return 'instant';
+  if ((from === 'menu' && MENU_SCENES.includes(to))
+    || (to === 'menu' && MENU_SCENES.includes(from))
+    || (from === 'player' && to === 'game')) return 'curtain';
+  const a = SELECTION.indexOf(from);
+  const b = SELECTION.indexOf(to);
+  if (a < 0 || b < 0 || Math.abs(a - b) !== 1) return 'instant';
+  return b > a ? 'forward' : 'backward';
 }
 
 export function clampIndex(i, n) {
@@ -300,8 +322,6 @@ export function handleFormListKey(e, {
     return false;
   }
 
-  blurActiveField();
-
   if (isNavNext(e)) {
     e.preventDefault();
     moveFocus(wrapIndex(index + 1, items.length));
@@ -325,6 +345,7 @@ export function handleFormListKey(e, {
         moveFocus(wrapIndex(index + dir, items.length));
       } else {
         adjustItem?.(item, dir, e);
+        if (item?.el.contains(ae) && ae.tagName === 'BUTTON') focusItem(item);
       }
       return true;
     }

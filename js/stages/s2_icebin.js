@@ -32,13 +32,14 @@ function chapter_s2_1(g) {
 }
 
 function chapter_s2_2(g) {
+  let rainT = 0;
   installMidWave(g, {
     interval: 0.8,
     maxWaves: 12,
     continuous: (game, dt) => {
-      game.rainT = (game.rainT || 0) + dt;
-      if (game.rainT > 0.35) {
-        game.rainT = 0;
+      rainT += dt;
+      if (rainT > 0.35) {
+        rainT = 0;
         game.spawnBullet(acquireBullet({
           x: Math.random() * LOGICAL_W, y: -10,
           vx: (Math.random() - 0.5) * 0.6, vy: 1.4 + Math.random(),

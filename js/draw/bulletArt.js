@@ -18,16 +18,16 @@ function readArtDir() {
 
 const ART_DIR = readArtDir();
 
-/** 各弹种在版面逻辑坐标中的显示尺寸（长轴=local Y 的弹种给 w/h） */
+/** w/h 为弹体美术尺寸；baseW/baseH 为默认 Bullet 的局部绘制尺寸（米弹长轴 w 沿 Y）。 */
 export const BULLET_VISUAL = {
-  dot: { w: 12, h: 12, halo: 30 },
-  rice: { w: 9, h: 18, halo: 32 },
-  talisman: { w: 13, h: 24, halo: 34 },
-  medium: { w: 22, h: 22, halo: 42 },
-  large: { w: 40, h: 40, halo: 76 },
-  shot: { w: 12, h: 26, halo: 34 },
-  option: { w: 16, h: 16, halo: 32 },
-  bomb: { w: 50, h: 50, halo: 96 },
+  dot: { w: 12, h: 12, halo: 30, baseW: 8, baseH: 8 },
+  rice: { w: 9, h: 18, halo: 32, baseW: 6, baseH: 12 },
+  talisman: { w: 13, h: 24, halo: 34, baseW: 16, baseH: 8 },
+  medium: { w: 22, h: 22, halo: 42, baseW: 16, baseH: 16 },
+  large: { w: 40, h: 40, halo: 76, baseW: 32, baseH: 32 },
+  shot: { w: 12, h: 26, halo: 34, baseW: 10, baseH: 22 },
+  option: { w: 16, h: 16, halo: 32, baseW: 12, baseH: 12 },
+  bomb: { w: 50, h: 50, halo: 96, baseW: 40, baseH: 40 },
 };
 
 /** 内部合成倍率：显示尺寸 × SS 像素（截图/高 DPI 下仍清晰） */
@@ -224,7 +224,8 @@ function highlightColor(color2) {
  * @param {string} type dot|rice|talisman|medium|large|shot|option|bomb
  * @param {string} color 弹体主色
  * @param {string} color2 高光色
- * @returns {{canvas: HTMLCanvasElement, pad: number, w: number, h: number}} pad/w/h 为逻辑 px
+ * @returns {{canvas: HTMLCanvasElement, pad: number, w: number, h: number, scaleX: number, scaleY: number}}
+ * pad/w/h 为默认美术逻辑 px，scaleX/Y 为含光晕的整图相对实例局部尺寸的倍率。
  */
 function buildBulletSprite(type, color, color2) {
   const art = requireArt(type);
@@ -282,7 +283,12 @@ function buildBulletSprite(type, color, color2) {
     g.drawImage(hiLayer, bodyX, bodyY);
     g.globalCompositeOperation = 'source-over';
   }
-  return { canvas: c, pad, w: dims.w, h: dims.h };
+  // 缓存默认贴图及其倍率，不按实例宽高重复合成。
+  return {
+    canvas: c, pad, w: dims.w, h: dims.h,
+    scaleX: (dims.w + pad * 2) / dims.baseW,
+    scaleY: (dims.h + pad * 2) / dims.baseH,
+  };
 }
 
 const LASER_VISUAL_W = 20;

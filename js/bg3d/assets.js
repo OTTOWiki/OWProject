@@ -1,4 +1,8 @@
 /**
+ * 3D 舞台共享素材：版面绘卷 plate、PBR 通道与 PD 材质图（金箔/和纸/墨晕/剪影）。
+ *
+ * - plate = `assets/bg/scene/<stage>.avif`（900×1200），3D 中作 Billboard 裁片；
+ * - mat = `assets/bg/mat/*.avif`，3D 中作雾/云/地面画幅/招牌/壁毯表面。
  * - 顶层不访问 DOM / Image；Node 可 import，加载类函数在无 DOM 时明确 reject。
  * - 加载失败直接 reject（不 resolve null）：素材缺失 = 背景构建失败，由包装层报错+重试。
  */
@@ -21,8 +25,33 @@ function canUseDom() {
   return typeof document !== 'undefined' && typeof Image !== 'undefined';
 }
 
-/** @type {Map<string, {img: HTMLImageElement|null, promise: Promise<HTMLImageElement>|null}>} */
-const materialStates = new Map();
+/** 等待时共享同一请求，仅成功的图片可读；失败传给调用方，不缓存失败的 Promise。 */
+const images = new Map();
+
+export function loadImage(path, label) {
+  if (!canUseDom()) return Promise.reject(new Error(`${label}加载需要 DOM 环境: ${path}`));
+  const cached = images.get(path);
+  if (cached) return cached.promise;
+  const state = { image: null, promise: null };
+  state.promise = new Promise((resolve, reject) => {
+    const image = new Image();
+    image.onload = () => resolve(image);
+    image.onerror = () => reject(new Error(`${label}加载失败: ${path}`));
+    image.src = path;
+  }).then((image) => {
+    state.image = image;
+    return image;
+  }, (error) => {
+    if (images.get(path) === state) images.delete(path);
+    throw error;
+  });
+  images.set(path, state);
+  return state.promise;
+}
+
+export function loadedImage(path) {
+  return images.get(path)?.image ?? null;
+}
 
 /**
  * 无 DOM 或加载失败均 reject（不 resolve null）。
@@ -31,26 +60,8 @@ const materialStates = new Map();
  */
 export function loadMaterial(name) {
   const meta = MATERIALS[name];
-  if (!meta) return Promise.reject(new Error(`未知背景材质: ${name}`));
-  const rec = materialStates.get(name);
-  if (rec) return rec.promise;
-  const state = { img: null, promise: null };
-  if (!canUseDom()) {
-    state.promise = Promise.reject(new Error(`背景材质加载需要 DOM 环境: ${meta.path}`));
-    materialStates.set(name, state);
-    return state.promise;
-  }
-  state.promise = new Promise((resolve, reject) => {
-    const img = new Image();
-    img.onload = () => {
-      state.img = img;
-      resolve(img);
-    };
-    img.onerror = () => reject(new Error(`背景材质加载失败: ${meta.path}`));
-    img.src = meta.path;
-  });
-  materialStates.set(name, state);
-  return state.promise;
+  if (!meta?.path) return Promise.reject(new Error(`未知背景材质: ${name}`));
+  return loadImage(meta.path, '背景材质');
 }
 
 export function preloadMaterials() {
@@ -59,15 +70,16 @@ export function preloadMaterials() {
 
 /** 同步取已就绪素材；未就绪返回 null（调用方必须按失败处理）。 */
 export function getMaterialImage(name) {
-  return materialStates.get(name)?.img || null;
+  return loadedImage(MATERIALS[name]?.path);
 }
 
 /** @type {Map<string, HTMLCanvasElement>} */
 const tintCache = new Map();
 const TINT_CACHE_MAX = 96;
 
-/** 清空染色缓存（释放/重建时调用） */
-export function clearMaterialTintCache() {
+/** 释放整批源图和染色缓存。切换模式或重建舞台仍需复用源图，不调用。 */
+export function clearBackgroundAssets() {
+  images.clear();
   tintCache.clear();
 }
 
@@ -106,9 +118,6 @@ export function getTintedMaterial(name, color, alpha = 1) {
   return c;
 }
 
-/** @type {Map<string, {img: HTMLImageElement|null, promise: Promise<HTMLImageElement>|null}>} */
-const plateCache = new Map();
-
 /**
  * 无 DOM 或加载失败均 reject（不 resolve null）。
  * @param {string} path
@@ -116,28 +125,10 @@ const plateCache = new Map();
  */
 export function loadScenePlate(path) {
   if (!path) return Promise.reject(new Error('绘卷 plate 缺少路径'));
-  const cached = plateCache.get(path);
-  if (cached) return cached.promise;
-  const rec = { img: null, promise: null };
-  if (!canUseDom()) {
-    rec.promise = Promise.reject(new Error(`绘卷 plate 加载需要 DOM 环境: ${path}`));
-    plateCache.set(path, rec);
-    return rec.promise;
-  }
-  rec.promise = new Promise((resolve, reject) => {
-    const img = new Image();
-    img.onload = () => {
-      rec.img = img;
-      resolve(img);
-    };
-    img.onerror = () => reject(new Error(`绘卷 plate 加载失败: ${path}`));
-    img.src = path;
-  });
-  plateCache.set(path, rec);
-  return rec.promise;
+  return loadImage(path, '绘卷 plate');
 }
 
 /** 同步取已载入 plate（未就绪 null）；调用方必须按失败处理。 */
 export function plateImage(path) {
-  return plateCache.get(path)?.img || null;
+  return loadedImage(path);
 }

@@ -13,7 +13,6 @@ import { installDebug } from './debug.js';
 import { startBulletShowcase } from './debugBullets.js';
 import { loadReplay } from './replayStore.js';
 import { validateAnyReplay } from './replay.js';
-import { isReplayPlayRequestCurrent } from './replayScreen.js';
 import { bindScoreRanking } from './scoreRanking.js';
 import { onStorageError } from './storage.js';
 import { initLoadingPetals } from './loadingPetals.js';
@@ -38,23 +37,19 @@ function installRotationGate(getGame) {
   let blocking = false;
   const sync = () => {
     const next = !!portrait?.matches;
-    if (next === blocking) return;
-    blocking = next;
-    rotateGate?.classList.toggle('hidden', !blocking);
-    document.documentElement.classList.toggle('rotate-required', blocking);
-    if (app) app.inert = blocking;
-    if (!blocking) return;
-    const game = getGame?.();
-    if (game && !game.overlayMode
-      && (game.state === 'playing' || game.state === 'dialogue' || game.state === 'stageTransit')) {
-      game._openPause?.();
+    if (next !== blocking) {
+      blocking = next;
+      rotateGate?.classList.toggle('hidden', !blocking);
+      document.documentElement.classList.toggle('rotate-required', blocking);
+      if (app) app.inert = blocking || !elFatal.classList.contains('hidden');
     }
+    getGame()?.setOrientationBlocked(next);
   };
   portrait?.addEventListener?.('change', sync);
   window.addEventListener('resize', sync);
   window.addEventListener('orientationchange', sync);
   sync();
-  return { sync, isBlocking: () => blocking };
+  return { sync };
 }
 
 const elLoad = document.getElementById('load-screen');
@@ -325,20 +320,16 @@ async function boot() {
 
   try {
     let game = null;
-    /** 录像播放请求代际：异步载入返回后丢弃过期/已离开录像屏的结果 */
-    let replayPlayToken = 0;
-    /** 失败反馈复用录像屏 #replay-status：先重渲染列表（会复位状态行）再写错误 */
-    const showReplayReadError = (text) => {
-      ui.showReplayScreen();
-      ui.replay._setStatus(text, true);
-    };
     const ui = new UI({
       audio,
+      onFatal: showFatalError,
       onStartGame(opts, presentation) {
         unlockAudio();
         input.reloadKeys();
         try {
-          return game.start(opts, presentation);
+          const release = game.start(opts, presentation);
+          rotationGate.sync();
+          return release;
         } catch (error) {
           game.stop();
           throw error;
@@ -352,41 +343,46 @@ async function boot() {
           audio.setMusicVolume(s.musicVolume);
         }
       },
-      onPlayReplay(replayId) {
-        const token = ++replayPlayToken;
-        const stillOnReplayScreen = () => isReplayPlayRequestCurrent(
-          token, replayPlayToken, !!ui.replay.isActive(),
-        );
-        loadReplay(replayId)
-          .then((data) => {
-            // 等待 IndexedDB 期间已返回/离开录像屏，或已发起新请求：丢弃结果，不强行切屏
-            if (!stillOnReplayScreen()) return;
-            if (!data) {
-              console.warn('[replay] not found:', replayId);
-              showReplayReadError('录像读取失败：本机已找不到这条录像');
-              return;
-            }
-            if (!validateAnyReplay(data)) {
-              console.warn('[replay] rejected:', replayId);
-              showReplayReadError('录像读取失败：数据损坏或版本不受支持');
-              return;
-            }
-            ui.showGame();
-            if (!game.startReplay(data)) {
-              console.warn('[replay] start failed:', replayId);
-              showReplayReadError('录像读取失败：无法开始回放');
-            }
-          })
-          .catch((e) => {
-            console.error('[replay] load failed:', e);
-            if (!stillOnReplayScreen()) return;
-            showReplayReadError('录像读取失败：本地录像存储不可用');
-          });
+      async onPlayReplay(replayId, isCurrent) {
+        let data;
+        try {
+          data = await loadReplay(replayId);
+        } catch (error) {
+          if (!isCurrent()) return;
+          console.error('[replay] load failed:', error);
+          ui.replay.showError('录像读取失败：本地录像存储不可用');
+          return;
+        }
+        if (!isCurrent()) return;
+        if (!data || !validateAnyReplay(data)) {
+          ui.replay.showError(data ? '录像读取失败：数据损坏或版本不受支持' : '录像读取失败：本机已找不到这条录像');
+          return;
+        }
+
+        // 切屏已使读取令牌失效。启动失败仍属于这次同步交接，必须停止并恢复来源页。
+        try {
+          ui.showGame();
+          if (game.startReplay(data)) {
+            rotationGate.sync();
+            return;
+          }
+          console.warn('[replay] start failed:', replayId);
+        } catch (error) {
+          console.error('[replay] start failed:', error);
+        }
+        try {
+          game.stop();
+        } finally {
+          ui.showReplayScreen();
+          ui.replay.showError('录像读取失败：无法开始回放');
+        }
       },
     });
 
     game = new Game({ canvas, input, audio, ui, onFatal: showFatalError });
     activeGame = game;
+    rotationGate.sync();
+    // 启动时套用本地设置
     game.applySettings();
     installDebug(game);
     bindScoreRanking(game);
@@ -395,7 +391,7 @@ async function boot() {
     game.playBg.warmup('s1_mid');
     if (game.playBg.failed) throw game.playBg.error || new Error('关卡舞台初始化失败');
     // 菜单之后运行期失败：显示错误面板并停住游戏（不再静默降级）。
-    game.playBg.onError = (err) => showFatalError(err);
+    game.playBg.onError = showFatalError;
 
     // Item / Bomb use Input's one-shot frame flags; Pause owns one pointer press.
     // Pointer events prevent touch compatibility mouse events from toggling twice.
@@ -407,9 +403,7 @@ async function boot() {
       const togglePause = (e) => {
         e.preventDefault();
         e.stopPropagation();
-        if (!game.running) return;
-        if (game.overlayMode === 'pause') game._hideOverlay();
-        else if (!game.overlayMode) game._openPause();
+        game.togglePause();
       };
       const pressVis = () => pauseBtn.classList.add('active');
       const releaseVis = () => {
@@ -533,7 +527,7 @@ async function boot() {
 }
 
 document.getElementById('fatal-reload')?.addEventListener('click', () => window.location.reload());
-installRotationGate(() => activeGame);
+const rotationGate = installRotationGate(() => activeGame);
 boot().catch((e) => {
   console.error('Boot crashed:', e);
   showBootFailure(e);

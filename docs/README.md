@@ -29,7 +29,11 @@
 
 ## 归档（非现行）
 
-[`archive/`](./archive/) 保留已完成或被接替的方案、报告与证据，仅用于追溯决策：`refactor-queue.md`（已完成的改造队列与进度日志）、`background-rebuild-plan.md`、`loading-petals-plan.md`、`items-score-progress-plan.md`、`stage-content-plan.md`、`stage-difficulty-model.md`、`content-volume-outlook.md`、`th20-reference-report.md` / `th20-handling-plan.md`、`perf-optimization.md`、`quality-audit-2026-11-28.md`（一次性审计，49 项发现待分诊）、`ui-hud-redesign/`、`evidence/`。归档文档只改状态/链接，不改写历史结论。
+[`archive/`](./archive/) 保留已完成或被接替的方案、报告与证据，仅用于追溯决策：`refactor-queue.md`（已完成的改造队列与进度日志）、`background-rebuild-plan.md`、`loading-petals-plan.md`、`items-score-progress-plan.md`、`stage-content-plan.md`、`stage-difficulty-model.md`、`content-volume-outlook.md`、`th20-reference-report.md` / `th20-handling-plan.md`、`perf-optimization.md`、`ui-hud-redesign/`、`evidence/`。归档文档只改状态/链接，不改写历史结论。
+
+- [main 质量整改计划与验收](./archive/quality-remediation.md)：对应 `d2b0e36` 的 37 组发现、集成取舍与验收边界。
+- [main 全仓代码质量与项目规范审查（2026-12-13）](./archive/quality-audit-2026-12-13.md)：`d2b0e36` 快照的审查结论与验收条件。
+- [全仓质量审计（2026-11-28）](./archive/quality-audit-2026-11-28.md)：已作废，仅留存历史证据。
 
 ## 维护规则
 

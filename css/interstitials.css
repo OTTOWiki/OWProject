@@ -1,0 +1,234 @@
+/* ===== TH14/TH20-style scene interstitial ===== */
+.scene-curtain {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  overflow: hidden;
+  isolation: isolate;
+  pointer-events: auto;
+  background: transparent;
+}
+
+.scene-curtain-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background-color: #201425;
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: cover;
+  overflow: hidden;
+}
+
+.scene-curtain-backdrop > .menu-far,
+.scene-curtain-backdrop > .menu-bg {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.scene-curtain-mask-defs {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.scene-prayer {
+  position: absolute;
+  right: clamp(1.25rem, 6vw, 6.5rem);
+  bottom: clamp(1.4rem, 7vh, 5.75rem);
+  z-index: 3;
+  display: grid;
+  justify-items: end;
+  gap: .2rem;
+  min-width: min(13rem, 62vw);
+  color: #fffdfb;
+  text-align: right;
+  pointer-events: none;
+  filter: drop-shadow(2px 3px 0 rgba(20, 9, 23, .78));
+}
+.scene-prayer[hidden] { display: none; }
+
+.scene-prayer::before,
+.scene-prayer::after {
+  content: '';
+  position: absolute;
+  width: clamp(.65rem, 1.3vw, 1.2rem);
+  height: clamp(1.2rem, 2.8vw, 2.1rem);
+  border-radius: 90% 10% 90% 10%;
+  background: linear-gradient(145deg, #e16c63 0 45%, #9e354b 46% 100%);
+  opacity: .9;
+  pointer-events: none;
+}
+
+.scene-prayer::before {
+  top: 8%;
+  left: -1.5rem;
+  transform: rotate(-38deg);
+}
+
+.scene-prayer::after {
+  right: -.9rem;
+  bottom: 2%;
+  transform: rotate(38deg) scale(.78);
+}
+
+.scene-prayer strong {
+  position: relative;
+  color: #fff;
+  font: italic 800 clamp(1.3rem, 3.6vw, 2.55rem)/1.05 var(--title-font);
+  letter-spacing: .04em;
+  white-space: nowrap;
+  paint-order: stroke fill;
+  -webkit-text-stroke: clamp(1px, .12vw, 2px) rgba(43, 24, 48, .95);
+  text-shadow: 0 0 4px rgba(255, 255, 255, .35), 2px 3px 0 rgba(28, 13, 30, .7);
+}
+
+.scene-prayer span {
+  color: #74ded4;
+  font: italic 600 clamp(.58rem, 1.15vw, .9rem)/1.1 var(--mono);
+  letter-spacing: .08em;
+  text-shadow: 1px 1px 0 rgba(12, 35, 39, .9);
+}
+
+.scene-transitioning {
+  cursor: progress;
+}
+
+.scene-transitioning .scene-curtain {
+  cursor: progress;
+}
+
+@media (max-width: 560px) {
+  .scene-prayer {
+    right: clamp(.8rem, 4vw, 1.75rem);
+    bottom: clamp(1rem, 5vh, 2.5rem);
+    min-width: 0;
+  }
+
+  .scene-prayer::before { left: -1rem; }
+  .scene-prayer::after { right: -.55rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scene-curtain-panel { will-change: auto; }
+
+  .scene-prayer {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+
+
+/* 本地存档写失败：非阻塞提示，不拦截游戏/菜单操作 */
+.save-toast {
+  position: fixed;
+  left: 50%;
+  bottom: max(20px, env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  z-index: 70;
+  width: max-content;
+  margin: 0;
+  padding: 9px 16px;
+  max-width: min(92vw, 440px);
+  border: 1px solid rgba(248, 113, 113, 0.45);
+  border-radius: 3px;
+  background: rgba(28, 18, 22, 0.94);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+  color: #fde2e2;
+  font-family: system-ui, -apple-system, "Noto Sans SC", sans-serif;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.45;
+  text-align: center;
+  letter-spacing: 0.02em;
+  pointer-events: none;
+}
+.save-toast.hidden { display: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .save-toast { animation: saveToastIn 180ms ease-out; }
+}
+@keyframes saveToastIn {
+  from { opacity: 0; transform: translate(-50%, 6px); }
+  to { opacity: 1; transform: translate(-50%, 0); }
+}
+
+/* 移动端竖屏门禁：只给出旋转引导，不提供跳过入口（本作仅支持横屏）。 */
+.rotate-gate {
+  position: fixed;
+  inset: 0;
+  z-index: 10050;
+  display: grid;
+  place-items: center;
+  padding: max(24px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left));
+  color: #f0e8d8;
+  text-align: center;
+  background:
+    radial-gradient(ellipse at 50% 18%, rgba(116, 73, 91, 0.34), transparent 56%),
+    radial-gradient(ellipse at 50% 100%, rgba(39, 61, 69, 0.5), transparent 62%),
+    #0b090e;
+}
+.rotate-gate.hidden { display: none !important; }
+.rotate-gate-panel {
+  position: relative;
+  width: min(92vw, 430px);
+  padding: 34px 26px 30px;
+  border: 1px solid rgba(197, 186, 170, 0.34);
+  background: rgba(20, 17, 23, 0.88);
+  box-shadow: 0 22px 60px rgba(0, 0, 0, 0.5);
+}
+.rotate-gate-panel::before,
+.rotate-gate-panel::after {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+}
+.rotate-gate-panel::before { inset: 7px; border: 1px solid rgba(146, 55, 71, 0.36); }
+.rotate-gate-panel::after { left: 26px; right: 26px; top: 0; height: 1px; background: rgba(229, 201, 145, 0.62); }
+.rotate-device {
+  position: relative;
+  width: 52px;
+  height: 88px;
+  margin: 0 auto 30px;
+  border: 2px solid #d9c9aa;
+  border-radius: 9px;
+  box-shadow: inset 0 0 0 3px #141117, inset 0 0 0 4px rgba(217, 201, 170, 0.3);
+}
+.rotate-device-screen {
+  position: absolute;
+  inset: 7px 5px;
+  border-radius: 3px;
+  background: linear-gradient(155deg, rgba(121, 207, 208, 0.18), rgba(146, 55, 71, 0.2));
+}
+.rotate-device::after {
+  content: "↻";
+  position: absolute;
+  right: -46px;
+  top: 24px;
+  color: #e5c991;
+  font: 400 38px/1 Georgia, serif;
+  text-shadow: 0 0 14px rgba(229, 201, 145, 0.35);
+  animation: rotateGateSpin 3.2s linear infinite;
+}
+@keyframes rotateGateSpin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+.rotate-gate h2 {
+  margin: 0 0 12px;
+  font-family: var(--title-font, var(--serif));
+  font-size: clamp(1.55rem, 7vw, 2rem);
+  letter-spacing: 0.08em;
+  color: #f5eadb;
+  text-shadow: 2px 2px 0 #100b12;
+}
+.rotate-gate p {
+  margin: 0;
+  color: #c8bda9;
+  font-size: 0.88rem;
+  line-height: 1.7;
+}
+@media (prefers-reduced-motion: reduce) {
+  .rotate-device::after { animation: none; }
+}

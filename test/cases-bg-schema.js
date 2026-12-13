@@ -11,7 +11,7 @@ import {
   MATERIALS, MATERIAL_NAMES, loadScenePlate, preloadMaterials,
 } from '../js/bg3d/assets.js';
 import { STAGE_PALETTES } from '../js/bg3d/palettes.js';
-import { materialTextureSet, preloadMaterialTextures } from '../js/bg3d/kit.js';
+import { materialTextureSet, preloadMaterialTextures } from '../js/bg3d/materials.js';
 import { test, assert, assertEqual, assertThrows } from './assert.js';
 
 const MODES = getAllBgModes();

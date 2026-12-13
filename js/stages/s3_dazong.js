@@ -22,12 +22,13 @@ function chapter_s3_1(g) {
     timer(en, 'laser', 0.35, d, () => spawnAimedLaser(game, en, game.player, '#fbbf24'));
   };
   g.spawnEnemy(e);
-  // 仅辅压大玉：不挂 onWave，避免 waveCount 推进误触发 wavesExhausted
+  // 仅辅压大玉，精英击破后仍持续到章末。
+  let rainT = 0;
   installMidWave(g, {
     continuous: (game, dt) => {
-      game.rainT = (game.rainT || 0) + dt;
-      if (game.rainT > 0.9) {
-        game.rainT = 0;
+      rainT += dt;
+      if (rainT > 0.9) {
+        rainT = 0;
         game.spawnBullet(acquireBullet({
           x: Math.random() * LOGICAL_W, y: -20,
           vx: (Math.random() - 0.5) * 1.5, vy: 0.8,
@@ -93,15 +94,17 @@ function chapter_s3_4(g) {
 }
 
 function chapter_s3_5(g) {
-  // waveCount 仅作图案相位，不走 onWave 刷怪
+  // 纯横扫激光。
+  let laserT = 0;
+  let phase = 0;
   installMidWave(g, {
     continuous: (game, dt) => {
-      game.laserT = (game.laserT || 0) + dt;
-      if (game.laserT > 0.55) {
-        game.laserT = 0;
-        game.waveCount = (game.waveCount || 0) + 1;
-        const y = 80 + (game.waveCount * 37) % 400;
-        spawnHLaser(game, y, game.waveCount % 2 === 0 ? 1 : -1, '#f97316');
+      laserT += dt;
+      if (laserT > 0.55) {
+        laserT = 0;
+        phase++;
+        const y = 80 + (phase * 37) % 400;
+        spawnHLaser(game, y, phase % 2 === 0 ? 1 : -1, '#f97316');
       }
     },
   });
@@ -118,12 +121,13 @@ function chapter_s3_6(g) {
     });
   };
   g.spawnEnemy(e);
-  // 仅重力雨辅压；不推进 helper 的 waveCount，避免精英击破后提前清章
+  // 仅重力雨辅压，精英击破后仍持续到章末。
+  let rainT = 0;
   installMidWave(g, {
     continuous: (game, dt) => {
-      game.rainT = (game.rainT || 0) + dt;
-      if (game.rainT > 0.12) {
-        game.rainT = 0;
+      rainT += dt;
+      if (rainT > 0.12) {
+        rainT = 0;
         game.spawnBullet(acquireBullet({
           x: Math.random() * LOGICAL_W, y: -10,
           vx: 0, vy: 2.2 + Math.random(),

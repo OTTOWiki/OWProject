@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import {
-  waitForGameReady, cleanStorage, startGame, debugEnemyBulletCount, canvasNonBlank,
+  waitForGameReady, cleanStorage, startGame, debugEnemyCounts, canvasNonBlank,
 } from './helpers.js';
 
 test.beforeEach(async ({ page }) => {
@@ -14,9 +14,12 @@ test('EX 冒烟：敌机/敌弹刷出、分数增长、版面非空白', async (
   await expect(page.locator('#screen-game')).toHaveClass(/active/);
   await expect(page.locator('#ui-chapter')).toHaveText(/EX-1/);
 
-  // skipDialogue=true：第一波按 3x 快速刷出
+  // 敌机出现不能替代开火证据：分别等待 en 与 bul，防止只有敌机时假通过。
   await expect
-    .poll(() => debugEnemyBulletCount(page), { timeout: 15000 })
+    .poll(async () => (await debugEnemyCounts(page)).enemies, { timeout: 15000 })
+    .toBeGreaterThan(0);
+  await expect
+    .poll(async () => (await debugEnemyCounts(page)).enemyBullets, { timeout: 15000 })
     .toBeGreaterThan(0);
 
   await expect

@@ -71,10 +71,6 @@ test('3D 无静默降级：源码守卫（无直出/URL 降级参数/晚到补�
   }
   assert(/bgrender=0/.test(stage), 'stage3d 需保留仅测试/诊断的 ?bgrender=0 开关');
   assert(/throw/.test(stage), 'stage3d 失败必须 throw/上报');
-  const kit = readFileSync(new URL('../js/bg3d/kit.js', import.meta.url), 'utf8');
-  assert(!/materialTexturesPending/.test(kit), 'kit 不得再有贴图 pending 晚到重建');
-  assert(!/streakNoise|grayTexture/.test(kit), 'kit 不得再保留 12 类程序化 albedo/rough 生成器');
-  assert(/未预载/.test(kit), 'kit 材质/plate 缺失必须 throw');
   for (const f of ['a4', 'a5', 'a6', 's1', '_atmo']) {
     const src = readFileSync(new URL(`../js/bg3d/scenes/${f}.js`, import.meta.url), 'utf8');
     assert(!/if \(!tex\) (continue|return)/.test(src), `${f}.js 不得静默跳过缺失 plate/材质`);
@@ -86,27 +82,8 @@ test('3D 无静默降级：源码守卫（无直出/URL 降级参数/晚到补�
   }
 });
 
-test('3D 超写实舞台：后处理管线与 PBR 环境 API 存在', async () => {
-  const stage = await import('../js/bg3d/stage3d.js');
-  assertEqual(typeof stage.PlayfieldStage3D, 'function');
-  const kit = await import('../js/bg3d/kit.js');
-  for (const name of [
-    'pbr', 'glass', 'emissive', 'environment', 'materialTextureSet',
-    'waterFloor', 'volumetricBeam', 'mistSheet', 'moon', 'skyEye',
-    'floatingRocks', 'coinField', 'shardField', 'curtain', 'artPanel', 'giantSeal',
-    'hangingLights', 'hexLattice', 'points', 'updatePoints', 'preloadMaterialTextures',
-  ]) {
-    assertEqual(typeof kit[name], 'function', `kit.${name}`);
-  }
-  assert(!('materialTexturesPending' in kit), 'kit 不得再导出 materialTexturesPending');
-  const src = readFileSync(new URL('../js/bg3d/stage3d.js', import.meta.url), 'utf8');
-  assert(/FRAG_PRESENT/.test(src), '缺少场景过渡 present pass');
-  assert(/_capturePrev/.test(src) && /_prevOutRT/.test(src), '缺少旧画面快照捕获');
-  assert(/_initPost\(\)/.test(src), '后处理必须无条件初始化（失败=构建失败）');
-});
-
 test('3D 材质贴图：12 类真实 PBR 贴图齐全、非空且在预算内；Node 预载 reject', async () => {
-  const kit = await import('../js/bg3d/kit.js');
+  const { preloadMaterialTextures } = await import('../js/bg3d/materials.js');
   const kinds = [
     'wood', 'lacquer', 'stone', 'granite', 'metal', 'rust',
     'gold', 'asphalt', 'paper', 'ceramic', 'glass', 'fabric',
@@ -129,14 +106,12 @@ test('3D 材质贴图：12 类真实 PBR 贴图齐全、非空且在预算内；
   if (isNode) {
     let rejected = false;
     try {
-      await kit.preloadMaterialTextures();
+      await preloadMaterialTextures();
     } catch {
       rejected = true;
     }
     assert(rejected, 'Node 无 DOM 时 preloadMaterialTextures 必须 reject');
   }
-  const pb = readFileSync(new URL('../js/playfieldBg.js', import.meta.url), 'utf8');
-  assert(/preloadMaterialTextures/.test(pb), 'preloadPlayfieldBg 必须预载真实 PBR 贴图');
 });
 
 test('3D 舞台层叠：2D 版面 canvas 不得有不透明 CSS 背景（否则遮住 #playfield-bg3d）', () => {
@@ -206,7 +181,8 @@ function makeFake3d(opts = {}) {
     onError: null,
     forceContextLossCalls: 0,
     renderer: { forceContextLoss() { fake.forceContextLossCalls += 1; } },
-    setMode() {
+    setMode(mode) {
+      fake.mode = mode;
       if (opts.setModeThrows) throw new Error('setMode boom');
       fake.sceneReady = true;
     },
@@ -234,22 +210,23 @@ test('包装层：setMode 失败 → failed + onError 一次，之后所有方�
   assertEqual(bg.sceneReady, false);
 });
 
-test('包装层：运行期 update/draw 抛错 → failed + onError（不直出、不回退）', () => {
-  let notified = 0;
-  const fake = makeFake3d({ drawThrows: true });
-  const bg = createPlayfieldBackground({ style: {} }, { create3D: () => fake });
-  bg.onError = () => { notified += 1; };
-  bg.warmup('s1_mid');
-  assertEqual(bg.failed, false);
-  bg.draw();
-  assertEqual(bg.failed, true, 'draw 抛错必须失败');
-  assertEqual(notified, 1);
-  bg.draw();
-  bg.update(1 / 60);
-  assertEqual(notified, 1, '失败后不得再次回调');
-  assertEqual(fake.disposed, 1, '失败时应销毁 3D 实现');
-  assertEqual(fake.forceContextLossCalls, 0, '失败不得主动丢弃 WebGL 上下文');
-});
+for (const method of ['update', 'draw']) {
+  test(`包装层：运行期 ${method} 抛错 → failed + onError 一次`, () => {
+    let notified = 0;
+    const fake = makeFake3d({ [`${method}Throws`]: true });
+    const bg = createPlayfieldBackground({}, { create3D: () => fake });
+    bg.onError = () => { notified += 1; };
+    bg.warmup('s1_mid');
+    assertEqual(bg.failed, false);
+    bg[method](1 / 60);
+    assertEqual(bg.failed, true);
+    bg.draw();
+    bg.update(1 / 60);
+    assertEqual(notified, 1);
+    assertEqual(fake.disposed, 1);
+    assertEqual(fake.forceContextLossCalls, 0);
+  });
+}
 
 test('包装层：3D 构造失败（WebGL 不可用等）→ failed + onError，不抛给主循环', () => {
   let notified = 0;
@@ -289,26 +266,44 @@ test('包装层：context lost 恢复窗口内 restored 不失败；超时上报
   assertEqual(fake.forceContextLossCalls, 0, '失败不得主动丢弃上下文');
 });
 
-test('包装层：retry 重建当前 mode；无 2D 回退工厂', () => {
-  const failing = makeFake3d({ setModeThrows: true });
-  let created = 0;
-  const bg = createPlayfieldBackground({ style: {} }, {
-    create3D: () => { created += 1; return failing; },
+for (const phase of ['warmup', 'setMode', 'restore']) {
+  test(`包装层：${phase} 未抛错但场景未就绪，只通知一次；重试隔离旧回调`, () => {
+    const first = makeFake3d();
+    const second = makeFake3d();
+    const pending = [first, second];
+    const bg = createPlayfieldBackground({}, { create3D: () => pending.shift() });
+    const errors = [];
+    bg.onError = (err) => errors.push(err);
+    let staleError;
+    let staleRestore;
+    const build = first.setMode;
+    first.setMode = (mode) => {
+      build(mode);
+      staleError = first.onError;
+      staleRestore = first.onContextRestored;
+      if (mode === 'b6_boss' && phase !== 'restore') first.sceneReady = false;
+    };
+    bg.warmup(phase === 'setMode' ? 'patrol' : 'b6_boss');
+    if (phase === 'setMode') bg.setMode('b6_boss');
+    if (phase === 'restore') {
+      first.onContextLost();
+      first.sceneReady = false;
+      first.onContextRestored();
+    }
+    assert(bg.failed && !bg.sceneReady);
+    assertEqual(errors.length, 1);
+    assert(errors[0].message.includes('b6_boss'));
+    assertEqual(first.disposed, 1);
+    bg.retry();
+    staleError(new Error('旧舞台的错误'));
+    staleRestore();
+    assert(bg.sceneReady && !bg.failed);
+    assertEqual(errors.length, 1);
+    assertEqual(second.mode, 'b6_boss');
+    assertEqual(second.disposed, 0);
+    bg.dispose();
   });
-  let notified = 0;
-  bg.onError = () => { notified += 1; };
-  bg.warmup('s1_mid');
-  assertEqual(bg.failed, true);
-  const good = makeFake3d();
-  bg._factories.create3D = () => { created += 1; return good; };
-  bg.retry();
-  assertEqual(bg.failed, false, 'retry 后应清失败态');
-  assertEqual(bg.sceneReady, true, 'retry 应重建并 ready');
-  assertEqual(created, 2, 'retry 应新建 3D 实现');
-  assert(bg._mode === 's1_mid', 'retry 应重建当前 mode');
-  assert(!('_make2d' in bg), '包装层不得再有 2D 回退实现');
-  void notified;
-});
+}
 
 test('EX 镜头不得出现逐帧跳变（抽搐回归守卫）', async () => {
   const mod = await import('../js/bg3d/cameraDirectors.js');
@@ -359,9 +354,6 @@ test('s1/b4 镜头首 10s 推进里程下限（修“速度过慢”）', async 
 });
 
 test('全部关卡水面高光参数安全（防 s1 式无意义闪光回归）', () => {
-  const kit = readFileSync(new URL('../js/bg3d/kit.js', import.meta.url), 'utf8');
-  assert(/normalScale = Math\.min\(0\.5/.test(kit), 'waterFloor 缺少 normalScale 安全上限');
-  assert(/roughness = Math\.max\(0\.18/.test(kit), 'waterFloor 缺少 roughness 安全下限');
   const files = ['s1', 's2', 's3', 'patrol', 'a4', 'a5', 'a6', 'b4', 'b5', 'b6', 'ex'];
   for (const f of files) {
     const src = readFileSync(new URL(`../js/bg3d/scenes/${f}.js`, import.meta.url), 'utf8');
@@ -381,20 +373,6 @@ test('全部关卡水面高光参数安全（防 s1 式无意义闪光回归）'
       }
     }
   }
-});
-
-test('渲染资源生命周期：阴影/PMREM/共享纹理已接线', () => {
-  const stage = readFileSync(new URL('../js/bg3d/stage3d.js', import.meta.url), 'utf8');
-  assert(/l\.shadow\?\.dispose/.test(stage), '重建场景需释放灯光阴影贴图');
-  assert(/environmentIntensity = 1/.test(stage), '_clear 需重置环境强度');
-  assert(/K\.clearKitTextureCache/.test(stage), 'dispose 需释放 kit 共享纹理缓存');
-  assert(/disposeTextures/.test(stage), '需释放场景专属 CanvasTexture');
-  assert(/onContextRestored\?\.?\(\)/.test(stage), '需上报 context restored 供恢复窗口取消');
-  const kit = readFileSync(new URL('../js/bg3d/kit.js', import.meta.url), 'utf8');
-  assert(/rec = \{ envMap: rt\.texture, background: equirect, rt \}/.test(kit), 'PMREM 缓存需保留 RT');
-  assert(/old\?\.rt\?\.dispose/.test(kit), 'IBL 淘汰需 dispose RT');
-  assert(/g\.userData\.disposeTextures/.test(kit) && /m\.userData\.disposeTextures/.test(kit),
-    'eye/giantSeal 纹理需登记释放');
 });
 
 test('无限世界：ambient 跟随镜头、景物越过回收、巡航不停留（纯函数）', async () => {

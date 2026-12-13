@@ -6,7 +6,7 @@ import {
 import {
   encodeReplayFrame, decodeReplayFrame, replayKeyTable, sameReplayFrame, isCompactReplayFrame,
 } from '../js/replayCodec.js';
-import { REPLAY_VERSION } from '../js/config.js';
+import { REPLAY_VERSION, STORAGE_KEYS } from '../js/config.js';
 import { moveAxisFromSeq } from '../js/input.js';
 import { test, assert, assertEqual } from './assert.js';
 
@@ -276,7 +276,7 @@ test('H7 紧凑帧参与 RLE 合并', () => {
   assert(sameReplayFrame(runs[0][2], a));
 });
 
-test('H7 v2 校验：steps 与帧内 steps 必须一致', () => {
+test('H7 紧凑格式校验：steps 与帧内 steps 必须一致', () => {
   const table = replayKeyTable({ shot: 'KeyZ', bomb: 'KeyX', item: 'KeyC' });
   const frame = encodeReplayFrame({ ...EMPTY_SNAP }, table, { x: 0, y: 0 });
   frame[0] = 1;
@@ -290,7 +290,7 @@ test('H7 v2 校验：steps 与帧内 steps 必须一致', () => {
   assert(!validateReplay(bad));
 });
 
-test('H7/H8 旧格式冻结分支仍可读，新字段随 v2 携带', () => {
+test('H7/H8 旧 v1 格式仍可读，新字段随紧凑格式携带', () => {
   const legacy = {
     version: 1, seed: 2, playerId: 'shama', mode: 'story',
     difficultyId: 'hard', startChapter: 1,
@@ -329,7 +329,7 @@ const V2_HEADER = {
   startChapter: 1,
 };
 
-/** 构造一条通过头/帧校验的 v2 录像（可覆盖头字段/帧 runs 做坏样本） */
+/** 构造一条通过头/帧校验的当前录像（可覆盖头字段/帧 runs 做坏样本） */
 function v2Replay(overrides = {}) {
   const frame = encodeReplayFrame({ ...EMPTY_SNAP }, KEY_TABLE_DEFAULT, { x: 0, y: 0 });
   frame[0] = 1;
@@ -443,95 +443,487 @@ test('#35 录制中切换“单击发射”不改变本局输入模式；回放�
   assertEqual(replaying.realInput.applied.shotToggle, false, '回放中不应切换输入模式');
 });
 
-test('#36 保存录像防重：成功后重复保存早退，失败可重试', async () => {
+/** 请求成功与事务提交分开驱动；只有提交才改变帧数据。 */
+async function withReplayStorage(run) {
   const Game = await loadGameClass();
-  const hadLocal = 'localStorage' in globalThis;
-  const prevLocal = globalThis.localStorage;
-  const hadIdb = 'indexedDB' in globalThis;
-  const prevIdb = globalThis.indexedDB;
-  const mem = new Map();
-  globalThis.localStorage = {
-    getItem: (k) => (mem.has(k) ? mem.get(k) : null),
-    setItem: (k, v) => { mem.set(k, String(v)); },
-    removeItem: (k) => { mem.delete(k); },
-  };
-  let puts = 0;
-  let failOpen = false;
-  globalThis.indexedDB = {
-    open() {
-      if (failOpen) throw new Error('storage disabled');
-      const req = {
-        result: {
-          objectStoreNames: { contains: () => true },
-          transaction: () => ({
-            objectStore: () => ({
-              put() {
-                puts += 1;
-                const done = {};
-                setTimeout(() => done.onsuccess?.(), 0);
-                return done;
-              },
-            }),
-          }),
-          close() {},
-        },
-      };
-      setTimeout(() => { req.onupgradeneeded?.(); req.onsuccess?.(); }, 0);
-      return req;
+  const store = await import('../js/replayStore.js');
+  const overlay = await import('../js/gameOverlay.js');
+  const descriptors = new Map(['localStorage', 'indexedDB', 'document', 'requestAnimationFrame', 'cancelAnimationFrame']
+    .map(key => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
+  const pending = [];
+  const waiters = [];
+  const storage = {
+    mem: new Map(),
+    frames: new Map(),
+    puts: 0,
+    failOpen: false,
+    failIndex: false,
+    async take(kind) {
+      const tx = pending.length ? pending.shift() : await new Promise(resolve => waiters.push(resolve));
+      assertEqual(tx.kind, kind, '应发起预期的帧操作');
+      return tx;
     },
   };
-  try {
-    const makeGame = () => {
-      const g = Object.create(Game.prototype);
-      g.recording = true;
-      g.replaying = false;
-      g._recordFrames = [{ s: 1, i: [1, 0, 0, 0] }];
-      g._mobileCheat = false;
-      g.realInput = {
-        shotToggleMode: false,
-        keys: { shot: 'KeyZ', bomb: 'KeyX', item: 'KeyC' },
-        mobileCheat: false,
-      };
-      g._replaySeed = 5;
-      g.playerId = 'yinquan';
-      g.difficultyId = 'normal';
-      g.mode = 'story';
-      g.routeChoice = null;
-      g._startChapterId = 1;
-      g._startLives = null;
-      g.singleChapter = false;
-      g.practiceUnstable = true;
-      g.mobileSpeedLimit = true;
-      g.score = 100;
-      g.stats = { time: 1 };
-      g.letterLog = [];
-      g.chapters = [{ id: 1, stage: 1, name: '一章' }];
-      g.chapterIndex = 0;
-      g._replaySaved = false;
-      g._replaySaving = false;
-      return g;
-    };
-
-    const g = makeGame();
-    const first = await Game.prototype._saveReplay.call(g, { partial: true });
-    assert(first.ok, '首次保存成功');
-    const second = await Game.prototype._saveReplay.call(g, { partial: true });
-    assert(!second.ok);
-    assertEqual(second.reason, 'saved');
-    assertEqual(puts, 1, 'IndexedDB 只写入一份帧数据');
-
-    failOpen = true;
-    const g2 = makeGame();
-    const failed = await Game.prototype._saveReplay.call(g2, { partial: true });
-    assert(!failed.ok);
-    assertEqual(failed.reason, 'store');
-    failOpen = false;
-    const retried = await Game.prototype._saveReplay.call(g2, { partial: true });
-    assert(retried.ok, '写盘失败后允许重试');
-  } finally {
-    if (hadLocal) globalThis.localStorage = prevLocal; else delete globalThis.localStorage;
-    if (hadIdb) globalThis.indexedDB = prevIdb; else delete globalThis.indexedDB;
+  const globals = {
+    localStorage: {
+      getItem: key => storage.mem.get(key) ?? null,
+      setItem(key, value) {
+        if (storage.failIndex && key === STORAGE_KEYS.replayIndex) throw new Error('index disabled');
+        storage.mem.set(key, String(value));
+      },
+      removeItem: key => { storage.mem.delete(key); },
+    },
+    indexedDB: {
+      open(name, version) {
+        assertEqual(name, 'owproject-replays');
+        assertEqual(version, 1);
+        if (storage.failOpen) throw new Error('storage disabled');
+        const opening = {
+          result: {
+            objectStoreNames: { contains: name => name === 'replays' },
+            transaction(name, mode) {
+              assertEqual(name, 'replays');
+              const tx = { error: null };
+              const request = { error: null };
+              const requestFor = (kind, value) => {
+                assertEqual(mode, kind === 'get' ? 'readonly' : 'readwrite');
+                if (kind === 'put') {
+                  storage.puts++;
+                  value = structuredClone(value);
+                }
+                let succeeded = false;
+                const controlled = {
+                  kind,
+                  async succeed() {
+                    if (kind === 'get') request.result = structuredClone(storage.frames.get(value));
+                    else if (kind === 'put') request.result = value.replayId;
+                    else request.result = undefined;
+                    succeeded = true;
+                    request.onsuccess?.();
+                    await drainReplayTasks();
+                  },
+                  complete() {
+                    assert(succeeded, '事务提交前请求必须成功');
+                    if (kind === 'put') storage.frames.set(value.replayId, value);
+                    if (kind === 'delete') storage.frames.delete(value);
+                    tx.oncomplete?.();
+                  },
+                  abort(error = new Error('transaction aborted')) {
+                    tx.error = error;
+                    tx.onabort?.();
+                  },
+                  error(error) {
+                    tx.error = error;
+                    tx.onerror?.();
+                  },
+                  requestError(error) {
+                    request.error = error;
+                    request.onerror?.();
+                    tx.onerror?.();
+                    tx.onabort?.();
+                  },
+                };
+                const waiter = waiters.shift();
+                if (waiter) waiter(controlled); else pending.push(controlled);
+                return request;
+              };
+              tx.objectStore = name => {
+                assertEqual(name, 'replays');
+                return {
+                  put: value => requestFor('put', value),
+                  get: id => requestFor('get', id),
+                  delete: id => requestFor('delete', id),
+                };
+              };
+              return tx;
+            },
+            close() {},
+          },
+        };
+        queueMicrotask(() => opening.onsuccess?.());
+        return opening;
+      },
+    },
+    document: { getElementById: () => null, querySelector: () => null },
+    requestAnimationFrame: () => 1,
+    cancelAnimationFrame() {},
+  };
+  for (const [key, value] of Object.entries(globals)) {
+    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
   }
+  try {
+    await run({ storage, Game, ...store, ...overlay });
+  } finally {
+    for (const [key, descriptor] of descriptors) {
+      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
+      else delete globalThis[key];
+    }
+  }
+}
+
+function drainReplayTasks() {
+  return new Promise(resolve => setTimeout(resolve, 0));
+}
+
+function watchReplay(promise) {
+  const state = { settled: false };
+  state.done = promise.then(value => {
+    state.settled = true;
+    state.value = value;
+  }, error => {
+    state.settled = true;
+    state.error = error;
+  });
+  return state;
+}
+
+function makeReplayGame(Game) {
+  const node = () => ({ textContent: '', classList: { add() {}, remove() {}, toggle() {}, contains: () => true } });
+  const input = {
+    shotToggleMode: false,
+    keys: { shot: 'KeyZ', bomb: 'KeyX', item: 'KeyC' },
+    applySettings() {}, resetMobileCheat() {}, resetShotLatch() {}, endFrame() {}, bindCanvas() {},
+  };
+  const game = Object.assign(Object.create(Game.prototype), {
+    realInput: input,
+    input,
+    audio: { setMusicVolume() {}, ensure() {}, playTrack() {}, stopMusic() {} },
+    playBg: { setMode() {} },
+    canvas: {},
+    chapters: [{ id: 1, stage: 1, stageKey: '1', kind: 'mid', name: '一章', build() {} }],
+    chapterIndexById: new Map([[1, 0]]),
+    playerBullets: [], enemyBullets: [], items: [], particles: [],
+    el: { flash: node(), dialogueBox: node(), stageLabel: node(), letterBanner: node(), overlayHint: node() },
+  });
+  game.start({ mode: 'practice' });
+  recordReplayFrame(game);
+  return game;
+}
+
+function recordReplayFrame(game) {
+  game._recordFrames.push({ s: 1, i: [1, 0, 0, 0] });
+}
+
+function seedStoredReplay(storage) {
+  const replay = v2Replay({ replayId: 'existing-replay', date: 100, endState: { score: 42 } });
+  const index = JSON.stringify([{ replayId: replay.replayId, date: replay.date, score: 42 }]);
+  storage.frames.set(replay.replayId, replay);
+  storage.mem.set(STORAGE_KEYS.replayIndex, index);
+  return { replay, index };
+}
+
+test('录像保存：在途更新不改变点击保存时的统计、Letter、帧与索引', async () => {
+  await withReplayStorage(async ({ storage, Game, loadReplay, loadReplayIndex }) => {
+    const game = makeReplayGame(Game);
+    game.score = 100;
+    game.stats.time = 8;
+    game.stats.kills = 2;
+    game.letterLog.push({ chapterId: 1, name: '第一章', attempts: 1, captures: 0, bestTimeSec: null });
+    const expectedStats = JSON.stringify(game.stats);
+    const expectedLetters = JSON.stringify(game.letterLog);
+    const saving = game._saveReplay({ partial: true });
+
+    // IndexedDB 打开前恢复游戏，原有对象和数组继续被本局更新。
+    game.stats.time = 9;
+    game.letterLog[0].attempts = 2;
+    const tx = await storage.take('put');
+    await tx.succeed();
+    // put 已克隆帧记录，但事务尚未完成，索引仍未写入。
+    game.score = 200;
+    game.stats.time = 10;
+    game.stats.kills = 3;
+    game.letterLog[0].captures = 1;
+    game.letterLog[0].bestTimeSec = 5;
+    game.letterLog.push({ chapterId: 2, attempts: 1, captures: 0 });
+    recordReplayFrame(game);
+    tx.complete();
+    const result = await saving;
+    assert(result.ok);
+
+    const loading = loadReplay(result.replayId);
+    const read = await storage.take('get');
+    await read.succeed();
+    read.complete();
+    const replay = await loading;
+    const meta = loadReplayIndex()[0];
+    assertEqual(replay.endState.score, 100);
+    assertEqual(JSON.stringify(replay.endState.stats), expectedStats);
+    assertEqual(JSON.stringify(replay.endState.letters), expectedLetters);
+    assertEqual(JSON.stringify(replay.frames), '[[1,1,[1,0,0,0]]]');
+    assertEqual(meta.replayId, result.replayId);
+    assertEqual(meta.score, replay.endState.score);
+    assertEqual(JSON.stringify(meta.letters), expectedLetters);
+    assertEqual(meta.partial, true);
+  });
+});
+
+test('录像保存：请求成功后仍等待事务提交，再发布索引与成功', async () => {
+  await withReplayStorage(async ({ storage, saveReplay, loadReplayIndex }) => {
+    const { index } = seedStoredReplay(storage);
+    const replay = v2Replay({ replayId: 'new-replay', date: 200 });
+    const saving = watchReplay(saveReplay(replay));
+    const tx = await storage.take('put');
+    await tx.succeed();
+    assertEqual(saving.settled, false, '请求成功不是事务成功');
+    assertEqual(storage.mem.get(STORAGE_KEYS.replayIndex), index);
+    assertEqual(storage.frames.has(replay.replayId), false);
+    tx.complete();
+    await saving.done;
+    assertEqual(saving.error, undefined);
+    assertEqual(saving.value.replayId, replay.replayId);
+    assertEqual(loadReplayIndex()[0].replayId, replay.replayId);
+    assertEqual(serializeReplay(storage.frames.get(replay.replayId)), serializeReplay(replay));
+  });
+});
+
+for (const failure of ['abort', 'error', 'requestError']) {
+  test(`录像保存：${failure} 拒绝保存，保留已有帧与索引`, async () => {
+    await withReplayStorage(async ({ storage, saveReplay }) => {
+      const { replay: existing, index } = seedStoredReplay(storage);
+      const replay = v2Replay({ replayId: 'failed-replay', date: 200 });
+      const saving = watchReplay(saveReplay(replay));
+      const tx = await storage.take('put');
+      if (failure !== 'requestError') await tx.succeed();
+      const error = new Error(`save ${failure}`);
+      tx[failure](error);
+      await saving.done;
+      assertEqual(saving.error, error);
+      assertEqual(storage.mem.get(STORAGE_KEYS.replayIndex), index);
+      assertEqual(storage.frames.has(replay.replayId), false);
+      assertEqual(serializeReplay(storage.frames.get(existing.replayId)), serializeReplay(existing));
+    });
+  });
+}
+
+test('录像删除：帧事务完成前保留索引，完成后才报告成功', async () => {
+  await withReplayStorage(async ({ storage, deleteReplay, loadReplayIndex }) => {
+    const { replay, index } = seedStoredReplay(storage);
+    const deleting = watchReplay(deleteReplay(replay.replayId));
+    const read = await storage.take('get');
+    await read.succeed();
+    read.complete();
+    const tx = await storage.take('delete');
+    await tx.succeed();
+    assertEqual(deleting.settled, false);
+    assertEqual(storage.mem.get(STORAGE_KEYS.replayIndex), index);
+    assertEqual(serializeReplay(storage.frames.get(replay.replayId)), serializeReplay(replay));
+    tx.complete();
+    await deleting.done;
+    assertEqual(deleting.error, undefined);
+    assertEqual(storage.frames.has(replay.replayId), false);
+    assertEqual(loadReplayIndex().length, 0);
+  });
+});
+
+for (const failure of ['abort', 'error', 'requestError']) {
+  test(`录像删除：${failure} 不改已有帧与索引`, async () => {
+    await withReplayStorage(async ({ storage, deleteReplay }) => {
+      const { replay, index } = seedStoredReplay(storage);
+      const deleting = watchReplay(deleteReplay(replay.replayId));
+      const read = await storage.take('get');
+      await read.succeed();
+      read.complete();
+      const tx = await storage.take('delete');
+      if (failure !== 'requestError') await tx.succeed();
+      const error = new Error(`delete ${failure}`);
+      tx[failure](error);
+      await deleting.done;
+      assertEqual(deleting.error, error);
+      assertEqual(storage.mem.get(STORAGE_KEYS.replayIndex), index);
+      assertEqual(serializeReplay(storage.frames.get(replay.replayId)), serializeReplay(replay));
+    });
+  });
+}
+
+for (const operation of ['save', 'delete']) {
+  for (const abortRollback of [false, true]) {
+    test(`录像${operation}：索引失败等待反向事务${abortRollback ? '中止并报错' : '提交后报错'}`, async () => {
+      await withReplayStorage(async ({ storage, saveReplay, deleteReplay }) => {
+        const { replay, index } = seedStoredReplay(storage);
+        storage.failIndex = true;
+        const operationReplay = operation === 'save'
+          ? v2Replay({ replayId: 'rollback-replay', date: 200 }) : replay;
+        const result = watchReplay(operation === 'save'
+          ? saveReplay(operationReplay) : deleteReplay(replay.replayId));
+        if (operation === 'delete') {
+          const read = await storage.take('get');
+          await read.succeed();
+          read.complete();
+        }
+        const tx = await storage.take(operation === 'save' ? 'put' : 'delete');
+        await tx.succeed();
+        tx.complete();
+        const rollback = await storage.take(operation === 'save' ? 'delete' : 'put');
+        await rollback.succeed();
+        assertEqual(result.settled, false, '补偿请求成功也不能提前结束操作');
+        assertEqual(storage.frames.has(operationReplay.replayId), operation === 'save');
+        const error = new Error('rollback aborted');
+        if (abortRollback) rollback.abort(error); else rollback.complete();
+        await result.done;
+        assert(result.error, '索引失败或补偿失败必须拒绝 Promise');
+        assertEqual(result.error.message, abortRollback ? error.message : 'replay index write failed');
+        assertEqual(storage.mem.get(STORAGE_KEYS.replayIndex), index);
+        assertEqual(storage.frames.has(operationReplay.replayId), abortRollback ? operation === 'save' : operation === 'delete');
+        const expectedReplay = operation === 'delete' && abortRollback ? undefined : replay;
+        assertEqual(serializeReplay(storage.frames.get(replay.replayId)), serializeReplay(expectedReplay));
+      });
+    });
+  }
+}
+
+test('#36 保存录像防重：事务完成后锁定本局，打开失败与中止均可重试', async () => {
+  await withReplayStorage(async ({ storage, Game }) => {
+    const game = makeReplayGame(Game);
+    const first = game._saveReplay({ partial: true });
+    const tx = await storage.take('put');
+    assertEqual((await game._saveReplay({ partial: true })).reason, 'saving');
+    await tx.succeed();
+    assertEqual(game._replaySaved, false);
+    assertEqual(game._replaySaving, true);
+    tx.complete();
+    assert((await first).ok, '首次保存成功');
+    assertEqual(game._replaySaving, false);
+    assertEqual((await game._saveReplay({ partial: true })).reason, 'saved');
+    assertEqual(storage.puts, 1, 'IndexedDB 只写入一份帧数据');
+
+    game.start({ mode: 'practice' });
+    recordReplayFrame(game);
+    storage.failOpen = true;
+    assertEqual((await game._saveReplay()).reason, 'store');
+    assertEqual(game._replaySaving, false);
+    storage.failOpen = false;
+    const failed = game._saveReplay();
+    const aborted = await storage.take('put');
+    await aborted.succeed();
+    aborted.abort(null);
+    assertEqual((await failed).reason, 'store');
+    assertEqual(game._replaySaved, false);
+    assertEqual(game._replaySaving, false);
+    const retry = game._saveReplay();
+    const retried = await storage.take('put');
+    await retried.succeed();
+    retried.complete();
+    assert((await retry).ok, '事务中止后仍允许重试');
+  });
+});
+
+for (const scenario of [
+  { order: 'AB', a: true, b: true },
+  { order: 'AB', a: false, b: true },
+  { order: 'BA', a: true, b: false },
+  { order: 'BA', a: false, b: true },
+  { order: 'BA', a: true, b: true },
+]) {
+  test(`录像跨局：${scenario.order} 完成，A ${scenario.a ? '成功' : '失败'} / B ${scenario.b ? '成功' : '失败'} 不串保存状态`, async () => {
+    await withReplayStorage(async ({ storage, Game }) => {
+      const game = makeReplayGame(Game);
+      const saveA = game._saveReplay();
+      const txA = await storage.take('put');
+      await txA.succeed();
+      game.start({ mode: 'practice' });
+      recordReplayFrame(game);
+      const saveB = game._saveReplay();
+      const txB = await storage.take('put');
+      await txB.succeed();
+      const finishA = async () => {
+        if (scenario.a) txA.complete(); else txA.abort();
+        assertEqual((await saveA).ok, scenario.a);
+      };
+      const finishB = async () => {
+        if (scenario.b) txB.complete(); else txB.abort();
+        assertEqual((await saveB).ok, scenario.b);
+      };
+      if (scenario.order === 'AB') {
+        await finishA();
+        assertEqual(game._replaySaved, false, '旧局完成不能把保存中的新局标成已保存');
+        assertEqual(game._replaySaving, true, '旧局 finally 不能清除新局保存锁');
+        assertEqual((await game._saveReplay()).reason, 'saving');
+        await finishB();
+      } else {
+        await finishB();
+        await finishA();
+      }
+      assertEqual(game._replaySaved, scenario.b);
+      assertEqual(game._replaySaving, false);
+      if (!scenario.b) {
+        const retry = game._saveReplay();
+        const tx = await storage.take('put');
+        await tx.succeed();
+        tx.complete();
+        assert((await retry).ok, '新局失败后仍可重试');
+      }
+    });
+  });
+}
+
+test('录像弹层：重试开 B 局后，A 局迟到成功不覆盖 B 局失败与重试提示', async () => {
+  await withReplayStorage(async ({ storage, Game, showOverlay, runOverlayAction }) => {
+    const game = makeReplayGame(Game);
+    const showResult = () => showOverlay(game, { mode: 'result', title: '结算', actions: ['save-replay', 'retry'], hint: '' });
+    showResult();
+    runOverlayAction(game, 'save-replay');
+    const txA = await storage.take('put');
+    await txA.succeed();
+    runOverlayAction(game, 'retry');
+    await drainReplayTasks();
+    recordReplayFrame(game);
+    showResult();
+    runOverlayAction(game, 'save-replay');
+    const txB = await storage.take('put');
+    await txB.succeed();
+    txB.abort();
+    await drainReplayTasks();
+    assertEqual(game.el.overlayHint.textContent, '录像保存失败');
+    txA.complete();
+    await drainReplayTasks();
+    assertEqual(game.el.overlayHint.textContent, '录像保存失败', '旧局成功提示不得写入新局弹层');
+    runOverlayAction(game, 'save-replay');
+    const retry = await storage.take('put');
+    await retry.succeed();
+    runOverlayAction(game, 'save-replay');
+    await drainReplayTasks();
+    assertEqual(game.el.overlayHint.textContent, '正在保存…');
+    retry.complete();
+    await drainReplayTasks();
+    assertEqual(game.el.overlayHint.textContent, '录像已保存', '同局保存完成仍更新提示');
+  });
+});
+
+test('录像弹层：同局 Promise 拒绝显示失败，stop 后迟到拒绝不写新局提示', async () => {
+  await withReplayStorage(async ({ Game, showOverlay, runOverlayAction }) => {
+    const game = makeReplayGame(Game);
+    const showPause = hint => showOverlay(game, { mode: 'pause', title: '暂停', actions: ['save-replay'], hint });
+    let rejectSave;
+    game._saveReplay = () => new Promise((resolve, reject) => { rejectSave = reject; });
+    showPause('当前局');
+    runOverlayAction(game, 'save-replay');
+    rejectSave(new Error('current save rejected'));
+    await drainReplayTasks();
+    assertEqual(game.el.overlayHint.textContent, '录像保存失败');
+    runOverlayAction(game, 'save-replay');
+    const rejectOld = rejectSave;
+    game.stop();
+    game.start({ mode: 'practice' });
+    showPause('B 局原提示');
+    rejectOld(new Error('old save rejected'));
+    await drainReplayTasks();
+    assertEqual(game.el.overlayHint.textContent, 'B 局原提示');
+  });
+});
+
+test('录像保存：stop 后迟到提交不恢复保存标志', async () => {
+  await withReplayStorage(async ({ storage, Game }) => {
+    const game = makeReplayGame(Game);
+    const saving = game._saveReplay();
+    const tx = await storage.take('put');
+    await tx.succeed();
+    game.stop();
+    tx.complete();
+    assert((await saving).ok, '退出不取消已经发起的持久化');
+    assertEqual(game._replaySaved, false);
+    assertEqual(game._replaySaving, false);
+    assertEqual(game._recordFrames.length, 0);
+  });
 });
 
 test('#40 stop() 释放录制/回放缓冲', async () => {

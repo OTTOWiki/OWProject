@@ -89,10 +89,10 @@ export function spawnAimed(game, from, player, opts) {
   let angles;
   if (parity === 'ring') {
     angles = ring(nn, baseAngle ?? 0);
-  } else if (parity === 'fixed') {
-    angles = fan(baseAngle ?? Math.PI / 2, nn, spread);
   } else {
-    angles = fanFrom(from, player, nn, spread);
+    // 显式基角只决定扇形朝向，发数仍按 odd/even 缩放。
+    const base = baseAngle ?? (parity === 'fixed' ? Math.PI / 2 : aimAngle(from, player));
+    angles = fan(base, nn, spread);
   }
 
   for (const ang of angles) {

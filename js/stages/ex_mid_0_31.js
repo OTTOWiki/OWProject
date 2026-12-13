@@ -1,10 +1,14 @@
-import { mob, elite, timer, installMidWave } from './_shared.js';
-import { LOGICAL_W, LOGICAL_H } from '../config.js';
+/**
+ * Extra 道中图案 0–31
+ * 由 E03d1 从 ex_mid.js 拆出；数值与顺序不变
+ */
+import { timer, installMidWave } from './_shared.js';
+import { LOGICAL_W } from '../config.js';
 import {
-  spawnAimed, spawnRingAt, spawnAimedLaser, spawnGravityRain, spawnHLaser, spawnCrossFall,
+  spawnAimed, spawnGravityRain, spawnHLaser, spawnCrossFall,
 } from '../patterns.js';
 import { acquireBullet } from '../bulletPool.js';
-import { C, exHp, exSp, exN, exFire, SI } from './ex_shared.js';
+import { C, exHp, exSp, exFire, SI } from './ex_shared.js';
 import { spawnArch } from './archetypes.js';
 
 
@@ -12,8 +16,8 @@ export function mid_altSides(g) {
   installMidWave(g, {
     interval: SI(0.9),
     maxWaves: 7,
-    onWave: (g) => {
-      const left = g.waveCount % 2 === 1;
+    onWave: (g, wave) => {
+      const left = wave % 2 === 1;
       spawnArch(g, 'aimGreen', { x: left ? 70 : LOGICAL_W - 70 });
     },
   });
@@ -49,53 +53,55 @@ export function mid_hoverRing(g) {
   installMidWave(g, {
     interval: SI(1.35),
     maxWaves: 4,
-    onWave: (g) => {
-      const x = 90 + ((g.waveCount - 1) % 3) * 130;
+    onWave: (g, wave) => {
+      const x = 90 + ((wave - 1) % 3) * 130;
       spawnArch(g, 'ringGold', { x });
     },
   });
 }
 
 export function mid_rainSparse(g) {
+  let rainT = 0;
   installMidWave(g, {
     interval: SI(1.2),
     maxWaves: 4,
     continuous: (g, dt) => {
-      g.rainT = (g.rainT || 0) + dt;
-      if (g.rainT >= exFire(0.4)) {
-        g.rainT = 0;
+      rainT += dt;
+      if (rainT >= exFire(0.4)) {
+        rainT = 0;
         spawnGravityRain(g, 2, 'rice', C.violet, exSp(1.7));
       }
     },
     onWave: (g, wave) => {
       spawnArch(g, 'aimCyan', {
         x: 60 + Math.random() * (LOGICAL_W - 120), hp: exHp(34), color: C.violet, vy: 1.0,
-        fires: [{
-          key: 's',
-          interval: () => exFire(1.15),
-          pattern: 'aimed',
-          options: (game, en) => ({
-            n: 1, parity: 'odd', type: 'dot', speed: exSp(2.25), color: C.pink,
-          }),
-        }],
+        fire(en, d, game) {
+          timer(en, 's', exFire(1.15), d, () => {
+            spawnAimed(game, en, game.player, {
+              n: 1, parity: 'odd', type: 'dot', speed: exSp(2.25), color: C.pink,
+            });
+          });
+        },
       });
     },
   });
 }
 
 export function mid_crossLanes(g) {
-  // waveCount 仅作图案相位
+  // 纯辅压十字落。
+  let elapsed = 0;
+  let phase = 0;
   installMidWave(g, {
     continuous: (game, dt) => {
-      game.waveTimer = (game.waveTimer || 0) + dt;
-      if (game.waveTimer < exFire(0.7)) return;
-      game.waveTimer = 0;
-      game.waveCount = (game.waveCount || 0) + 1;
+      elapsed += dt;
+      if (elapsed < exFire(0.7)) return;
+      elapsed = 0;
+      phase++;
       spawnCrossFall(game, {
         y: -10,
         speed: exSp(1.7),
         type: 'rice',
-        color: game.waveCount % 2 ? C.cyan : C.blue,
+        color: phase % 2 ? C.cyan : C.blue,
         lanes: 6,
         evenOffset: true,
       });
@@ -119,27 +125,31 @@ export function mid_laserSniper(g) {
   installMidWave(g, {
     interval: SI(1.4),
     maxWaves: 5,
-    onWave: (g) => {
+    onWave: (g, wave) => {
       spawnArch(g, 'laserSniper', {
-        x: 50 + (g.waveCount * 70) % (LOGICAL_W - 100), y: 55,
+        x: 50 + (wave * 70) % (LOGICAL_W - 100), y: 55,
       });
     },
   });
 }
 
 export function mid_hLaserRain(g) {
+  // 纯辅压：横扫 + 雨
+  let laserT = 0;
+  let phase = 0;
+  let rainT = 0;
   installMidWave(g, {
     continuous: (game, dt) => {
-      game.laserT = (game.laserT || 0) + dt;
-      if (game.laserT > exFire(0.85)) {
-        game.laserT = 0;
-        game.waveCount = (game.waveCount || 0) + 1;
-        const y = 90 + (game.waveCount * 48) % 320;
-        spawnHLaser(game, y, game.waveCount % 2 === 0 ? 1 : -1, C.red);
+      laserT += dt;
+      if (laserT > exFire(0.85)) {
+        laserT = 0;
+        phase++;
+        const y = 90 + (phase * 48) % 320;
+        spawnHLaser(game, y, phase % 2 === 0 ? 1 : -1, C.red);
       }
-      game.rainT = (game.rainT || 0) + dt;
-      if (game.rainT > exFire(0.35)) {
-        game.rainT = 0;
+      rainT += dt;
+      if (rainT > exFire(0.35)) {
+        rainT = 0;
         game.spawnBullet(acquireBullet({
           x: Math.random() * LOGICAL_W, y: -10,
           vx: (Math.random() - 0.5) * 0.35, vy: exSp(1.55 + Math.random() * 0.4),
@@ -167,11 +177,11 @@ export function mid_sideStream(g) {
   installMidWave(g, {
     interval: SI(0.55),
     maxWaves: 10,
-    onWave: (g) => {
-      const fromLeft = g.waveCount <= 5;
+    onWave: (g, wave) => {
+      const fromLeft = wave <= 5;
       spawnArch(g, 'streamPink', {
         x: fromLeft ? -15 : LOGICAL_W + 15,
-        y: 80 + (g.waveCount % 4) * 35,
+        y: 80 + (wave % 4) * 35,
         vx: fromLeft ? 1.6 : -1.6,
       });
     },
@@ -194,8 +204,8 @@ export function mid_diagCross(g) {
   installMidWave(g, {
     interval: SI(0.75),
     maxWaves: 8,
-    onWave: (g) => {
-      const fromLeft = g.waveCount % 2 === 1;
+    onWave: (g, wave) => {
+      const fromLeft = wave % 2 === 1;
       spawnArch(g, 'diagCyan', {
         x: fromLeft ? -10 : LOGICAL_W + 10, y: -10,
         vx: fromLeft ? 1.4 : -1.4,
@@ -208,9 +218,9 @@ export function mid_ringEven(g) {
   installMidWave(g, {
     interval: SI(1.5),
     maxWaves: 4,
-    onWave: (g) => {
+    onWave: (g, wave) => {
       spawnArch(g, 'ringEvenViolet', {
-        x: LOGICAL_W * (0.3 + (g.waveCount % 3) * 0.2), y: 95,
+        x: LOGICAL_W * (0.3 + (wave % 3) * 0.2), y: 95,
       });
     },
   });
@@ -220,9 +230,9 @@ export function mid_zigzag(g) {
   installMidWave(g, {
     interval: SI(0.95),
     maxWaves: 6,
-    onWave: (g) => {
+    onWave: (g, wave) => {
       spawnArch(g, 'zigzagRed', {
-        x: LOGICAL_W / 2, data: { phase: g.waveCount * 0.7 },
+        x: LOGICAL_W / 2, data: { phase: wave * 0.7 },
       });
     },
   });
@@ -244,8 +254,8 @@ export function mid_fixedFan(g) {
   installMidWave(g, {
     interval: SI(1.1),
     maxWaves: 5,
-    onWave: (g) => {
-      spawnArch(g, 'fanBlue', { x: 70 + (g.waveCount % 4) * 90 });
+    onWave: (g, wave) => {
+      spawnArch(g, 'fanBlue', { x: 70 + (wave % 4) * 90 });
     },
   });
 }
@@ -274,10 +284,10 @@ export function mid_sideBarrage(g) {
   installMidWave(g, {
     interval: SI(1.3),
     maxWaves: 5,
-    onWave: (g) => {
+    onWave: (g, wave) => {
       for (const side of [-1, 1]) {
         spawnArch(g, 'sideOrange', {
-          x: side < 0 ? 40 : LOGICAL_W - 40, y: 60 + g.waveCount * 8,
+          x: side < 0 ? 40 : LOGICAL_W - 40, y: 60 + wave * 8,
         });
       }
     },
@@ -288,9 +298,9 @@ export function mid_spiralLite(g) {
   installMidWave(g, {
     interval: SI(1.8),
     maxWaves: 3,
-    onWave: (g) => {
+    onWave: (g, wave) => {
       spawnArch(g, 'spiralPink', {
-        x: LOGICAL_W / 2 + (g.waveCount % 2 ? -60 : 60), y: 100,
+        x: LOGICAL_W / 2 + (wave % 2 ? -60 : 60), y: 100,
       });
     },
   });
@@ -309,14 +319,15 @@ export function mid_echoSides(g) {
 }
 
 export function mid_randomGap(g) {
+  let gapTimer = 0;
   g.gapX = LOGICAL_W / 2;
   installMidWave(g, {
     interval: exFire(1.15),
     maxWaves: 5,
     continuous: (game, dt) => {
-      game.gapTimer = (game.gapTimer || 0) + dt;
-      if (game.gapTimer > exFire(1.5)) {
-        game.gapTimer = 0;
+      gapTimer += dt;
+      if (gapTimer > exFire(1.5)) {
+        gapTimer = 0;
         game.gapX = 70 + Math.random() * (LOGICAL_W - 140);
       }
     },
@@ -350,9 +361,9 @@ export function mid_hoverRingDuo(g) {
   installMidWave(g, {
     interval: SI(1.4),
     maxWaves: 3,
-    onWave: (g) => {
+    onWave: (g, wave) => {
       for (let i = 0; i < 2; i++) {
-        const x = 100 + i * 200 + (g.waveCount % 2) * 30;
+        const x = 100 + i * 200 + (wave % 2) * 30;
         spawnArch(g, i ? 'ringDuoViolet' : 'ringDuoGold', { x });
       }
     },
@@ -360,13 +371,14 @@ export function mid_hoverRingDuo(g) {
 }
 
 export function mid_rainSniper(g) {
+  let rainT = 0;
   installMidWave(g, {
     interval: SI(1.5),
     maxWaves: 4,
     continuous: (game, dt) => {
-      game.rainT = (game.rainT || 0) + dt;
-      if (game.rainT > exFire(0.3)) {
-        game.rainT = 0;
+      rainT += dt;
+      if (rainT > exFire(0.3)) {
+        rainT = 0;
         spawnGravityRain(game, 1, 'rice', C.violet, exSp(1.7));
       }
     },
@@ -379,13 +391,14 @@ export function mid_rainSniper(g) {
 }
 
 export function mid_columnLane(g) {
+  let aimTimer = 0;
   installMidWave(g, {
     interval: exFire(1.0),
     maxWaves: 6,
     continuous: (game, dt) => {
-      game.aimTimer = (game.aimTimer || 0) + dt;
-      if (game.aimTimer > exFire(0.8)) {
-        game.aimTimer = 0;
+      aimTimer += dt;
+      if (aimTimer > exFire(0.8)) {
+        aimTimer = 0;
         const rx = 30 + Math.random() * (LOGICAL_W - 60);
         game.spawnBullet(acquireBullet({
           x: rx, y: -10, vx: 0, vy: exSp(2.3),
@@ -421,13 +434,14 @@ export function mid_eliteFan(g) {
 }
 
 export function mid_laserDot(g) {
+  let rainT = 0;
   installMidWave(g, {
     interval: SI(1.5),
     maxWaves: 4,
     continuous: (game, dt) => {
-      game.rainT = (game.rainT || 0) + dt;
-      if (game.rainT > exFire(0.2)) {
-        game.rainT = 0;
+      rainT += dt;
+      if (rainT > exFire(0.2)) {
+        rainT = 0;
         game.spawnBullet(acquireBullet({
           x: Math.random() * LOGICAL_W, y: -10,
           vx: (Math.random() - 0.5) * 0.4, vy: exSp(1.6 + Math.random() * 0.5),
@@ -442,13 +456,14 @@ export function mid_laserDot(g) {
 }
 
 export function mid_wallRain(g) {
+  let rainT = 0;
   installMidWave(g, {
     interval: exFire(1.3),
     maxWaves: 4,
     continuous: (game, dt) => {
-      game.rainT = (game.rainT || 0) + dt;
-      if (game.rainT > exFire(0.3)) {
-        game.rainT = 0;
+      rainT += dt;
+      if (rainT > exFire(0.3)) {
+        rainT = 0;
         for (let i = 0; i < 3; i++) {
           spawnGravityRain(game, 1, 'rice', C.violet, exSp(1.8));
         }

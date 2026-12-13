@@ -13,6 +13,8 @@ python3 -m pip install -r tools/sfx-assets/requirements.txt
 
 生成脚本自检失败即退出码 1。
 
+生成入口 `build-sfx.py` 保留编排、自检与 CLI；`sfx_synthesis.py` 管理合成及母带处理，`sfx_codec.py` 管理 WAV/FLAC 编解码。快速离线回归用 `python -B tools/test_tooling.py -v` 的微型样本，不生成整套音效。
+
 | 文件 | 语义 | 触发点 |
 |------|------|--------|
 | `confirm.flac` | 确认（ok） | 菜单确认、进入下一屏、开始游戏 |

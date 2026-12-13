@@ -11,7 +11,7 @@
 - **无参考图/无历史 baseline 时**：以当前运行构建自建 matched-state baseline 并留档到证据目录，对比流程照旧执行，不因缺参考图跳过验收。
 - **交付前复检**：主代理再次亲自并排对比实际游戏截图与参考图，报告已匹配项、观察到的差距与实测边界；发现明显不相似自动修订并重跑，不要求用户重新描述显而易见的缺口。
 - **禁止错位举证**：评审写出具体文件；不得用菜单构图证明战斗相似度。
-- **真实运行时**：在改动后的真实构建上启动运行时（版本/构建号对应本次改动），确认入口路由、可恢复加载失败后的真实 continue/recovery 流程与 ready 状态。
+- **真实运行时**：在改动后的真实构建上启动运行时（版本/构建号对应本次改动），确认入口路由、必需资源失败后的真实报错/重新加载流程与 ready 状态。
 - **分辨率清单**：`1365x900`、`1264x625`、`844x390`、`667x375`、`568x320`；`390x844` 只采集竖屏旋转引导，不采集竖屏战斗 HUD。
 - **视觉证据与行为证据分开**：截图只证明构图、色彩、纹理、字形、层级与可见状态；动画、时序、数据、输入、触控、恢复与素材身份必须通过真实运行路径验证。测试通过、PNG 存在或矩形检查单独都不能证明相似度或触控交互。
 - **画布契约**：保持原生 canvas `450x600` 与现有数据／输入契约（硬约束见 [architecture.md](./architecture.md)）；比较实际 CSS canvas 的 x/y/width/height 与三分区、响应式几何相对基线，允许子像素误差，不把 CSS 显示尺寸强行设为 `450x600`。
@@ -53,9 +53,9 @@ UI／底材／倾向条图片全部在启动期作为必需资源预载；任一
 - 主菜单使用 `menu-washi.avif` 满幅底材；标题为逐字 DOM 排版：五字大小／上下错位，「棍維」「何意味」异色；`lang="ja"` 与完整可访问名称不变，日文字形优先。
 - 十项导航统一左对齐，仅以分组发丝线与留白分层，不逐组缩进；选中项 = 朱红文字 + 金笔锋下划线 + 菱形朱印。
 - 首次进入与返回菜单可跳过的分层入场，按 `data-menu-layer` 顺序（far → ornament → portrait → title → nav）逐层播放；跳过输入只结束演出并保留最后入口；`prefers-reduced-motion` 直接呈现。
-- 开屏为满幅暗色幻想底 + 中央黑带 + 右下真实进度角；落花只在右下加载角的局部盒内由 `loadingPetals.js` 跟随真实进度调速（0–15% 慢启动、15–85% 加速、85–100% 减速），恢复态暂停，减少动态效果时静态呈现，初始化失败不阻塞加载。
-- 加载层在全部启动工作与恢复选择完成后才同步移除（`dismissLoadScreen`），不得提前移除。
-- 可恢复资源失败给黑带下的暗色状态面板（「继续进入」／「重新加载」），窄屏按钮保持 44px 命中区；启动失败只给「重新加载」并说明中文原因；游戏首帧启动失败会停止已初始化游戏并恢复真实来源页。
+- 开屏为满幅暗色幻想底 + 中央黑带 + 右下真实进度角；落花只在右下加载角的局部盒内由 `loadingPetals.js` 跟随真实进度调速（0–15% 慢启动、15–85% 加速、85–100% 减速），错误状态暂停，减少动态效果时静态呈现，初始化失败不阻塞加载。
+- 加载层在全部必需启动工作成功完成后才同步移除（`dismissLoadScreen`），不得提前移除；失败时保留错误状态与重新加载入口。
+- 必需画面资源失败给黑带下的暗色错误面板，只提供「重新加载」并说明中文原因，不提供「继续进入」；窄屏按钮保持 44px 命中区。游戏首帧启动失败会停止已初始化游戏，运行期画面失败则显示全屏致命错误并停机。
 - 主菜单人物为明确占位（纸面剪影 + 「立绘占位」朱签），到位前不伪造立绘。
 - 版本徽标由 `js/version.js` 注入所有 `[data-app-version]` 节点，不在 HTML 写死，避免与 `VERSION_NAME` 漂移。
 
@@ -80,9 +80,9 @@ UI／底材／倾向条图片全部在启动期作为必需资源预载；任一
 - 七屏共用同一套 `--plain-*` 变量与布局，各屏只调整 `--plain-bg-pos`（底材切图焦点）；标题为白字 + 灰色菱形前缀。
 - 文字／控件为白—灰—黑单色：白为默认，灰为次级信息，黑用于勾选／选中／悬浮的反白反馈。
 - 设置页双列：标签在左、控件在右；列表（回放／History／Ranking）只用发丝线分行；Stage Select 为无卡片细线网格。
-- 排行榜行：桌面显示日期与「用时 mm:ss」；窄屏隐藏玩家／路线／日期，保留分数与用时；`cheat` 为 true 时显示「作弊」徽标（`rankingScreen.js`、`css/style.css`）。
+- 排行榜行：桌面显示日期与「用时 mm:ss」；窄屏隐藏玩家／路线／日期，保留分数与用时；`cheat` 为 true 时显示「作弊」徽标（`rankingScreen.js`、`css/secondary.css`）。
 - 交互统一 `--plain-ease` 阻尼缓动（行／按钮位移与反白、界面入场轻微上浮）；`prefers-reduced-motion` 直接呈现；触屏横屏（0.5 视口）整体放大一档字号与控件。
-- 样式集中在 `css/style.css` 末尾「次级界面」段，不改数据与输入契约；不设导航快捷键常驻提示，Manual 操作说明与录像保存状态反馈保留。
+- 次级屏样式位于 `css/secondary.css`，`index.html` 按静态顺序加载各职责样式；不设导航快捷键常驻提示，Manual 操作说明与录像保存状态反馈保留。设置控件顺序由 DOM 元数据供导航与保存共用，真实焦点与选中项一致。
 
 ## 6. 战斗内 HUD / 立绘 / Boss
 
@@ -92,6 +92,8 @@ UI／底材／倾向条图片全部在启动期作为必需资源预载；任一
 - 战斗外围使用 `battle-print.avif`，由 `.game-backdrop` CSS 加载，不叠加 SVG 噪声或纹章；每面外围底材见 [level-backgrounds.md](./level-backgrounds.md)。
 - 倾向条底衬 `tendency-plate.avif` 由 `js/gameDraw.js` 绘制，是启动期必需资源；缺图即报错，不做纯色后备。
 - Boss 环形血条显示值按逻辑帧缓动（掉血即时、回血/换阶段平滑），仅影响绘制，不改真实 HP（`gameCombat.js stepBossHpShow`、`draw/enemyDraw.js`）。
+- 弹幕贴图保留同一实例的相对尺寸覆盖：如 large `16×16` 相对默认 `32×32` 减半，含光晕和中心偏移一起缩放，不改判定半径；敌机本体显式消费入场透明度，已有自机透明度不重复相乘。
+- 同一路径的精灵别名共享图片与完成通知，重复预热不重复等待；失败别名必须结束等待并报告启动失败，不能借用其它角色素材或带病继续。
 - 战斗 HUD 与暂停/结算界面以当前视觉为基线：后续优先边界验证、回归与审查，改动走 PR，不主动重开整体风格迭代。
 - 立绘／Boss 的显示与占位策略见 §2；HUD 与版面绘制实现为 `js/hud.js`、`js/gameDraw.js`。
 
@@ -103,6 +105,7 @@ UI／底材／倾向条图片全部在启动期作为必需资源预载；任一
 - 主菜单、重试、结算、续关经统一输入入口进入二次确认，默认「否」，Esc／否恢复原选项；继续、设置、保存录像不二次确认；转场锁定重复输入，真实动作仅在选择「是」后执行。
 - 确认按钮中文「是／否」在上，英文「Yes Yes Yes／No No No」作为下方小字。
 - 结算主区直接读取实际得分、难度与章节；练习完成的 Perfect 标记从章结束结果传入，不解析显示正文；完整结算正文默认显示、无折叠控件；窄屏统计区保留 68px 阅读高度并可滚动，面板滚动保证操作可达。
+- 结局对话中退出补交失败时，在弹层保留成绩和原因，提供「重试保存并退出」和「放弃成绩并退出」；二次确认默认「否」。
 
 ## 8. 场景转场
 
@@ -111,6 +114,7 @@ UI／底材／倾向条图片全部在启动期作为必需资源预载；任一
 - `scene-wipe-mask.avif` 为启动期必需资源；转场不等待、无矩形后备。
 - 主页返回以 `T-t` 反向采样；选择页往返无 hold／祈祷提示；只有进入 game 保留 1500ms 停留。
 - `Game.start(opts, { deferLoop: true })` 准备首帧后冻结计时，揭示完成才启动循环；减少动态效果直接切换。
+- 导航只确定目标页，`sceneCurtain.js` 与 `selectionMotion.js` 各自负责演出采样、取消与清理，页面只激活一次。遮罩准备失败时清理演出层，保留来源页画面但锁定操作，显示错误并仅允许重新加载；旋转屏幕不能解除锁定，不使用矩形后备。
 - 采样依据（TH20 逆向，⚠️ 原提交者机器/未入库）见 [local-environment.md](./local-environment.md)；素材来源见 [`assets/NOTICE.md`](../assets/NOTICE.md)。
 
 ## 9. 音频
@@ -121,6 +125,7 @@ UI／底材／倾向条图片全部在启动期作为必需资源预载；任一
 - 音效样本在首次输入早于解码时本次静音并补载，不阻塞输入；预解码失败不阻塞启动。
 - 高频触发：`sfx('shot')` 轮换 A/B；`enemyShot(type)` 按弹种分档并 110ms 节流；擦弹沿用 45ms 节流；bomb/hit/dead 等仍为 WebAudio 实时合成。
 - 暂停音旋律使用「114514」主题动机（1 1 4 5 1 4）。
+- 停止或切换曲目后，先前仍在下载、解码或等待手势的曲目不能重新开始播放；正常淡出仍保留。
 - 声学依据、规格与自检见 [`tools/sfx-assets/README.md`](../tools/sfx-assets/README.md)；素材授权见 [`assets/NOTICE.md`](../assets/NOTICE.md)。
 
 ## 10. 玩家可见文案红线
@@ -135,13 +140,13 @@ UI／底材／倾向条图片全部在启动期作为必需资源预载；任一
 
 | 改动面 | 主要文件 |
 |--------|----------|
-| 主菜单／选择屏／次级界面布局与交互 | `css/style.css` + `index.html` + `js/ui.js` |
+| 主菜单／选择屏／次级界面布局与交互 | `css/menu.css` / `selection.css` / `secondary.css` + `index.html` + `js/ui.js`、`practiceForm.js`、`settingsForm.js` |
 | 菜单焦点、按住重复与音效 | `js/menuNav.js` / `js/menuRepeat.js` + `js/ui.js` |
-| HUD 数字、资源格、倾向条 | `js/hud.js` + `js/gameDraw.js` + `css/style.css` |
-| 暂停／结算／续关 overlay | `js/gameOverlay.js` + `js/scoreRanking.js` + `index.html` + `css/style.css` |
-| 场景转场 | `js/ui.js`（`_transitionScene`）+ `assets/ui/scene-wipe-mask.avif` |
-| 主菜单／设置／倾向条底材 | `css/style.css` + `assets/bg/*`、`assets/ui/tendency-plate.avif` + `js/gameDraw.js` + [`assets/NOTICE.md`](../assets/NOTICE.md) |
-| 开屏与加载落花 | `js/loadingPetals.js` + `index.html` + `css/style.css` |
+| HUD 数字、资源格、倾向条 | `js/hud.js` + `js/gameDraw.js` + `css/style.css` / `battle-layout.css` |
+| 暂停／结算／续关 overlay | `js/gameOverlay.js` + `js/scoreRanking.js` + `index.html` + `css/overlay.css` |
+| 场景转场 | `js/sceneCurtain.js` / `selectionMotion.js` + `css/interstitials.css` + `assets/ui/scene-wipe-mask.avif`；`ui.js` 负责页面决策与激活 |
+| 主菜单／设置／倾向条底材 | `css/menu.css` + `css/secondary.css` + `assets/bg/*`、`assets/ui/tendency-plate.avif` + `js/gameDraw.js` + [`assets/NOTICE.md`](../assets/NOTICE.md) |
+| 开屏与加载落花 | `js/loadingPetals.js` + `index.html` + `css/shell.css` |
 | UI／战斗音效 | `tools/sfx-assets/` + `assets/sfx/*.flac` + `js/audio.js`（`SFX_FILE_MAP`）+ [`assets/NOTICE.md`](../assets/NOTICE.md) |
 | BGM | `js/audio.js`（`AUDIO_FILE_MAP` / `trackForStage`）+ `assets/bgm/*.ogg` + [`assets/NOTICE.md`](../assets/NOTICE.md) |
 | 立绘／精灵 | `js/assets.js` / `js/sprites.js` + `assets/` + [`assets/NOTICE.md`](../assets/NOTICE.md) |

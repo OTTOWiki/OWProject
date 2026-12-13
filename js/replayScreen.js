@@ -13,8 +13,7 @@ const PLAYER_LABEL = { yinquan: '饮泉思源', shama: '誓约沙玛' };
 const CONFIRM_RESET_MS = 3000;
 
 /**
- * 录像异步载入返回后是否仍应生效：同一请求且玩家仍停留在录像屏。
- * 离开录像屏或已发起新请求时丢弃结果，避免把玩家强行拉进对局。
+ * 播放请求与离开录像页共同推进代际，重进同一页面也不会复活旧请求。
  * @param {number} token 发起载入时的请求代际
  * @param {number} currentToken 当前请求代际
  * @param {boolean} onReplayScreen 载入完成时录像屏是否仍激活
@@ -44,12 +43,14 @@ export class ReplayScreen {
     this.onPlay = onPlay || null;
     this.items = [];
     this.index = 0;
+    this._playGeneration = 0;
     this._confirmTimer = null;
     this._bindImport();
   }
 
-  resetFocus() {
-    this.index = 0;
+  leave() {
+    this._playGeneration++;
+    this._resetConfirm();
   }
 
   load() {
@@ -62,6 +63,7 @@ export class ReplayScreen {
   render() {
     const listEl = document.getElementById('replay-list');
     const statusEl = document.getElementById('replay-status');
+    statusEl?.classList.remove('error');
     if (listEl) listEl.innerHTML = '';
     if (!this.items.length) {
       if (statusEl) statusEl.textContent = '暂无录像（对局中在暂停菜单或结算界面点「保存录像」）';
@@ -82,6 +84,10 @@ export class ReplayScreen {
     const wrap = document.createElement('div');
     wrap.className = 'replay-row';
     wrap.setAttribute('role', 'listitem');
+    wrap.addEventListener('focusin', () => {
+      this.index = i;
+      this.highlight();
+    });
 
     const item = document.createElement('button');
     item.type = 'button';
@@ -140,7 +146,8 @@ export class ReplayScreen {
 
     item.addEventListener('click', () => {
       this.audio.sfx('ok');
-      this.onPlay?.(m.replayId);
+      const token = ++this._playGeneration;
+      this.onPlay?.(m.replayId, () => isReplayPlayRequestCurrent(token, this._playGeneration, this.isActive()));
     });
 
     const del = document.createElement('button');
@@ -205,6 +212,11 @@ export class ReplayScreen {
     }
   }
 
+  showError(text) {
+    this._setStatus(text, true);
+  }
+
+  /** 写入 Replay 屏状态行（error=true 使用错误样式） */
   _setStatus(text, error = false) {
     const statusEl = document.getElementById('replay-status');
     if (!statusEl) return;
@@ -292,20 +304,13 @@ export class ReplayScreen {
       return true;
     }
     const rows = this._rows();
-    if (isNavNext(e)) {
+    if (isNavNext(e) || isNavPrev(e)) {
       e.preventDefault();
-      const next = Math.min(this.index + 1, Math.max(0, rows.length - 1));
+      const next = clampIndex(this.index + (isNavNext(e) ? 1 : -1), rows.length);
       if (next !== this.index) this.audio.sfx('select');
       this.index = next;
       this.highlight();
-      return true;
-    }
-    if (isNavPrev(e)) {
-      e.preventDefault();
-      const next = Math.max(0, this.index - 1);
-      if (next !== this.index) this.audio.sfx('select');
-      this.index = next;
-      this.highlight();
+      rows[next]?.querySelector('.replay-item')?.focus();
       return true;
     }
     if (isConfirm(e)) {

@@ -1,6 +1,6 @@
 import { RANKING_LIMIT, STORAGE_KEYS } from '../js/config.js';
 import {
-  qualifies, rankFor, submitEntry, normalizeName, commitRankingEntry,
+  insertRankingEntry, loadRanking, normalizeName, commitRankingEntry,
 } from '../js/ranking.js';
 import { bindScoreRanking, openScoreRanking } from '../js/scoreRanking.js';
 import { chapterStageLabel } from '../js/chapterLabel.js';
@@ -18,47 +18,31 @@ test('normalizeName：截断 3 字 / 去控制字符 / 回落', () => {
   assertEqual(normalizeName('', '沙玛'), '沙玛');
 });
 
-test('qualifies / rankFor：不足上限或高于末位', () => {
-  const list = [{ score: 100, date: 1 }];
-  assert(qualifies(list, 50));
-  assertEqual(rankFor(list, 50), 1);
-  assertEqual(rankFor(list, 200), 0);
-
-  const full = Array.from({ length: RANKING_LIMIT }, (_, i) => ({ score: 100 - i, date: i }));
-  assert(!qualifies(full, 0));
-  assertEqual(rankFor(full, 0), -1);
-  assert(qualifies(full, 999));
-  assertEqual(rankFor(full, 999), 0);
+test('排行榜：不改动原榜，按分数降序、同分时间升序截断；满榜末位仍比较日期', () => {
+  const rows = Array.from({ length: RANKING_LIMIT }, (_, i) => ({ score: 100 + i, date: 5 }));
+  const early = insertRankingEntry(rows, { score: 100, date: 4 });
+  assertEqual(early.rank, RANKING_LIMIT - 1);
+  assertEqual(early.list.length, RANKING_LIMIT);
+  assertEqual(early.list[0].score, 100 + RANKING_LIMIT - 1);
+  assertEqual(early.list[early.rank].date, 4);
+  assertEqual(rows[0].score, 100, '原榜顺序不变');
+  assertEqual(rows[0].date, 5);
+  assertEqual(insertRankingEntry(rows, { score: 100, date: 5 }).rank, -1);
+  assertEqual(insertRankingEntry(rows, { score: 99, date: 1 }).rank, -1);
+  assertEqual(insertRankingEntry(rows, { score: 999, date: 10 }).rank, 0);
 });
 
-test('rankFor：同分名次与 submitEntry 最终名次一致（成绩排行预览）', () => {
-  const list = [{ score: 100, date: 1 }, { score: 50, date: 2 }];
-  const entry = { score: 100, date: 10 };
-  assertEqual(rankFor(list, entry.score, entry.date), 1, '同分旧条目在前，预览名次为 1');
-  const ranking = { normal: list.slice() };
-  assertEqual(submitEntry(ranking, 'normal', entry), 1, '最终名次与预览一致');
-  assertEqual(rankFor([...list], 100, 0), 0, '更早日期的同分条目排前');
-});
-
-test('submitEntry：降序 + 同分日期更早在前 + 截断上限', () => {
-  const ranking = {};
-  const a = { score: 100, date: 5, id: 'a' };
-  const b = { score: 200, date: 1, id: 'b' };
-  const c = { score: 100, date: 2, id: 'c' };
-  submitEntry(ranking, 'normal', a);
-  submitEntry(ranking, 'normal', b);
-  submitEntry(ranking, 'normal', c);
-  const list = ranking.normal;
-  assertEqual(list.length, 3);
-  assertEqual(list[0].id, 'b');
-  assertEqual(list[1].id, 'c');
-  assertEqual(list[2].id, 'a');
-
-  for (let i = 0; i < RANKING_LIMIT + 5; i++) {
-    submitEntry(ranking, 'easy', { score: i, date: i, id: `e${i}` });
-  }
-  assertEqual(ranking.easy.length, RANKING_LIMIT);
-  assertEqual(ranking.easy[0].id, `e${RANKING_LIMIT + 4}`);
+test('排行榜：同分同时间旧行保持原顺序，新行排在它们之后；坏行不占名次', () => {
+  const rows = [null, { score: '999' }, { score: 50, date: 1 }, { score: 100, date: 2, name: '甲' },
+    { score: 999, date: 'bad' }, { score: 100, date: 2, name: '乙' }, { score: Infinity }];
+  const { list, rank } = insertRankingEntry(rows, { score: 100, date: 2, name: '丙' });
+  assertEqual(rank, 2);
+  assertEqual(list.length, 4);
+  assertEqual(list[0].name, '甲');
+  assertEqual(list[1].name, '乙');
+  assertEqual(list[2].name, '丙');
+  assertEqual(list[3].score, 50);
+  assertEqual(insertRankingEntry(rows, { score: NaN, date: 2 }).rank, -1);
 });
 
 
@@ -186,9 +170,13 @@ test('scoreRanking：保存失败时面板保留并提示，重试成功后才�
     querySelectorAll: (sel) => (sel === '[data-sr-action]' ? [saveBtn, cancelBtn] : []),
   };
 
-  const store = new Map();
+  const store = new Map([[STORAGE_KEYS.ranking, JSON.stringify({
+    normal: [null, { score: 1234, date: 1, name: '旧' }, { score: 'bad' }],
+    easy: [{ score: 12, date: 2, playerName: {}, name: { toString: 0 }, route: 'constructor', duration: [], cheat: 'false' }],
+    hard: { score: 100 },
+  })]]);
   const failStorage = {
-    getItem: () => null,
+    getItem: k => store.get(k) ?? null,
     setItem() { throw new Error('QuotaExceeded'); },
     removeItem() {},
   };
@@ -201,6 +189,15 @@ test('scoreRanking：保存失败时面板保留并提示，重试成功后才�
 
   let finished = 0;
   try {
+    const ranking = loadRanking();
+    assertEqual(ranking.normal.length, 1);
+    assertEqual(ranking.normal[0].name, '旧');
+    assertEqual(ranking.easy[0].score, 12);
+    assertEqual(ranking.easy[0].playerName, '');
+    assertEqual(ranking.easy[0].route, null);
+    assertEqual(ranking.easy[0].duration, null);
+    assertEqual(ranking.easy[0].cheat, false);
+    assertEqual(ranking.hard, undefined);
     const game = {
       _rankingResult: {
         qualifies: true,
@@ -214,6 +211,10 @@ test('scoreRanking：保存失败时面板保留并提示，重试成功后才�
     };
     bindScoreRanking(game);
     openScoreRanking(game, () => { finished += 1; });
+    const rows = elements['sr-list'].children;
+    assertEqual(rows[0].children[1].textContent, '旧');
+    assertEqual(rows[1].children[1], currentInput, '同分同时间的新行高亮可编辑，不能照搬过时名次');
+    currentInput.value = '新';
 
     saveBtn.click();
     assert(!elements['score-ranking'].classList.contains('hidden'), '写盘失败时面板必须保留');
@@ -229,8 +230,11 @@ test('scoreRanking：保存失败时面板保留并提示，重试成功后才�
     assert(elements['score-ranking'].classList.contains('hidden'), '重试成功后关闭面板');
     assertEqual(finished, 1);
     const saved = JSON.parse(store.get(STORAGE_KEYS.ranking));
-    assertEqual(saved.normal.length, 1, '重试不得写入重复条目');
-    assertEqual(saved.normal[0].score, 1234);
+    assertEqual(saved.normal.length, 2, '重试不得写入重复条目');
+    assertEqual(saved.normal[0].name, '旧');
+    assertEqual(saved.normal[1].name, '新');
+    assertEqual(saved.normal[1].score, 1234);
+    assertEqual(saved.easy[0].score, 12, '其他难度的有效记录保留');
   } finally {
     if (prevDoc) Object.defineProperty(globalThis, 'document', prevDoc);
     else delete globalThis.document;

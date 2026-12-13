@@ -17,7 +17,7 @@
 |------|------|
 | `js/bg3d/stage3d.js` | 450×600 WebGL 舞台：渲染器/相机/后处理/场景过渡/雾与粒子/永续穿越；失败 throw 或 `onError` 上报，不直出、不回退 |
 | `js/bg3d/cameraDirectors.js` | 21 mode 镜头导演（`makeCameraDirector` + `sample` 契约）；确定性，不消费玩法随机流 |
-| `js/bg3d/kit.js` | 3D 部件库：真实照片 PBR 材质（未预载即 throw）、程序化 IBL、绘卷 Billboard、真 3D 与超现实部件；唯一程序化材质是水面法线 |
+| `js/bg3d/materials.js` / `geometry.js` | 共享照片 PBR、程序化 IBL 与纹理缓存；几何、Billboard 和场景道具直接消费材质；照片材质未预载即 throw，水面法线保留程序化生成 |
 | `js/bg3d/assets.js` | 共享素材：绘卷 plate（`loadScenePlate`/`plateImage`）与 mat 图（`preloadMaterials`/`getMaterialImage`/`getTintedMaterial`）；加载失败 reject，Node 可 import |
 | `js/bg3d/palettes.js` | 11 stage 调色板（`STAGE_PALETTES`，纯数据，Node 可 import） |
 | `js/bg3d/threeLoader.js` | Three.js 多 CDN 懒加载（镜像顺序、可重试；`setThree` 供测试注入） |
@@ -26,7 +26,7 @@
 | `js/playfieldBg.js` | 对外入口：`createPlayfieldBackground(canvas3d)`（`PlayfieldBackground` 包装：`warmup/setMode/update/draw/dispose`、`onError`、`retry`）；`preloadPlayfieldBg()` 必须成功 |
 | `js/stageBackdrop.js` | 外围 `.stage-bg` 双层底材：`preloadStageBackdrops()` 必须成功；`applyStageBackdrop(mode,{boss})` 直接 reveal |
 | `js/bgModes.js` | stageKey→mode 唯一登记；`PLAYFIELD_BG_TEX`/`STAGE_BACKDROP` 路径；`bgModeFor`/`stageForMode`/`resolveBgMode`/`backdropFor`（未知值 throw） |
-| `index.html`、`css/style.css`、`js/chapterFlow.js`、`js/game.js`、`js/main.js` | 层叠/样式、切场接线、预载与启动失败/运行期致命错误 UI |
+| `index.html`、`css/battle-layout.css`、`css/style.css`、`js/chapterFlow.js`、`js/game.js`、`js/main.js` | 层叠/样式、切场接线、预载与启动失败/运行期致命错误 UI |
 
 ## 3. 3D 主路径
 
@@ -51,14 +51,15 @@ PBR 场景（真实照片 albedo/normal/roughness，必须预载成功；程序�
 - `#playfield` 的 CSS 必须有 `background: transparent`，否则会完全遮住 3D 舞台；`test/cases-bg3d.js` 守卫此约束。
 - `#playfield` 只画弹幕/自机/HUD 等玩法层，不是背景兜底；背景只来自 3D 舞台。
 
-### 3.3 部件与 Billboard 契约（`js/bg3d/kit.js`）
+### 3.3 材质、几何与 Billboard（`js/bg3d/materials.js` / `geometry.js`）
 
-- **Billboard**：`ctx.plateTexture()` / `ctx.plateCrop(sx,sy,sw,sh)` 把公有领域绘卷裁成悬浮画幅（`artPanel`）；`ctx.textSprite()` 生成文字 Billboard；`kit.sprite()` 始终面向相机。绘卷只作为真实表面/画幅出现，不是平面贴图背景。
+- **Billboard**：`ctx.plateTexture()` / `ctx.plateCrop(sx,sy,sw,sh)` 把公有领域绘卷裁成悬浮画幅（`artPanel`）；`ctx.textSprite()` 生成文字 Billboard；`geometry.sprite()` 始终面向相机。绘卷只作为真实表面/画幅出现，不是平面贴图背景。
 - **真 3D 部件**：`torii`、`pagoda`、`obelisk`、`spokedWheel`、`ferrisWheel`、`lantern`、`eye`、`bottle`、`gate`、`ground`。
 - **超现实部件**：`moon`、`skyEye`、`volumetricBeam`、`mistSheet`、`waterFloor`、`floatingRocks`、`coinField`、`shardField`、`curtain`、`lightString`、`hangingLights`、`artPanel`、`giantSeal`、`hexLattice`。
 - **材质与 IBL**：`materialTextureSet(kind)` 覆盖 12 类照片材质（`wood`/`lacquer`/`stone`/`granite`/`metal`/`rust`/`gold`/`asphalt`/`paper`/`ceramic`/`glass`/`fabric`）：`assets/bg/tex/<kind>-{albedo,normal,rough}.avif`（512×512；albedo 为 sRGB 灰度，normal 为 NormalGL 非颜色图，rough 为灰度非颜色图；按 kind 的 repeat 平铺、anisotropy 4、生成 mipmap）。normalScale 按表面收敛（`lacquer` 0.9、`ceramic` 0.8、`glass` 0.3，其余 1）；`pbr(color,{kind,normalScale})` 的显式 `normalScale` 优先。**12 类照片 kind 未预载即 throw**；直连材质同步补图：`glass()` 用 glass 法线，`panel()`/`artPanel()` 用 paper 的 normal+roughness，`lantern()` 用 paper 的 map+normal+roughness，`eye()`/`skyEye()` 用 glass 法线，`curtain()` 用 fabric 的 normal+roughness，`moon()` 环形山用 granite PBR。`environment(renderer, mode, palette)` 程序生成 equirect 天空（双月、云带、地平雾）→ PMREM，同时作可见天空与反射环境，按 mode 缓存上限 3 张。
 - **水面例外**：`waterFloor` 的水面法线是程序化生成 + 逐帧滚动 offset 的动画水面（11 关均使用），不属于 12 类照片贴图；其 normalScale/roughness/metalness/envMapIntensity 在内部做安全 clamp，防止移动的无意义镜面闪光。
-- **缺素材 = 构建失败**：`ctx.plateTexture`/`ctx.plateCrop`/`ctx.matTexture`/`kit.materialTextureSet` 未预载或缺失即 throw，场景 builder 不做 `if (!tex) continue` 静默跳过。
+- **缺素材 = 构建失败**：`ctx.plateTexture`/`ctx.plateCrop`/`ctx.matTexture`/`materialTextureSet` 未预载或缺失即 throw，场景 builder 不做 `if (!tex) continue` 静默跳过。
+- **资源归属**：切场和释放时遍历场景树，释放实例网格自己的实例缓冲及场景私有几何、材质、贴图；共享 PBR/IBL 缓存由 `materials.js` 统一管理，不随某一场景销毁。
 
 ### 3.4 镜头导演（`js/bg3d/cameraDirectors.js`）
 
@@ -88,6 +89,7 @@ export function mid(ctx) {
 - 可回收景物用 `ctx.field` / `ctx.add`；水/地/雾/光/天体/粒子等 ambient 部件由 `ctx.add` 自动标记、随镜头跟随；逐帧自定义动画用 `ctx.animate` / `ctx.updater`。
 - 构图：大物体用 `xAbsMin` 让出中心；`zNear ≤ -20` 避免糊脸；中心 60% 保持低对比、亮弹幕可辨。
 - **mid→boss 升级**：同一 stage 共享视觉母题，boss builder 在构图上加对称/发光/体积光/脉冲/更密粒子/地标状态变化，并叠加 boss 调色板（`paletteForMode` 读取 `js/bg3d/palettes.js` 的 `STAGE_PALETTES.*.boss`），不是换一张图。
+- builder 完成后统一遍历 root 收集水面、雾、光束、布料等特效，因此 Group 内和先加入后追加的子节点同样参与更新；同一节点仅登记一次，切场后旧节点停止更新。
 
 ### 3.6 转场
 
@@ -157,11 +159,12 @@ export function mid(ctx) {
 - `<kind>` = `wood,lacquer,stone,granite,metal,rust,gold,asphalt,paper,ceramic,glass,fabric`（12 类，各 3 通道）。
 - **预算**：版面 plate 中心 60% 亮度均值 ≤14%（V），外围底材整体均值 ≤18% 且左右各 22% 宽度额外压暗；单 plate ≤120KB、单 backdrop ≤220KB；3D 材质贴图单文件 ≤80KB（81920B）、36 文件合计 ≤2.5MiB，且必须全部可解码为 512×512 AVIF；必须检查 AVIF 实际解码效果。
 - **处理基调**：绘画 → 裁切取景 → 色阶/双色调映射到该面主色 → 压暗 + 暗角 + 和纸纤维/颗粒 → 中心低频化；保留笔触与金箔/墨韵，不描摹原作角色，避免可辨识宗教造像（雷神面部避开或裁掉）；外围可保留屏风折痕/装裱边作印刷质感。
-- **处理脚本**：`tools/bg-assets/fetch-sources.sh`（抓取 + 许可证 API 记录）与 `tools/bg-assets/build-assets.sh`（ImageMagick/avifenc 全量命令）；素材清单 `tools/bg-assets/sources.json`。3D 材质贴图：`tools/bg3d-textures/fetch-sources.sh`（下载 ambientCG 1K-JPG 源包 + CC0 证据）与 `tools/bg3d-textures/build-textures.sh`（ImageMagick/avifenc 生成 36 张 AVIF + 预算校验 + 复核联系表），清单 `tools/bg3d-textures/sources.json`。
+- **处理脚本**：`tools/bg-assets/fetch-sources.sh` 默认按锁定 URL 与 SHA-256 取图，`FORCE=1` 仅重取锁定来源，`--refresh` 才同步刷新来源、字节、证据与清单；`build-assets.sh` 用 `layer_cache.py` 依据配方、源字节和产物识别缓存。3D 材质贴图仍由 `tools/bg3d-textures/fetch-sources.sh`（下载 ambientCG 1K-JPG 源包 + CC0 证据）与 `build-textures.sh`（生成 36 张 AVIF + 预算校验 + 复核联系表）处理，清单 `tools/bg3d-textures/sources.json`。
 
 ## 9. 验证方法
 
 - **自动测试**：`npm test` 内的 `test/cases-bg-schema.js`（mode/stage/plate/backdrop/mat 登记与严格解析、Node import 安全与预载 reject、调色板）与 `test/cases-bg3d.js`（21 builder/镜头导演互异与 `u>1` 稳定/场景源码无 `Math.random`/`Date.now`/无裸 THREE 与 Lambert/无直出与 URL 降级参数/无 plate 材质缺失跳过/包装层失败上报与 context lost 恢复窗口/retry/36 张 PBR 贴图预算/Node 预载 reject/层叠 CSS/过渡结构）；`test/cases-three.js`（Three 懒代理与镜像顺序）。
+- **生命周期回归**：`test/cases-bg-lifecycle.js` 核对切场/释放的实例缓冲与共享资源边界、完整场景树内嵌套特效只更新一次及旧节点停止更新；资源释放断言不等价于显卡内存测量，不替代真实 WebGL 实拍。强预载路径下不测试迟到素材补烘或 2D/左侧降级。
 - **截图对比**：每面 mid/boss 拍 450×600 版面与全屏（含外围底材），与改动前 baseline 并排（无历史 baseline 时先自建留档），逐项记录已匹配/差距/下一改动；检查 HUD 与题字遮挡、亮弹幕可辨性、移动端横屏裁切。材质项：固定 2.0s 预热与 `transition:false` 逐 mode 拍 450×600 并算 RMSE，按 100% 局部裁切目检真实材质细节与 UV 拉伸/接缝错位/闪烁/纯色丢失，另在真实游戏入口 844×390 横屏抽查 HUD 与可读性。
 - **失败路径抽查**：拦截 plate/backdrop/mat/PBR 贴图请求（404）或断网 → 启动失败并显示原因+重新加载；运行中拦截 `webglcontextlost`（`WEBGL_lose_context`）验证 1500ms 恢复窗口与超时报错；`?bgrender=0` 验证不渲染但流程可跑。必须通过真实运行路径验证，不能只靠单测。
 - 证据目录与参考图路径（未入库，clone 后不存在）见 [`local-environment.md`](./local-environment.md)（⚠️）。

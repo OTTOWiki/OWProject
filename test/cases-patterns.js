@@ -2,9 +2,11 @@ import {
   scaleBulletCount, aimAngle, oddAim, evenAim, ring, fan,
 } from '../js/patterns.js';
 import { Bullet } from '../js/entities.js';
-import { clearBulletsToItems } from '../js/patterns.js';
+import { clearBulletsToItems, spawnRingAt } from '../js/patterns.js';
 import { BALANCE } from '../js/config.js';
 import { test, assert, assertEqual, assertClose } from './assert.js';
+import { acquireBullet, purgeDeadBullets, releaseBulletList } from '../js/bulletPool.js';
+import { createMockGame } from './mockGame.js';
 
 test('scaleBulletCount：mul=1 原样', () => {
   assertEqual(scaleBulletCount({ bulletCountMul: 1 }, 5), 5);
@@ -134,4 +136,135 @@ test('A6 消弹配额：每 3 颗掉 1 个道具，得分仍按每颗结算', ()
   game.enemyBullets = [{ x: 0, y: 0, dead: false }];
   clearBulletsToItems(game, 0, 0, 10);
   assertEqual(items.length, 3);
+});
+
+function createSplitGame() {
+  const game = createMockGame();
+  game.score = 0;
+  game.addScore = (n) => { game.score += n; };
+  game.spawnItem = (x, y, kind) => { game.items.push({ x, y, kind }); };
+  return game;
+}
+
+function spawnSplitSeed(game, opts = {}) {
+  return game.spawnBullet(acquireBullet({
+    x: 100, y: 100, vx: 2, vy: 0, type: 'large', from: 'enemy', life: 0.25,
+    ...opts,
+    onSplit: (self) => spawnRingAt(game, self.x, self.y, 4, 1, 'dot', '#fff'),
+  }));
+}
+
+for (const [label, gravity] of [['直飞', 0], ['重力', 0.5]]) {
+  test(`消弹与分裂（${label}）：范围内到期弹停止，范围外自然分裂仅一次`, () => {
+    const game = createSplitGame();
+    try {
+      const expiring = spawnSplitSeed(game, { x: 106, y: 108, gravity });
+      const moving = spawnSplitSeed(game, { life: 1, gravity });
+      const outside = spawnSplitSeed(game, { x: 111, life: 0.5, gravity });
+
+      assertEqual(clearBulletsToItems(game, 100, 100, 10), 2);
+      assert(expiring.dead, '圆周上的到期种子被清除');
+      assert(moving.dead, '圆内仍有寿命的种子被清除');
+      assert(!outside.dead, '半径外的种子继续存活');
+      assertEqual(outside.x, 111);
+      assertEqual(outside.y, 100);
+      assertEqual(outside.life, 0.5);
+      assertEqual(game.score, 2 * BALANCE.score.clearBullet);
+
+      expiring.update(0.25, game.player);
+      moving.update(0.25, game.player);
+      outside.update(0.25, game.player);
+      assertEqual(game.enemyBullets.length, 3, '被清种子不能生成子弹');
+      assertEqual(expiring.x, 106);
+      assertEqual(expiring.y, 108);
+      assertEqual(expiring.age, 0);
+      assertEqual(expiring.life, 0.25);
+      assertEqual(moving.x, 100, '被清种子不能继续移动');
+      assertEqual(moving.y, 100);
+      assertEqual(moving.life, 1);
+      assertEqual(outside.x, 141, '半径外种子仍按原速度移动');
+      assert(!outside.dead);
+      assertEqual(outside.life, 0.25);
+      const splitX = outside.x;
+      const splitY = outside.y;
+
+      outside.update(0.25, game.player);
+      assert(outside.dead, '自然到期种子结束生命');
+      assertEqual(game.enemyBullets.length, 7, '自然到期生成一组四向子弹');
+      for (let i = 3; i < game.enemyBullets.length; i++) {
+        const child = game.enemyBullets[i];
+        assertEqual(child.type, 'dot');
+        assertEqual(child.x, splitX);
+        assertEqual(child.y, splitY);
+        assert(!child.dead);
+      }
+
+      outside.update(0.25, game.player);
+      expiring.update(1, game.player);
+      moving.update(1, game.player);
+      assertEqual(game.enemyBullets.length, 7, '已结束的种子不重复分裂');
+      assertEqual(outside.x, splitX);
+      assertEqual(outside.y, splitY);
+      assertEqual(clearBulletsToItems(game, 100, 100, 10), 0);
+      assertEqual(game.score, 2 * BALANCE.score.clearBullet, '消弹只结算一次得分');
+    } finally {
+      releaseBulletList(game.enemyBullets);
+    }
+  });
+}
+
+for (const [label, opts] of [
+  ['延迟弹', { delay: 0.25 }],
+  ['延伸激光', { type: 'laser', laserLen: 80, laserLenCur: 10, speed: 3 }],
+]) {
+  test(`消弹后${label}不再推进或分裂`, () => {
+    const game = createSplitGame();
+    try {
+      const seed = spawnSplitSeed(game, opts);
+      const delay = seed.delay;
+      const laserLen = seed.laserLen;
+      assertEqual(clearBulletsToItems(game, 100, 100, 10), 1);
+      seed.update(1, game.player);
+      seed.update(0.25, game.player);
+      assertEqual(game.enemyBullets.length, 1);
+      assertEqual(seed.x, 100);
+      assertEqual(seed.y, 100);
+      assertEqual(seed.age, 0);
+      assertEqual(seed.life, 0.25);
+      assertEqual(seed.delay, delay);
+      assertEqual(seed.laserLen, laserLen, '被清激光不能继续伸长');
+    } finally {
+      releaseBulletList(game.enemyBullets);
+    }
+  });
+}
+
+test('消弹后的种子归池复用后恢复移动与一次自然分裂', () => {
+  const game = createSplitGame();
+  try {
+    const seed = spawnSplitSeed(game);
+    assertEqual(clearBulletsToItems(game, 100, 100, 10), 1);
+    seed.update(0.25, game.player);
+    assertEqual(game.enemyBullets.length, 1);
+    purgeDeadBullets(game.enemyBullets);
+    assertEqual(game.enemyBullets.length, 0);
+
+    const reused = spawnSplitSeed(game, { x: 200, life: 0.5 });
+    assert(reused === seed, '复用被消除的同一颗 Bullet');
+    reused.update(0.25, game.player);
+    assert(!reused.dead);
+    assertEqual(reused.x, 230);
+    assertEqual(reused.y, 100);
+    assertEqual(reused.age, 0.25);
+    reused.update(0.25, game.player);
+    reused.update(0.25, game.player);
+    assert(reused.dead);
+    assertEqual(game.enemyBullets.length, 5, '复用后自然分裂仍只生成四颗子弹');
+    for (let i = 1; i < game.enemyBullets.length; i++) {
+      assertEqual(game.enemyBullets[i].x, 230);
+      assertEqual(game.enemyBullets[i].y, 100);
+    }
+  } finally {
+    releaseBulletList(game.enemyBullets);
+  }
 });

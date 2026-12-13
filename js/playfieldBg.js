@@ -1,17 +1,19 @@
 /**
  * 关卡版面背景：3D 舞台唯一实现。
  *
- * - 失败 = 报错 + 重试：构造/场景构建/运行期 update/draw/setMode 异常 → 置 failed、调用一次
- *   `onError(err)`，之后所有方法 no-op（不抛给主循环）；`retry()` 重建；
+ * - `createPlayfieldBackground(canvas3d)` 返回包装实例，对外 `warmup/setMode/update/draw/dispose`；
+ * - 失败 = 报错 + 重新加载：置 failed、调用一次 `onError(err)`，之后不再驱动舞台；
+ *   `retry()` 只供自动化/接线重建，玩家界面仅允许重新加载页面；
  * - WebGL context lost：给 1.5s 恢复窗口，恢复则原地重建（失败→onError），超时→onError；
  *   不卸载画布、不丢弃上下文、无 2D 绘卷回退；
  * - `preloadPlayfieldBg()` 必须全部成功（plate / mat / 真实照片 PBR 贴图任一失败即 reject）。
  *
- * 失败展示由接线层（main.js 的错误面板 + 重试按钮）负责。
+ * 失败展示由接线层（main.js 的错误面板）负责。
+ * 设计说明：docs/level-backgrounds.md。
  */
 import { loadScenePlate, preloadMaterials } from './bg3d/assets.js';
 import { PlayfieldStage3D } from './bg3d/stage3d.js';
-import { preloadMaterialTextures } from './bg3d/kit.js';
+import { preloadMaterialTextures } from './bg3d/materials.js';
 import { PLAYFIELD_BG_TEX, getAllBgModes } from './bgModes.js';
 
 /** context lost 后等待浏览器恢复的宽限（超时=报错，不回退） */
@@ -44,7 +46,7 @@ export class PlayfieldBackground {
   /** @param {HTMLCanvasElement} canvas3d @param {{create3D?: Function}} [factories] */
   constructor(canvas3d, factories = {}) {
     this.canvas3d = canvas3d;
-    /** 兼容接线层过渡期判断；3D 是唯一实现，恒为 true */
+    /** 3D 是唯一实现。 */
     this.is3D = true;
     this.failed = false;
     this.error = null;
@@ -60,7 +62,7 @@ export class PlayfieldBackground {
   }
 
   get sceneReady() {
-    return !this.failed && !!this._impl && this._impl.sceneReady !== false;
+    return !this.failed && !this._contextLostTimer && this._impl?.sceneReady === true;
   }
 
   _make3d() {
@@ -74,16 +76,7 @@ export class PlayfieldBackground {
     if (this.failed) return;
     this.failed = true;
     this.error = err instanceof Error ? err : new Error(String(err));
-    clearTimeout(this._contextLostTimer);
-    this._contextLostTimer = 0;
-    const impl = this._impl;
-    this._impl = null;
-    if (impl) {
-      impl.onContextLost = null;
-      impl.onContextRestored = null;
-      impl.onError = null;
-      try { impl.dispose?.(); } catch (e) { /* 失败清理异常忽略 */ }
-    }
+    this.dispose();
     try {
       this.onError?.(this.error);
     } catch (e) {
@@ -91,32 +84,17 @@ export class PlayfieldBackground {
     }
   }
 
-  _ensure(mode) {
-    if (this.failed || this._impl) return;
-    let bg;
-    try {
-      bg = this._make3d();
-    } catch (err) {
-      // 构造失败（Three 未加载 / WebGL 不可用 / 后处理初始化失败）→ 报错+重试
-      this._fail(err);
-      return;
-    }
-    this._impl = bg;
-    bg.onContextLost = () => this._onContextLost(bg);
-    bg.onContextRestored = () => this._onContextRestored(bg);
-    bg.onError = (err) => this._fail(err);
-    try {
-      bg.setMode(mode, { transition: false });
-      if (bg.sceneReady === false) throw new Error(`[playfield3d] 场景未就绪: ${mode}`);
-    } catch (err) {
-      this._fail(err);
+  /** 首次构建、切场、重试和上下文恢复共用同一完成判定。 */
+  _checkReady(bg) {
+    if (this._impl === bg && !this._contextLostTimer && !this.sceneReady) {
+      this._fail(new Error(`[playfield3d] 场景未就绪: ${this._mode}`));
     }
   }
 
   /** 菜单期预热：失败即报错（onError），不静默。 */
   warmup(mode = 's1_mid') {
     if (this.failed || this._impl) return;
-    this._ensure(mode);
+    this.setMode(mode, { transition: false });
   }
 
   /**
@@ -127,20 +105,25 @@ export class PlayfieldBackground {
   setMode(mode, opts = {}) {
     if (this.failed) return;
     this._mode = mode;
-    if (!this._impl) {
-      this._ensure(mode);
-      return;
-    }
     try {
-      this._impl.setMode(mode, opts);
-      if (this._impl.sceneReady === false) throw new Error(`[playfield3d] 场景未就绪: ${mode}`);
+      let bg = this._impl;
+      if (!bg) {
+        bg = this._make3d();
+        this._impl = bg;
+        bg.onContextLost = () => this._onContextLost(bg);
+        bg.onContextRestored = () => this._onContextRestored(bg);
+        bg.onError = (error) => { if (this._impl === bg) this._fail(error); };
+        opts = { transition: false };
+      }
+      bg.setMode(mode, opts);
+      this._checkReady(bg);
     } catch (err) {
       this._fail(err);
     }
   }
 
   update(dt) {
-    if (this.failed || !this._impl) return;
+    if (!this._impl || this._contextLostTimer) return;
     try {
       this._impl.update?.(dt);
     } catch (err) {
@@ -149,7 +132,7 @@ export class PlayfieldBackground {
   }
 
   draw() {
-    if (this.failed || !this._impl) return;
+    if (!this._impl || this._contextLostTimer) return;
     try {
       this._impl.draw?.();
     } catch (err) {
@@ -170,12 +153,12 @@ export class PlayfieldBackground {
     }
   }
 
-  /** 错误面板「重试」：清失败态并重建当前 mode 的舞台；失败会再次 onError。 */
+  /** 供自动化/接线显式重建当前 mode，失败再次 onError。 */
   retry(mode = this._mode) {
     if (!this.failed) return;
     this.failed = false;
     this.error = null;
-    this._ensure(mode);
+    this.setMode(mode, { transition: false });
   }
 
   _onContextLost(bg) {
@@ -193,6 +176,7 @@ export class PlayfieldBackground {
     if (this._impl !== bg) return;
     clearTimeout(this._contextLostTimer);
     this._contextLostTimer = 0;
+    this._checkReady(bg);
   }
 }
 

@@ -218,7 +218,7 @@ function apiContext(query = '') {
 
 async function callVersions(query) {
   const res = await onRequestGet(apiContext(query));
-  return { status: res.status, body: await res.json() };
+  return { status: res.status, body: await res.json(), cacheControl: res.headers.get('Cache-Control') };
 }
 
 /** 临时替换 fetch / caches，结束后还原（浏览器环境禁用这些用例） */
@@ -296,6 +296,56 @@ test('/api/versions：caches.default 按归一化 key 命中，不再请求上�
   assertEqual(first.body.count, 1);
   assertEqual(second.body.count, 1);
   assertEqual(upstreamCalls, 1, '命中缓存后不应再访问上游');
+  assertEqual(first.cacheControl, 'public, max-age=60', '成功响应保留公开缓存');
+  assertEqual(second.cacheControl, first.cacheControl, '缓存命中保留响应头');
+});
+
+test('/api/versions：缓存读取拒绝时仍请求上游并返回成功', async () => {
+  if (!isNode) return;
+  let upstreamCalls = 0;
+  const fetchStub = async () => {
+    upstreamCalls += 1;
+    return upstreamResponse([deployment('cache-miss')]);
+  };
+  const cache = fakeMemoryCache();
+  cache.default.match = async () => { throw new Error('cache unavailable'); };
+
+  const { status, body, cacheControl } = await withNetworkStubs(
+    { fetch: fetchStub, caches: cache }, () => callVersions('?limit=1'),
+  );
+  assertEqual(status, 200);
+  assertEqual(body.ok, true);
+  assertEqual(body.count, 1);
+  assertEqual(body.versions[0].id, 'cache-miss');
+  assertEqual(upstreamCalls, 1, '缓存拒绝应视为未命中');
+  assertEqual(cacheControl, 'public, max-age=60', '上游成功仍可公开缓存');
+});
+
+test('/api/versions：缓存读取拒绝且上游失败时返回不可缓存的统一 502', async () => {
+  if (!isNode) return;
+  let upstreamCalls = 0;
+  const fetchStub = async () => {
+    upstreamCalls += 1;
+    return upstreamResponse([], {
+      ok: false,
+      status: 500,
+      success: false,
+      errors: [{ message: 'SECRET upstream detail' }],
+    });
+  };
+  const cache = fakeMemoryCache();
+  cache.default.match = async () => { throw new Error('SECRET cache detail'); };
+
+  const { status, body, cacheControl } = await withNetworkStubs(
+    { fetch: fetchStub, caches: cache }, () => callVersions(''),
+  );
+  assertEqual(status, 502);
+  assertEqual(body.ok, false);
+  assertEqual(body.error, '历史版本数据暂时不可用，请稍后重试。');
+  assertEqual(body.versions.length, 0);
+  assertEqual(upstreamCalls, 1, '缓存拒绝不得阻止请求上游');
+  assertEqual(cacheControl, 'no-store', '失败响应不得声明公开缓存');
+  assert(!JSON.stringify(body).includes('SECRET'), '不得回显缓存或上游错误文本');
 });
 
 test('/api/versions：上游失败统一文案，不回显原始错误', async () => {
@@ -307,11 +357,12 @@ test('/api/versions：上游失败统一文案，不回显原始错误', async (
     errors: [{ message: 'SECRET upstream detail' }],
   });
 
-  const { status, body } = await withNetworkStubs({ fetch: fetchStub }, () => callVersions(''));
+  const { status, body, cacheControl } = await withNetworkStubs({ fetch: fetchStub }, () => callVersions(''));
   assertEqual(status, 502);
   assertEqual(body.ok, false);
   assertEqual(body.versions.length, 0);
   assert(!JSON.stringify(body).includes('SECRET'), '不得回显上游错误文本');
+  assertEqual(cacheControl, 'no-store', '失败响应不得声明公开缓存');
 });
 
 function fakeEl() {

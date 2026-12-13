@@ -15,14 +15,13 @@
 #
 # 运行：bash tools/bg-assets/build-assets.sh
 #       （全量、可重跑；约 3-6 分钟；不依赖网络）
-# 依赖：ImageMagick 7（magick）、avifenc、python3（仅做门禁统计）
+# 依赖：ImageMagick 7（magick）、avifenc、python3（清单、缓存与门禁统计）
 # =============================================================================
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$ROOT"
 S=.scratch/bg-assets
-SRC=$S/sources
 TMP=$S/work/auto
 TEX=$S/work/tex
 PROC=$S/processed
@@ -30,20 +29,23 @@ OUT=assets/bg
 for d in "$TMP" "$TEX" "$S/work/masters" "$S/work/plates" "$S/work/backdrops" "$PROC" \
          "$OUT/scene" "$OUT/backdrop" "$OUT/mat"; do mkdir -p "$d"; done
 rm -f "$TMP"/*.png "$TMP"/*.jpg 2>/dev/null || true
-if [[ ${REUSE:-0} != 1 ]]; then rm -f "$S/work/masters/"*.png; fi
 rm -f "$S/work/plates/"*.png "$S/work/backdrops/"*.png 2>/dev/null || true
-: # 共享纹理/叠加层缓存在 $TEX，FORCE_TEX=1 可强制重建
 
-KORIN=$SRC/korin-chrysanthemums-source.jpg
-SOTATSU=$SRC/sotatsu-moon-grasses-source.jpg
-BOKUSHO=$SRC/bokusho-ink-landscape-source.jpg
-JAKUCHU=$SRC/jakuchu-plum-moon-source.jpg
-RAIJIN=$SRC/raijin-thunder-source.jpg
-WAVES=$SRC/korin-rough-waves-source.jpg
-OHASHI=$SRC/hiroshige-ohashi-rain-source.jpg
-FIREWORKS=$SRC/hiroshige-fireworks-ryogoku-source.jpg
-GION=$SRC/gion-shrine-torii-screen-source.jpg
-HELL=$SRC/hell-scroll-fire-source.jpg
+# 清单中的源标识、实际字节、配方和全部缓存产物都匹配才可复用。
+CACHE=tools/bg-assets/layer_cache.py
+python3 "$CACHE" korin-chrysanthemums sotatsu-moon-grasses bokusho-ink-landscape \
+  jakuchu-plum-moon raijin-thunder korin-rough-waves hiroshige-ohashi-rain \
+  hiroshige-fireworks-ryogoku gion-shrine-torii-screen hell-scroll-fire > "$TMP/layers"
+for name in SIGNATURE CACHE_STATE KORIN SOTATSU BOKUSHO JAKUCHU RAIJIN WAVES OHASHI FIREWORKS GION HELL; do
+  IFS= read -r "$name"
+done < "$TMP/layers"
+if [[ ${FORCE_TEX:-0} == 1 ]]; then CACHE_STATE=cold; fi
+
+# 固定噪声种子与取样顺序，避免冷构建和热构建使用不同的纹理。
+seeded() {
+  local seed=$1; shift
+  magick -limit thread 1 -seed "$seed" "$@"
+}
 
 STAGES=(s1 s2 s3 patrol a4 a5 a6 b4 b5 b6 ex)
 if [[ -n ${ONLY:-} ]]; then
@@ -122,18 +124,17 @@ make_silhouette() { # make_silhouette <src> <crop> <out> <color> <w> <level-lo> 
 # 中心低频（模糊）掩膜：中心 60% 白、向外羽化
 make_centre_blur_mask() {
   magick -size 900x1200 xc:black -fill white \
-    -draw 'rectangle 150,190 750,1010' -blur 0x55 "$TEX/mask-centre-blur.png"
+    -draw 'rectangle 150,190 750,1010' -blur 0x55 "$TMP/mask-centre-blur.png"
 }
 make_plate_dim_mask() { # make_plate_dim_mask <plateau-pct>  （白=不压暗，灰=压暗）
   magick -size 900x1200 xc:white -fill "gray($1%)" \
-    -draw 'rectangle 120,160 780,1040' -blur 0x80 "$TEX/mask-plate-dim.png"
+    -draw 'rectangle 120,160 780,1040' -blur 0x80 "$TMP/mask-plate-dim.png"
 }
 make_plate_vignette() {
-  [[ -f $TEX/vig-plate.png ]] || magick -size 900x1200 xc:white -fill '#c8c8c8' \
+  magick -size 900x1200 xc:white -fill '#c8c8c8' \
     -draw 'rectangle 60,70 840,1130' -blur 0x150 "$TEX/vig-plate.png"
 }
 make_backdrop_masks() { # 1600x1000（一次生成后缓存）
-  [[ -f $TEX/side-dim.png ]] && return 0
   # 整体暗角（中心 100%，四角 ~55%）
   magick -size 1600x1000 xc:white -fill '#8e8e8e' \
     -draw 'rectangle 180,110 1420,890' -blur 0x160 "$TEX/vig-backdrop.png"
@@ -163,7 +164,6 @@ plate_finish() { # plate_finish <name> [dx=478]
   local o=$S/work/plates/$name.png
   local C A k pct c a i
   make_centre_blur_mask
-  make_plate_vignette
   magick "$S/work/masters/$name.png" -crop "${PW}x${MH}+${dx}+0" +repage \
     -resize '900x1200!' -depth 8 "$TMP/$name-plate-base.png"
   A=$(all_v "$TMP/$name-plate-base.png")
@@ -174,8 +174,8 @@ plate_finish() { # plate_finish <name> [dx=478]
   make_plate_dim_mask "$pct"
   # 一次链式合成：中心低频 -> 中心压暗 -> 暗角 -> 颗粒
   magick "$TMP/$name-plate-n.png" \
-    \( +clone -blur 0x6 \) "$TEX/mask-centre-blur.png" -compose over -composite \
-    "$TEX/mask-plate-dim.png" -compose multiply -composite \
+    \( +clone -blur 0x6 \) "$TMP/mask-centre-blur.png" -compose over -composite \
+    "$TMP/mask-plate-dim.png" -compose multiply -composite \
     "$TEX/vig-plate.png" -compose multiply -composite \
     -brightness-contrast 0x6 \
     "$GRAIN900" -compose blend -define compose:args=3 -composite \
@@ -206,7 +206,7 @@ plate_finish() { # plate_finish <name> [dx=478]
       local pp
       pp=$(python3 -c "print(round(max(40.0,min(96.0,11.8/max($c,0.5)*100)),1))")
       make_plate_dim_mask "$pp"
-      magick "$o" "$TEX/mask-plate-dim.png" -compose multiply -composite -depth 8 "$o"
+      magick "$o" "$TMP/mask-plate-dim.png" -compose multiply -composite -depth 8 "$o"
     elif awk -v x="$c" 'BEGIN{exit !(x<8.0)}'; then
       magick "$o" -evaluate multiply 1.15 -depth 8 "$o"
     fi
@@ -231,7 +231,6 @@ backdrop_finish() { # backdrop_finish <name>
   local src=$S/work/masters/$name.png
   local o=$S/work/backdrops/$name.png
   local v k i
-  make_backdrop_masks
   magick "$src" -resize '1600x1000!' \
     "$TEX/vig-backdrop.png" -compose multiply -composite \
     "$TEX/side-dim.png" -compose multiply -composite \
@@ -265,21 +264,22 @@ backdrop_size_check() { # <name> <final.png> -> assets/bg/backdrop/<name>.avif (
   avif_fit "$2" "$OUT/backdrop/$1.avif" 225280 420 62
 }
 
-if [[ ! -f $TEX/.ready || ${FORCE_TEX:-0} == 1 ]]; then
+if [[ $CACHE_STATE == cold ]]; then
+# ---------------------------------------------------------------------------
+# 1. 共享纹理 / 掩膜
+# ---------------------------------------------------------------------------
 # 和纸纤维（1800x1125）与颗粒
-magick -size 2400x1500 xc:gray50 +noise Gaussian -colorspace Gray -blur 0x0.6 \
+seeded 101 -size 2400x1500 xc:gray50 +noise Gaussian -colorspace Gray -blur 0x0.6 \
   -motion-blur 0x7+0 -auto-level -level 44%,56% -resize '1800x1125!' "$TEX/fib-1800.png"
 FIB=$TEX/fib-1800.png
-magick -size 2400x1500 xc:gray50 +noise Random -colorspace Gray -blur 0x2.4 \
+seeded 102 -size 2400x1500 xc:gray50 +noise Random -colorspace Gray -blur 0x2.4 \
   -auto-level -level 41%,59% -resize '1800x1125!' "$TEX/mottle-1800.png"
 magick "$TEX/fib-1800.png" "$TEX/mottle-1800.png" -compose blend -define compose:args=40 \
   -composite "$FIB"
-magick -size 900x1200 xc:gray50 +noise Gaussian -colorspace Gray -blur 0x0.35 \
+seeded 103 -size 900x1200 xc:gray50 +noise Gaussian -colorspace Gray -blur 0x0.35 \
   -auto-level -level 43%,57% "$TEX/grain-900.png"
-GRAIN900=$TEX/grain-900.png
-magick -size 1600x1000 xc:gray50 +noise Gaussian -colorspace Gray -blur 0x0.35 \
+seeded 104 -size 1600x1000 xc:gray50 +noise Gaussian -colorspace Gray -blur 0x0.35 \
   -auto-level -level 43%,57% "$TEX/grain-1600.png"
-GRAIN1600=$TEX/grain-1600.png
 make_plate_vignette
 make_backdrop_masks
 
@@ -312,15 +312,16 @@ magick -size 900x540 xc:'#9fc4c8' "$TEX/wave-alpha.png" -alpha off \
   -compose copy_opacity -composite "$TEX/wave-band-half.png"
 magick "$TEX/wave-band-half.png" \( "$TEX/wave-band-half.png" -flop \) +append "$TEX/wave-band.png"
 
-
-touch $TEX/.ready
 fi
 FIB=$TEX/fib-1800.png
 GRAIN900=$TEX/grain-900.png
 GRAIN1600=$TEX/grain-1600.png
 
-# REUSE=1 且 master 已存在时跳过本段（迭代 plate/backdrop 时省时）
-if [[ ${REUSE:-0} != 1 || ! -f $S/work/masters/ex.png ]]; then
+# ---------------------------------------------------------------------------
+# 3. 11 面 master（裁切 + 主色 CLUT + 第二源叠加）
+#    REUSE=1 且整组缓存有效时跳过（迭代 plate/backdrop 时省时）
+# ---------------------------------------------------------------------------
+if [[ ${REUSE:-0} != 1 || $CACHE_STATE == cold ]]; then
 # s1 月下荒野：宗达金屏风 -> 深松绿；暗月/金箔田；远景鸟居剪影
 make_clut "$TMP/clut-s1.png" '#040b07:0' '#0a1e14:34' '#1c3d2b:62' '#57755c:82' '#a9c5a7:93' '#dae5d1:100'
 grade_master s1 "$SOTATSU" '1408x880+400+20' "$TMP/clut-s1.png"
@@ -361,7 +362,8 @@ screen_add "$TMP/patrol-l2.png" "$TEX/fire-red.png" 8 "$S/work/masters/patrol.pn
 # a4 金箔集市：光琳屏风金箔田 + 菊花 -> 暗金（暖金主色）
 make_clut "$TMP/clut-a4.png" '#120c04:0' '#2c2010:32' '#5a4214:60' '#b08a33:84' '#e3b64d:94' '#f7e9c4:100'
 grade_master a4 "$KORIN" '2240x1400+900+40' "$TMP/clut-a4.png"
-magick -size "${MW}x${MH}" xc:black +noise Random -colorspace Gray -auto-level -level 78%,99% \
+# 金尘光斑（噪声阈值）
+seeded 105 -size "${MW}x${MH}" xc:black +noise Random -colorspace Gray -auto-level -level 78%,99% \
   -fill '#e3b64d' -colorize 100 "$TMP/a4-dust.png"
 screen_add "$S/work/masters/a4.png" "$TMP/a4-dust.png" 8 "$TMP/a4-l1.png"
 screen_add "$TMP/a4-l1.png" "$TEX/cloud-gold.png" 10 "$S/work/masters/a4.png"
@@ -400,7 +402,7 @@ screen_add "$TMP/b5-l1.png" "$TMP/b5-glow.png" 30 "$S/work/masters/b5.png"
 make_clut "$TMP/clut-b6.png" '#080d05:0' '#16220a:30' '#33480f:58' '#6a9422:80' '#a6cc55:92' '#dff0b4:100'
 grade_master b6 "$BOKUSHO" '1504x940+710+1380' "$TMP/clut-b6.png"
 screen_add "$S/work/masters/b6.png" "$TEX/wave-band.png" 12 "$TMP/b6-l1.png"
-magick -size "${MW}x${MH}" plasma:fractal -colorspace Gray -blur 0x6 -auto-level \
+seeded 106 -size "${MW}x${MH}" plasma:fractal -colorspace Gray -blur 0x6 -auto-level \
   -fill '#7fb52e' -colorize 100 "$TMP/b6-fog.png"
 screen_add "$TMP/b6-l1.png" "$TMP/b6-fog.png" 22 "$S/work/masters/b6.png"
 
@@ -416,6 +418,7 @@ magick -size "${MW}x${MH}" xc:black -fill '#d94fd0' \
   -fill '#5ad4e0' -draw 'rectangle 300,140 900,2' -draw 'rectangle 1200,520 1700,3' \
   "$TMP/ex-glitch.png"
 screen_add "$TMP/ex-l1.png" "$TMP/ex-glitch.png" 26 "$S/work/masters/ex.png"
+python3 "$CACHE" record "$SIGNATURE"
 
 fi
 if [[ ${#STAGES[@]} -gt 0 ]]; then
@@ -446,10 +449,10 @@ magick "$TMP/gold-tile.png" -evaluate multiply "$_gk" -gravity center -extent 51
   -depth 8 "$PROC/mat-gold.png"
 avif_fit "$PROC/mat-gold.png" "$OUT/mat/gold.avif" 61440 420 60
 
-# washi 512x512 不透明和纸纤维（低对比、均值 ~55%、可平铺）
-magick -size 512x512 xc:gray50 +noise Gaussian -colorspace Gray -blur 0.45 \
+# 5.2 washi 512x512 不透明和纸纤维（低对比、均值 ~55%、可平铺）
+seeded 107 -size 512x512 xc:gray50 +noise Gaussian -colorspace Gray -blur 0.45 \
   -motion-blur 0x6+0 -auto-level -level 46%,54% "$TMP/washi-a.png"
-magick -size 512x512 xc:gray50 +noise Random -colorspace Gray -blur 2.2 \
+seeded 108 -size 512x512 xc:gray50 +noise Random -colorspace Gray -blur 2.2 \
   -auto-level -level 45%,55% "$TMP/washi-b.png"
 magick "$TMP/washi-a.png" "$TMP/washi-b.png" -compose blend -define compose:args=50 \
   -composite -colorspace sRGB -fill '#b3a88d' -colorize 42% \
@@ -508,9 +511,9 @@ make_band "$TMP/wave-half.png" "$PROC/mat-wave.png" vb 0.9 1.8
 avif_fit "$PROC/mat-wave.png" "$OUT/mat/wave.avif" 49152 444 58 62
 
 # mist：雾带（分形噪声，中央浓两端淡）
-magick -size 512x512 xc:black +noise Random -colorspace Gray -blur 0x9 -auto-level \
+seeded 109 -size 512x512 xc:black +noise Random -colorspace Gray -blur 0x9 -auto-level \
   -level 20%,85% "$TMP/mist-a.png"
-magick -size 512x512 plasma:fractal -colorspace Gray -blur 0x5 -auto-level \
+seeded 110 -size 512x512 plasma:fractal -colorspace Gray -blur 0x5 -auto-level \
   -level 25%,90% "$TMP/mist-b.png"
 magick "$TMP/mist-a.png" "$TMP/mist-b.png" -compose screen -composite \
   -fill 'gray(74%)' -colorize 100 "$TMP/mist-half-rgb.png"

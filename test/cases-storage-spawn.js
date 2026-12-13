@@ -2,7 +2,7 @@ import { FPS_LIMIT_MIN, FPS_LIMIT_CAP, FPS_SLIDER_UNLIMITED, STORAGE_KEYS } from
 import {
   normalizeFpsLimit, fpsLimitToSlider, sliderToFpsLimit,
   writeStored, onStorageError, saveSettings, saveNomissProgress, loadHiscore,
-  loadUnlocked, unlockStage, loadNomissProgress,
+  loadUnlocked, unlockStage, unlockRoute, loadNomissProgress,
 } from '../js/storage.js';
 import { applyEnemyDifficulty, applyEnemyBulletDifficulty } from '../js/spawnScale.js';
 import { test, assert, assertEqual } from './assert.js';
@@ -49,19 +49,20 @@ test('normalizeFpsLimit / 滑条 round-trip（0=无限制，有限 24–240）',
 
 /** 临时替换 localStorage；restore 保证不污染其他用例 */
 function withStorage(overrides, fn) {
-  const real = globalThis.localStorage;
+  const prev = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
   const map = new Map();
-  globalThis.localStorage = {
+  const storage = {
     getItem: (k) => (map.has(k) ? map.get(k) : null),
     setItem: (k, v) => map.set(k, String(v)),
     removeItem: (k) => map.delete(k),
     ...overrides,
   };
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: storage });
   try {
-    return fn(map);
+    return fn(map, storage);
   } finally {
-    if (real === undefined) delete globalThis.localStorage;
-    else globalThis.localStorage = real;
+    if (prev) Object.defineProperty(globalThis, 'localStorage', prev);
+    else delete globalThis.localStorage;
   }
 }
 
@@ -132,9 +133,72 @@ test('关键键备份：主键损坏时回落上一份，清除时连备份删�
     map.set('gunwei_nomiss_progress', 'not-json');
     assertEqual(loadNomissProgress(), 7, 'Nomiss 进度回落备份');
 
-    saveNomissProgress(null);
+    assertEqual(saveNomissProgress(null), true);
     assertEqual(map.has('gunwei_nomiss_progress'), false);
     assertEqual(map.has('gunwei_nomiss_progress_bak'), false, '清除时备份一并删除');
     assertEqual(loadNomissProgress(), null);
   });
+});
+
+test('进度：可解析但字段错误的主键不参与读取或轮换，后续正常写入保留有效备份', () => {
+  withStorage({}, (map) => {
+    const { unlocked, nomissProgress } = STORAGE_KEYS;
+    const progress = JSON.stringify({ stage: 5, routes: { A: true, B: false } });
+    map.set(unlocked + '_bak', progress);
+    for (const bad of [null, [], {}, { stage: 6.5, routes: { A: false, B: false } },
+      { stage: 7, routes: [] }, { stage: 7, routes: { A: 'false', B: true } }]) {
+      map.set(unlocked, JSON.stringify(bad));
+      assertEqual(loadUnlocked().stage, 5);
+      assertEqual(unlockRoute('B'), true);
+      assertEqual(map.get(unlocked + '_bak'), progress);
+      assert(loadUnlocked().routes.A && loadUnlocked().routes.B, '回落后合并已有路线');
+    }
+    const chapter = JSON.stringify({ nextChapterId: 9 });
+    map.set(nomissProgress + '_bak', chapter);
+    for (const nextChapterId of [null, false, true, [7], '7', 0, -1, 2.5]) {
+      map.set(nomissProgress, JSON.stringify({ nextChapterId }));
+      assertEqual(loadNomissProgress(), 9);
+      assertEqual(saveNomissProgress(10), true);
+      assertEqual(loadNomissProgress(), 10);
+      assertEqual(map.get(nomissProgress + '_bak'), chapter);
+    }
+  });
+});
+
+test('进度：主键写失败时不轮换备份，仍能读取最近有效快照', () => {
+  withStorage({}, (map, storage) => {
+    const key = STORAGE_KEYS.nomissProgress;
+    saveNomissProgress(5);
+    saveNomissProgress(6);
+    const write = storage.setItem;
+    storage.setItem = (k, value) => {
+      if (k === key) throw new Error('QuotaExceeded');
+      write(k, value);
+    };
+    assertEqual(saveNomissProgress(7), false);
+    assertEqual(loadNomissProgress(), 6);
+    map.set(key, '{"nextChapterId":{}}');
+    assertEqual(saveNomissProgress(7), false);
+    assertEqual(loadNomissProgress(), 5);
+    assertEqual(JSON.parse(map.get(key + '_bak')).nextChapterId, 5);
+  });
+});
+
+test('Nomiss 清除：任一键删除失败都返回 false，另一键仍会尝试删除', () => {
+  const key = STORAGE_KEYS.nomissProgress;
+  const backup = key + '_bak';
+  for (const failed of [backup, key]) {
+    withStorage({}, (map, storage) => {
+      saveNomissProgress(3);
+      saveNomissProgress(4);
+      storage.removeItem = k => {
+        if (k === failed) throw new Error('SecurityError');
+        map.delete(k);
+      };
+      assertEqual(saveNomissProgress(null), false);
+      assertEqual(map.has(key), failed === key);
+      assertEqual(map.has(backup), failed === backup);
+      assertEqual(loadNomissProgress(), failed === key ? 4 : 3);
+    });
+  }
 });

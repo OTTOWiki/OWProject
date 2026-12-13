@@ -1,3 +1,6 @@
+/**
+ * 通用设置与导航共用页面中的控件顺序和 name；键位绑定由 UI 处理。
+ */
 import {
   PLAYER_BULLET_OPACITY_MIN,
   FPS_LIMIT_MIN, FPS_LIMIT_CAP, FPS_SLIDER_UNLIMITED,
@@ -21,27 +24,24 @@ export class SettingsForm {
     this.onChange = onChange || null;
     /** 上次有限 FPS，供「无限制」切回 */
     this._fpsLastLimited = 60;
-    this._els = null;
-    this._bound = false;
+    this.items = [];
   }
 
   /**
    * 绑定 DOM 与事件（可重复调用，第二次 no-op）
-   * @returns {boolean} 控件是否齐全
    */
   init() {
-    if (this._bound) return !!this._els;
-    const vol = document.getElementById('set-music-volume');
-    const op = document.getElementById('set-bullet-opacity');
-    const toggle = document.getElementById('set-shot-toggle');
-    const mobile = document.getElementById('set-mobile-speed-limit');
-    const fps = document.getElementById('set-fps-limit');
-    if (!vol || !op || !toggle || !mobile || !fps) {
-      this._els = null;
-      return false;
-    }
-    this._els = { vol, op, toggle, mobile, fps };
-    this._bound = true;
+    if (this.items.length) return;
+    const controls = document.querySelectorAll('#screen-settings input, #screen-settings button');
+    this.items = [...controls].map(el => {
+      if (el.tagName === 'BUTTON') return { el, type: el.dataset.bind ? 'keybind' : 'button' };
+      const type = el.name === 'fpsLimit' ? 'fps' : el.type;
+      return { el, type, wrap: el.closest('.settings-row'), label: document.getElementById(el.id + '-val') };
+    });
+    this.fields = this.items.filter(item => item.el.name);
+    const fps = this.fields.find(item => item.type === 'fps').el;
+    this.fps = fps;
+    const op = this.fields.find(item => item.el.name === 'playerBulletOpacity').el;
 
     const opMinPct = Math.round(PLAYER_BULLET_OPACITY_MIN * 100);
     op.min = String(opMinPct);
@@ -51,10 +51,9 @@ export class SettingsForm {
 
     this.refresh();
 
-    vol.addEventListener('input', () => this.commit());
-    op.addEventListener('input', () => this.commit());
-    toggle.addEventListener('change', () => this.commit());
-    mobile.addEventListener('change', () => this.commit());
+    for (const { el, type } of this.fields) {
+      if (type !== 'fps') el.addEventListener(type === 'checkbox' ? 'change' : 'input', () => this.commit());
+    }
 
     // 仅指针拖到最右可设无限制；键盘加减到不了
     let fpsFromPointer = false;
@@ -90,6 +89,7 @@ export class SettingsForm {
     fps.addEventListener('change', onFpsInput);
 
     fps.addEventListener('keydown', (e) => {
+      if (e.defaultPrevented) return;
       const inc = e.code === 'ArrowRight' || e.code === 'ArrowUp'
         || e.code === 'PageUp' || e.code === 'End';
       if (!inc) return;
@@ -104,8 +104,6 @@ export class SettingsForm {
         fps.value = String(FPS_LIMIT_CAP);
       }
     });
-
-    return true;
   }
 
   refresh() {
@@ -116,54 +114,31 @@ export class SettingsForm {
    * @param {object} s settings
    */
   syncLabels(s) {
-    const els = this._els;
-    if (!els) return;
-    const { vol, op, toggle, mobile, fps } = els;
-    const opMinPct = Math.round(PLAYER_BULLET_OPACITY_MIN * 100);
-
-    const volPct = Math.round(s.musicVolume * 100);
-    const opPct = Math.round(s.playerBulletOpacity * 100);
-    vol.value = String(volPct);
-    op.value = String(Math.max(opMinPct, opPct));
-    toggle.checked = !!s.shotToggle;
-    const mobileOn = s.mobileSpeedLimit !== false;
-    mobile.checked = mobileOn;
-    const volLab = document.getElementById('set-music-volume-val');
-    const opLab = document.getElementById('set-bullet-opacity-val');
-    const togLab = document.getElementById('set-shot-toggle-val');
-    const mobileLab = document.getElementById('set-mobile-speed-limit-val');
-    if (volLab) volLab.textContent = `${volPct}%`;
-    if (opLab) opLab.textContent = `${Math.max(opMinPct, opPct)}%`;
-    if (togLab) togLab.textContent = s.shotToggle ? '开启' : '关闭';
-    if (mobileLab) mobileLab.textContent = mobileOn ? '开启' : '关闭';
-
-    const limit = normalizeFpsLimit(s.fpsLimit);
-    fps.value = String(fpsLimitToSlider(limit));
-    if (limit > 0) this._fpsLastLimited = limit;
-    const lab = document.getElementById('set-fps-limit-val');
-    if (lab) lab.textContent = fpsLabel(limit);
+    for (const { el, type, label } of this.fields) {
+      const value = s[el.name];
+      if (type === 'checkbox') {
+        el.checked = !!value;
+        label.textContent = el.checked ? '开启' : '关闭';
+      } else if (type === 'fps') {
+        const limit = normalizeFpsLimit(value);
+        el.value = String(fpsLimitToSlider(limit));
+        if (limit > 0) this._fpsLastLimited = limit;
+        label.textContent = fpsLabel(limit);
+      } else {
+        el.value = String(Math.round(value * 100));
+        label.textContent = el.value + '%';
+      }
+    }
   }
 
   commit() {
-    const els = this._els;
-    if (!els) return null;
-    const { vol, op, toggle, mobile, fps } = els;
-    const opMinPct = Math.round(PLAYER_BULLET_OPACITY_MIN * 100);
-
-    let opVal = Number(op.value) / 100;
-    if (opVal < PLAYER_BULLET_OPACITY_MIN) {
-      opVal = PLAYER_BULLET_OPACITY_MIN;
-      op.value = String(opMinPct);
+    const settings = {};
+    for (const { el, type } of this.fields) {
+      if (type === 'checkbox') settings[el.name] = el.checked;
+      else if (type === 'fps') settings[el.name] = sliderToFpsLimit(el.value);
+      else settings[el.name] = Number(el.value) / 100;
     }
-    const fpsLimit = sliderToFpsLimit(fps.value);
-    if (fpsLimit > 0) this._fpsLastLimited = fpsLimit;
-    const next = saveSettings({
-      musicVolume: Number(vol.value) / 100,
-      playerBulletOpacity: opVal,
-      shotToggle: toggle.checked,
-      mobileSpeedLimit: mobile.checked,
-      fpsLimit,
-    });
+    const next = saveSettings(settings);
     this.syncLabels(next);
     this.onChange?.(next);
     return next;
@@ -175,8 +150,7 @@ export class SettingsForm {
    * @param {{ shiftKey?: boolean }} [mods]
    */
   adjustFps(dir, mods = {}) {
-    const fps = this._els?.fps || document.getElementById('set-fps-limit');
-    if (!fps) return;
+    const fps = this.fps;
     const step = mods.shiftKey ? 1 : 5;
     let cur = sliderToFpsLimit(fps.value);
     if (cur <= 0) cur = this._fpsLastLimited || 60;
@@ -186,8 +160,7 @@ export class SettingsForm {
   }
 
   toggleFpsUnlimited() {
-    const fps = this._els?.fps || document.getElementById('set-fps-limit');
-    if (!fps) return;
+    const fps = this.fps;
     const cur = sliderToFpsLimit(fps.value);
     if (cur <= 0) {
       const back = this._fpsLastLimited || 60;

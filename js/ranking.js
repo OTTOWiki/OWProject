@@ -2,7 +2,7 @@
  * 结构：{ [difficultyId]: [entry...] }，每榜按 score 降序、最多 RANKING_LIMIT 条。
  * 与录像完全独立（排行榜不引用 replayId）。
  */
-import { STORAGE_KEYS, RANKING_LIMIT } from './config.js';
+import { DIFFICULTIES, STORAGE_KEYS, RANKING_LIMIT } from './config.js';
 import { parseStored, writeStored, removeStored, readStoredString } from './storage.js';
 
 const MAX_NAME_CHARS = 3;
@@ -25,49 +25,52 @@ export function normalizeName(name, fallback = '') {
   return 'PLAYER';
 }
 
+/** 分数和时间用于排序；缺时间的旧记录按 0 处理。展示字段损坏不影响其他成绩。 */
+function normalizeRow(row) {
+  if (!Number.isFinite(row?.score) || row.score < 0) return null;
+  const date = row.date ?? 0;
+  if (!Number.isSafeInteger(date) || date < 0 || date > 8.64e15) return null;
+  const playerName = typeof row.playerName === 'string' ? row.playerName : '';
+  const name = typeof row.name === 'string' ? row.name : '';
+  return {
+    ...row,
+    date,
+    playerName,
+    name: name === 'PLAYER' ? name : normalizeName(name, playerName),
+    route: typeof row.route === 'string' && Object.hasOwn(ROUTE_LABEL, row.route) ? row.route : null,
+    duration: Number.isFinite(row.duration) && row.duration >= 0 ? row.duration : null,
+    cleared: row.cleared === true,
+    continued: row.continued === true,
+    cheat: row.cheat === true,
+  };
+}
+
+/**
+ * 读榜、结算预览、落盘共用。只排序新数组，同分同时间靠稳定排序保留旧行次序。
+ * 以新行的对象身份定位；不入榜（或仅读榜）时 rank 为 -1。
+ */
+export function insertRankingEntry(rows, entry) {
+  const list = [];
+  if (Array.isArray(rows)) {
+    for (const row of rows) {
+      const valid = normalizeRow(row);
+      if (valid) list.push(valid);
+    }
+  }
+  const candidate = normalizeRow(entry);
+  if (candidate) list.push(candidate);
+  list.sort((a, b) => b.score - a.score || a.date - b.date);
+  if (list.length > RANKING_LIMIT) list.length = RANKING_LIMIT;
+  return { list, rank: candidate ? list.indexOf(candidate) : -1 };
+}
+
 export function loadRanking() {
   const parsed = parseStored(STORAGE_KEYS.ranking);
-  return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
-}
-
-export function saveRanking(ranking) {
-  return writeStored(STORAGE_KEYS.ranking, JSON.stringify(ranking));
-}
-
-export function qualifies(list, score) {
-  if (!Array.isArray(list) || list.length < RANKING_LIMIT) return true;
-  return score > (list[list.length - 1]?.score ?? -Infinity);
-}
-
-/**
- * 该分数在榜单中的 0-based 名次；不入榜返回 -1。
- * 同分按 date 升序（更早在前），与 submitEntry 排序一致；默认 date=Infinity 表示排在已有同分条目之后。
- * @param {Array} list
- * @param {number} score
- * @param {number} [date] 新条目日期（毫秒）
- */
-export function rankFor(list, score, date = Infinity) {
-  const arr = Array.isArray(list) ? list : [];
-  const last = arr.length ? arr[arr.length - 1].score : -Infinity;
-  if (arr.length >= RANKING_LIMIT && score <= last) return -1;
-  let pos = 0;
-  for (const e of arr) {
-    if (e.score > score || (e.score === score && (e.date ?? 0) < date)) pos++;
+  const ranking = {};
+  for (const id of Object.keys(DIFFICULTIES)) {
+    if (Array.isArray(parsed?.[id])) ranking[id] = insertRankingEntry(parsed[id]).list;
   }
-  return pos;
-}
-
-/**
- * 提交条目：插入 → score 降序（同分 date 更早在前）→ 截断 RANKING_LIMIT。
- * 就地修改 ranking；返回 entry 的名次（0-based），未入榜返回 -1。
- */
-export function submitEntry(ranking, difficultyId, entry) {
-  const list = Array.isArray(ranking[difficultyId]) ? ranking[difficultyId].slice() : [];
-  list.push(entry);
-  list.sort((a, b) => b.score - a.score || a.date - b.date);
-  const trimmed = list.slice(0, RANKING_LIMIT);
-  ranking[difficultyId] = trimmed;
-  return trimmed.indexOf(entry);
+  return ranking;
 }
 
 export function loadName(fallbackName) {
@@ -88,12 +91,14 @@ export function saveName(name) {
  */
 export function commitRankingEntry(result, name) {
   if (!result || !result.qualifies || !result.entry) return false;
-  const entry = { ...result.entry, name: normalizeName(name, result.entry.playerName) };
+  const entry = { ...result.entry, name: normalizeName(name ?? result.entry.name, result.entry.playerName) };
   const ranking = loadRanking();
-  const idx = submitEntry(ranking, result.difficultyId, entry);
-  const saved = saveRanking(ranking);
-  saveName(entry.name);
+  const { list, rank } = insertRankingEntry(ranking[result.difficultyId], entry);
   result.entry = entry;
-  result.rank = idx;
-  return saved;
+  result.rank = rank;
+  if (rank < 0) return false;
+  ranking[result.difficultyId] = list;
+  if (!writeStored(STORAGE_KEYS.ranking, JSON.stringify(ranking))) return false;
+  saveName(entry.name);
+  return true;
 }

@@ -35,25 +35,12 @@ export function createMockGame(opts = {}) {
     state: 'playing',
     chapterTime: 0,
     waveFn: null,
-    waveTimer: 0,
-    waveCount: 0,
-    rainT: 0,
-    laserT: 0,
-    crossT: 0,
-    aimT: 0,
     bossRef: null,
     wavesExhausted: false,
-    _hadWaveEnemySpawn: false,
-    _dryWaveTicks: 0,
 
     spawnEnemy(e) {
       if (!e) return e;
       applyEnemyDifficulty(e, this.enemyHpMul, this.fireIntervalMul);
-      if (this.state === 'playing') {
-        this._hadWaveEnemySpawn = true;
-        this.wavesExhausted = false;
-        this._dryWaveTicks = 0;
-      }
       this.enemies.push(e);
       return e;
     },

@@ -25,7 +25,12 @@ import {
 function mockCtx() {
   const calls = [];
   const gradient = { addColorStop() {} };
-  const rec = (name) => (...args) => { calls.push([name, ...args]); };
+  const stack = [];
+  const rec = (name) => (...args) => {
+    const call = [name, ...args];
+    call.alpha = ctx.globalAlpha;
+    calls.push(call);
+  };
   const ctx = {
     calls,
     globalAlpha: 1,
@@ -41,8 +46,19 @@ function mockCtx() {
     textAlign: 'start',
     textBaseline: 'alphabetic',
     imageSmoothingEnabled: true,
-    save: rec('save'),
-    restore: rec('restore'),
+    save() {
+      calls.push(['save']);
+      stack.push({
+        globalAlpha: this.globalAlpha, globalCompositeOperation: this.globalCompositeOperation,
+        fillStyle: this.fillStyle, strokeStyle: this.strokeStyle, lineWidth: this.lineWidth,
+        shadowColor: this.shadowColor, shadowBlur: this.shadowBlur,
+      });
+    },
+    restore() {
+      calls.push(['restore']);
+      assert(stack.length, 'restore 缺少对应的 save');
+      Object.assign(this, stack.pop());
+    },
     translate: rec('translate'),
     rotate: rec('rotate'),
     scale: rec('scale'),
@@ -326,6 +342,9 @@ test('#44 自机弹走 shot 贴图 sprite：主画布无渐变/椭圆/模糊，�
     assertEqual(count(ctx, 'createLinearGradient'), 0, '主画布不再建线性渐变');
     assertEqual(count(ctx, 'ellipse'), 0, '主画布不再画椭圆');
     assertEqual(count(ctx, 'drawImage'), 1);
+    assertClose(ctx.calls.find(([name]) => name === 'drawImage').alpha, 0.3);
+    assertEqual(ctx.globalAlpha, 1, '自机弹不得影响下一次绘制');
+    // 改前 player 型未排除在旋转分支外 → 必须保留 rotate(angle+π/2)
     assertEqual(count(ctx, 'rotate'), 1, '自机弹仍按 angle 旋转（视觉等价）');
     const rot = ctx.calls.find((c) => c[0] === 'rotate');
     assertClose(rot[1], -Math.PI / 2 + Math.PI / 2, 1e-9);
@@ -546,13 +565,40 @@ test('#49 drawSpriteCirc 圆形裁剪+外圈光晕预渲染：主画布不再 cl
   });
 });
 
-test('#49 无离屏 canvas 时保留原裁剪路径（Node/回退）', () => {
+test('#49 无离屏 canvas 时在主画布裁剪已就绪贴图，透明度只施加一次', () => {
   if (typeof document !== 'undefined') return; // 浏览器始终有 canvas，跳过回退用例
   const fakeImg = {
     complete: true, naturalWidth: 64, src: 'fake://perf-circ-fallback',
   };
   const ctx = mockCtx();
-  assertEqual(drawSpriteCirc(ctx, fakeImg, 10, 10, 32, { glow: '#0badf0' }), true);
+  ctx.globalAlpha = 0.35;
+  assertEqual(drawSpriteCirc(ctx, fakeImg, 10, 10, 32, { glow: '#0badf0', alpha: 0.35 }), true);
   assertEqual(count(ctx, 'clip'), 1, '回退走原 clip 路径');
   assertEqual(count(ctx, 'drawImage'), 1);
+  assertClose(ctx.calls.find(([name]) => name === 'drawImage').alpha, 0.35);
+  assertClose(ctx.calls.find(([name]) => name === 'stroke').alpha, 0.45 * 0.35);
+  assertClose(ctx.globalAlpha, 0.35);
+});
+
+test('F12 显式无图 Boss（van）：设计内几何本体入场渐显，完成后不透明', () => {
+  const e = {
+    type: 'boss', kind: 'van', color: '#5a6b7c', x: 200, y: 100, spin: 0, spawnFxDur: 1,
+  };
+  withFakeCanvas(() => {
+    const ctx = mockCtx();
+    ctx.globalAlpha = 0.8;
+    for (const [remaining, alpha] of [[0.325, 0.5], [0, 1]]) {
+      ctx.calls.length = 0;
+      e.spawnFxT = remaining;
+      drawEnemy(ctx, e);
+      assertEqual(count(ctx, 'drawImage'), 1, '只有底层光环用贴图');
+      assertClose(ctx.calls.find(([name]) => name === 'drawImage').alpha, alpha);
+      // 法阵也有 fill/stroke，取六边形闭合后的本体绘制。
+      const polygon = ctx.calls.findIndex(([name]) => name === 'closePath');
+      assert(polygon >= 0, '没有画出本体几何');
+      assertClose(ctx.calls.find(([name], i) => i > polygon && name === 'fill').alpha, alpha);
+      assertClose(ctx.calls.find(([name], i) => i > polygon && name === 'stroke').alpha, alpha);
+      assertEqual(ctx.globalAlpha, 0.8);
+    }
+  });
 });

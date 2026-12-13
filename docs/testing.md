@@ -14,7 +14,7 @@
 | 项 | 行为 |
 |----|------|
 | 安装 | `npm run hooks:install` → 设置 `core.hooksPath=.githooks`（本地 git 配置，每个工作副本跑一次） |
-| 普通 commit | pre-commit 将 `js/version.js` 的 `VERSION` +1 并入**同一次**提交 |
+| 普通 commit | `js/version.js` 必须已入索引且无未暂存差异；先校验，再将 `VERSION` +1 并入同一次提交；否则拒绝且不改文件 |
 | 跳过 | `git commit --no-verify` |
 | 不 +1 | `amend` / `rebase` / `merge` / `cherry-pick` / `revert` 过程中 |
 | amend 识别 | pre-commit 读父进程命令行（`/proc` 或 `ps`）识别；两者都不可用时按普通提交 +1 |
@@ -35,20 +35,24 @@
 
 实现：`js/debug.js`、`js/debugBullets.js`；完整 API 另含 `jump/next/clear/life/bomb/edit/route/state`，以 `owDebug.help()` 为准。
 
+改变模拟的 Debug 选项或命令（加速、无敌、资源锁、跳章、清场等）使当局不可保存为普通录像；关闭选项不能恢复已失效录制。只显示面板/统计不影响录像。回放使用中性调试策略并拒绝修改模拟的外部命令。精确录像 E2E 必须从真实菜单开局，不能用 Debug 加速、锁资源或跳章建立确定性证据。
+
 ## 自动测试
 
 | 命令 | 作用 |
 |------|------|
-| `npm test` | 分发入口 `test/run-tests.mjs`：优先 `bun test`（`test/run-bun.test.mjs`）；无 bun 退 Node：`check-syntax` + `run-node` |
-| `npm run test:unit` | Node 单测/冒烟（`test/run-node.mjs`，经 `test/assert.js` 桥接 `node:test`） |
+| `npm test` | `test/run-tests.mjs`：先执行 Node 语法/相对导入扫描，再优先 Bun 用例；无 Bun 时使用 Node 用例 |
+| `npm run test:unit` | Node 单测/冒烟（`test/run-node.mjs` 加载共用用例与仅 Node 用例，经 `test/assert.js` 桥接 `node:test`） |
 | `npm run test:syntax` | `node --check` 覆盖 `js/` `test/` `functions/` `tools/`，并校验相对 import 目标文件存在 |
-| `npm run test:bun` | 强制 `bun test test/run-bun.test.mjs` |
+| `npm run test:bun` | 强制 `bun test test/run-bun.test.mjs`，仅执行用例；完整提交前校验使用 `npm test` |
 | `npm run test:e2e` | Playwright e2e（`playwright.config.mjs` + `test/e2e/*.spec.js`；devDependency 仅 `@playwright/test`，不进浏览器产物） |
-| 浏览器 | serve 后打开 `/test/`：`test/index.html` → `run.js` + `cases.js`，并读取 `test-results/e2e.json`（生成物；未跑 e2e 时不存在）展示 e2e 结果（`test/e2e-results.js`） |
+| 浏览器 | serve 后打开 `/test/`：`test/index.html` → `run.js` + `cases.js`（仅可跨环境的用例；浏览器另测主模块加载）；`test-results/e2e.json`（生成后）由 `test/e2e-results.js` 展示 |
 
-- 分文件：`test/cases-*.js` 为用例模块，`test/cases.js` 统一 import；模块清单与覆盖范围以该文件为准。
-- CLI 不 import Three；`cases-load.js` 仅浏览器动态 import 主模块；`cases-functions.js` / `cases-syntax.js` 仅 Node（浏览器不加载 `functions/` 与 `check-syntax.mjs`）。
-- E2E：`playwright.config.mjs` 单 worker、webServer `npx --yes serve . -l 3000`（`reuseExistingServer`，复用已有 3000 端口）、JSON reporter 写 `test-results/e2e.json`；spec：`test/e2e/` 下 boot / smoke / menu / game / hud / touch / mobile-landscape / replay / settings / ranking-nomiss / loading-petals（公共助手 `helpers.js`）。
+- `test/cases.js` 注册浏览器/CLI 共用逻辑；`test/cases-node.js` 注册 CLI 宿主专属用例（含文件系统、IndexedDB/DOM 替身、存储写入与章节路线/练习回放）。新增用例按宿主边界选择注册，不能在浏览器替换原生 `window/document/localStorage`。
+- CLI 不 import Three；`cases-load.js` 仅浏览器动态 import 主模块，`cases-functions.js` / `cases-syntax.js` 仅 CLI。
+- 关卡行为与导航纯函数用例加入共享入口；资源/画布替身、真实结算/回放、生成工具的临时文件夹具加入 CLI 入口。素材管线的快速夹具：`python -B tools/test_tooling.py -v`，不运行完整素材生成或访问玩家存档。
+- E2E：`playwright.config.mjs` 单 worker、隔离 Chromium `--mute-audio`、webServer `npx --yes serve . -l 3000`（复用已有 3000 端口）、JSON reporter 写 `test-results/e2e.json`；spec：`test/e2e/` 下 boot / smoke / menu / game / hud / touch / mobile-landscape / replay / settings / ranking-nomiss / chapter-routes / loading-petals（公共助手 `helpers.js`、`gameApi.js`）。
+- `chapter-routes.spec.js` 从真实菜单开局，逐章裁定成功、推进转场与对话，覆盖阈值两端、巡查手选、两名 A5 对手和 EX 结局；另测退出补交失败的重试与放弃。它验证章节编排，不验证整局射击平衡。`replay.spec.js` 则用真实输入对照录制与回放的模拟结果。
 - E2E 就绪助手：启动期任一必需资源失败（图片/Three/舞台构建）都会停在加载层并可「重新加载」，helper 直接抛出真实状态；运行期画面失败会显示 `#fatal-screen` 并停住游戏。无 GPU 的 CI 用 `?bgrender=0` 跑实时推进类用例。跑 e2e 需要可用的桌面浏览器环境（首次需 `npx playwright install chromium`）；本地不具备时以 `npm test` 为验证下限，完整 E2E 以 CI 为准。
 
 ## CI
@@ -62,9 +66,9 @@
 
 ## 新增测试约定
 
-1. 逻辑测试新建 `test/cases-<name>.js`，并在 `test/cases.js` 加一行 import；参考 `test/assert.js`、`cases-stages.js`（章节 id / dialogue 键 / letterTime）与 `cases-storage-spawn.js`（spawn API / 难度缩放）。
-2. 纯函数/契约优先；不启主循环、不依赖 DOM（页面级行为放 `test/e2e/*.spec.js`）。
-3. CLI 用例不得 import Three；按现有 `cases-load.js`（仅浏览器）、`cases-functions.js` / `cases-syntax.js`（仅 Node）的 `isBrowser` 分支处理平台差异。
+1. 逻辑测试新建 `test/cases-<name>.js`，按环境加入 `test/cases.js`（共用）或 `test/cases-node.js`（仅 CLI）；参考 `test/assert.js`、`cases-stages.js` 与 `cases-storage-spawn.js`。
+2. 纯函数/契约优先；不启主循环；页面级行为放 `test/e2e/*.spec.js`。
+3. CLI 用例不得 import Three；浏览器检查主模块加载，CLI 的 `npm test` 在两种运行器下都先检查所有相对 import。
 4. 新增相对 import 由 `npm run test:syntax` 自动校验；新增 e2e 交互须能在 `playwright.config.mjs` 的 webServer 下重跑。
 
 ## 手测清单（改动涉及玩法/UI 时）

@@ -12,14 +12,14 @@ import { BALANCE } from '../js/config.js';
 import { test, assert, assertEqual } from './assert.js';
 
 test('bulletPool：double-release 不重复入池；再 acquire 身份独立', () => {
-  const before = bulletPoolStats().pooled;
   const a = acquireBullet({ x: 10, y: 20, type: 'dot', from: 'enemy' });
+  const afterAcquire = bulletPoolStats().pooled;
   assert(a && !a._pooled, 'live bullet not marked pooled');
   a.dead = true;
   releaseBullet(a);
   assert(a._pooled, 'released bullet marked pooled');
   const mid = bulletPoolStats().pooled;
-  assertEqual(mid, before + 1, 'first release increases pool by 1');
+  assertEqual(mid, afterAcquire + 1, 'first release increases pool by 1');
   releaseBullet(a);
   releaseBullet(a);
   assertEqual(bulletPoolStats().pooled, mid, 'double-release must not grow pool');

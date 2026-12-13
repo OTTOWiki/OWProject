@@ -15,6 +15,7 @@ export default defineConfig({
   use: {
     baseURL: 'http://127.0.0.1:3000',
     headless: true,
+    launchOptions: { args: ['--mute-audio'] },
     viewport: { width: 1280, height: 800 },
     trace: 'retain-on-failure',
   },

@@ -73,6 +73,7 @@ export class Bullet {
     this.tGravity = opts.tGravity ?? null;
     this.tHoming = opts.tHoming ?? null;
     this.onSplit = opts.onSplit || null;
+    this.onSplitAtY = opts.onSplitAtY ?? null;
     this.age = 0;
     this._hitIds = null;
     this._homeSlot = opts._homeSlot;
@@ -103,6 +104,7 @@ export class Bullet {
    * @param {object|null} homeTarget 可选追踪目标（玩家子弹打怪）
    */
   update(dt, player, homeTarget = null) {
+    if (this.dead) return;
     if (this.delay > 0) {
       this.delay -= dt;
       return;
@@ -118,11 +120,12 @@ export class Bullet {
     const gravity = this.gravity;
     const homing = this.homing;
 
+    const previousY = this.y;
     // 直飞快路径：无 spin/accel/homing/gravity/激光
     if (!isLaser && !spin && !accel && !gravity && !homing) {
       this.life -= dt;
       if (this.life <= 0) {
-        if (this.onSplit) this.onSplit(this);
+        if (this.onSplit && this.onSplitAtY == null) this.onSplit(this);
         this.dead = true;
         return;
       }
@@ -136,13 +139,14 @@ export class Bullet {
       ) {
         this.dead = true;
       }
+      this._splitAtY(previousY);
       return;
     }
 
     if (!extending) {
       this.life -= dt;
       if (this.life <= 0) {
-        if (this.onSplit) this.onSplit(this);
+        if (this.onSplit && this.onSplitAtY == null) this.onSplit(this);
         this.dead = true;
         return;
       }
@@ -211,6 +215,19 @@ export class Bullet {
       && this._cullAllowed()
     ) {
       this.dead = true;
+    }
+    this._splitAtY(previousY);
+  }
+
+  /** 位置分裂只在存活弹穿过指定高度时触发，主动清除或出屏优先。 */
+  _splitAtY(previousY) {
+    const threshold = this.onSplitAtY;
+    if (this.dead || threshold == null) return;
+    if ((previousY <= threshold && this.y >= threshold)
+      || (previousY >= threshold && this.y <= threshold)) {
+      this.y = threshold;
+      this.dead = true;
+      this.onSplit?.(this);
     }
   }
 

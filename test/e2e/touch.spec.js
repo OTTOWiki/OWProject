@@ -363,3 +363,29 @@ test('真实游戏暂停按钮不重复消费，下一次独立点击立即恢�
   await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
   await expect(page.locator('#game-overlay')).not.toHaveClass(/hidden/);
 });
+
+test('触屏先选再确认：指针产生的焦点不会跳过模式、自机的第一次选择', async ({ page }) => {
+  await page.setViewportSize({ width: 1365, height: 900 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/?bgrender=0');
+  await waitForGameReady(page);
+  await page.locator('[data-action="start"]').tap();
+  const nomiss = page.locator('.mode-btn[data-mode="nomiss"]');
+  await nomiss.tap();
+  await expect(page.locator('#screen-mode-select')).toHaveClass(/active/);
+  await expect(nomiss).toHaveClass(/selected/);
+  await nomiss.tap();
+  const hard = page.locator('.diff-btn[data-diff="hard"]');
+  await hard.tap();
+  await expect(page.locator('#screen-difficulty')).toHaveClass(/active/);
+  await expect(hard).toHaveClass(/selected/);
+  await hard.tap();
+  const shama = page.locator('[data-player="shama"] .player-portrait');
+  await shama.tap();
+  await expect(page.locator('#screen-player-select')).toHaveClass(/active/);
+  await expect(page.locator('.current-player')).toHaveAttribute('data-player', 'shama');
+  await shama.tap();
+  await expect(page.locator('#screen-game.active')).toBeVisible();
+  await expect(page.locator('#ui-mode-nomiss')).toBeVisible();
+  await expect(page.locator('#ui-difficulty')).toContainText('HARD');
+});

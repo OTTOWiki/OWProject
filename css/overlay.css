@@ -1,0 +1,347 @@
+/* 暂停 / 结束 共用叠加层 */
+.game-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 25;
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-start;
+  pointer-events: auto;
+}
+.game-overlay-blur {
+  position: absolute;
+  inset: 0;
+  backdrop-filter: blur(3px) saturate(0.65);
+  -webkit-backdrop-filter: blur(3px) saturate(0.65);
+  background: rgba(19, 13, 24, 0.46);
+  animation: overlay-blur-enter 240ms cubic-bezier(.22,.8,.25,1);
+}
+.game-overlay-panel {
+  position: relative;
+  z-index: 1;
+  width: min(96%, 380px);
+  max-height: 96%;
+  overflow-y: auto;
+  text-align: left;
+  padding: 1rem 0.6rem 2.5rem 2.7rem;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  animation: overlay-menu-enter 280ms cubic-bezier(.16,1,.3,1);
+}
+.game-overlay-panel::before {
+  content: '';
+  position: absolute;
+  left: 1px;
+  top: 14%;
+  bottom: 24px;
+  width: 50px;
+  background: url('../assets/ui/pause-vine.avif') center / contain no-repeat;
+  pointer-events: none;
+  transform-origin: bottom center;
+  animation: overlay-vine-sway 4s ease-in-out infinite alternate;
+}
+.game-overlay-actions .overlay-btn:nth-child(2n) { margin-left: 9px; width: calc(100% - 9px); }
+.game-overlay-actions .overlay-btn:nth-child(3n) { margin-left: 3px; width: calc(100% - 3px); }
+.game-overlay.mode-confirm .overlay-btn { font-size: clamp(1.2rem, 2.4vw, 1.65rem); }
+.overlay-confirm-subtitle {
+  display: block;
+  margin-top: 2px;
+  font-size: .62em;
+  line-height: 1.2;
+  font-weight: 500;
+  -webkit-text-stroke: 1px #211525;
+  text-shadow: 1px 1px 0 #211525;
+}
+@keyframes overlay-vine-sway { from { transform: rotate(-3deg); } to { transform: rotate(3deg); } }
+@keyframes overlay-blur-enter {
+  from { backdrop-filter: blur(0) saturate(1); -webkit-backdrop-filter: blur(0) saturate(1); background: rgba(19, 13, 24, 0); }
+  to { backdrop-filter: blur(3px) saturate(.65); -webkit-backdrop-filter: blur(3px) saturate(.65); background: rgba(19, 13, 24, .46); }
+}
+@keyframes overlay-menu-enter {
+  from { opacity: 0; transform: translate(-10px, 12px); }
+  to { opacity: 1; transform: translate(0, 0); }
+}
+@keyframes overlay-select-shake {
+  0%, 100% { transform: translate(0, 0) rotate(0); }
+  20% { transform: translate(-2.2px, 1.2px) rotate(-.55deg); }
+  40% { transform: translate(1.5px, -1.4px) rotate(.45deg); }
+  60% { transform: translate(-1.2px, -.7px) rotate(-.3deg); }
+  80% { transform: translate(.8px, .9px) rotate(.2deg); }
+}
+.game-overlay-actions .overlay-btn.selection-change { animation: overlay-select-shake 140ms linear; }
+@media (prefers-reduced-motion: reduce) {
+  .game-overlay-blur,
+  .game-overlay-panel,
+  .game-overlay-panel::before,
+  .game-overlay-actions .overlay-btn.selection-change { animation: none; }
+}
+.game-overlay-title {
+  font-family: var(--serif);
+  font-size: clamp(1.8rem, 4vw, 2.8rem);
+  letter-spacing: 0.06em;
+  color: #f5eadb;
+  paint-order: stroke fill;
+  -webkit-text-stroke: 3px #211525;
+  text-shadow: 3px 3px 0 #211525;
+  margin: 0 0 1rem;
+}
+.game-overlay.mode-result .game-overlay-title {
+  letter-spacing: 0.08em;
+  font-size: clamp(1.8rem, 3.5vw, 2.5rem);
+}
+.overlay-result-summary { margin-bottom: .65rem; }
+.result-context { margin: 0 0 .4rem; color: #cdbdcc; font-size: .75rem; line-height: 1.5; }
+.result-score { margin: 0; display: flex; flex-direction: column; color: #f7e6ba; }
+.result-score > span { font: italic .8rem var(--title-font); }
+.result-score strong { font: 800 clamp(1.7rem, 4vw, 2.5rem)/1.2 var(--mono); overflow-wrap: anywhere; paint-order: stroke fill; -webkit-text-stroke: 2px #211525; }
+.overlay-result-details { margin-bottom: .65rem; color: #ddd0df; }
+.overlay-result-details .game-overlay-body { max-height: 20vh; font-size: .75rem; }
+.game-overlay.mode-result .game-overlay-panel { display: flex; flex-direction: column; }
+.game-overlay.mode-result .game-overlay-panel > * { flex-shrink: 0; }
+.game-overlay.mode-result .overlay-result-details { flex-shrink: 0; min-height: 44px; }
+.result-achievement { color: #a7dfbd; font: 700 .85rem var(--title-font); margin: .3rem 0 0; }
+@media (max-width: 520px), (max-height: 700px) {
+  .game-overlay.mode-result:not(.mode-confirm) .game-overlay-panel { padding-top: .4rem; padding-bottom: 1.8rem; }
+  .game-overlay.mode-result .game-overlay-title { margin-bottom: .35rem; }
+  .overlay-result-summary { margin-bottom: .2rem; }
+  .overlay-result-details { margin-bottom: .2rem; }
+  .overlay-result-details .game-overlay-body { height: 68px; max-height: 68px; margin-bottom: .2rem; }
+  .game-overlay.mode-result .game-overlay-actions { gap: 0; }
+}
+.game-overlay-body {
+  margin: 0 0 0.85rem;
+  font-family: inherit;
+  font-size: 0.78rem;
+  line-height: 1.55;
+  color: #d8cbb0;
+  white-space: pre-wrap;
+  text-align: left;
+  max-height: 28vh;
+  overflow-y: auto;
+}
+.game-overlay-body:empty { display: none; }
+.game-overlay-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+.game-overlay-actions .overlay-btn {
+  width: 100%;
+  margin: 0;
+  min-height: 44px;
+  font-family: var(--title-font);
+  font-size: clamp(1.15rem, 2.4vw, 1.65rem);
+  font-weight: 800;
+  text-align: left;
+  padding: 0.35rem 0.7rem;
+  color: #c9becb;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  paint-order: stroke fill;
+  -webkit-text-stroke: 3px #211525;
+  text-shadow: 2px 2px 0 #211525;
+}
+.game-overlay-actions .overlay-btn.hidden { display: none !important; }
+.game-overlay-actions .overlay-btn.selected,
+.game-overlay-actions .overlay-btn:focus-visible {
+  outline: none;
+  color: #ffc1d2;
+  background: transparent;
+  box-shadow: none;
+}
+.game-overlay-hint {
+  margin: 0.65rem 0 0;
+  font-size: 0.68rem;
+  color: #e1d4df;
+  letter-spacing: 0.04em;
+}
+
+/* 短横屏：叠加层脱离小版面，按视口定位；菜单不再被 450×600 画布压扁。 */
+@media (orientation: landscape) and (max-height: 560px) {
+  .game-overlay {
+    position: fixed;
+    inset: 0;
+    align-items: flex-end;
+    justify-content: flex-start;
+  }
+  .game-overlay-panel {
+    width: min(92vw, 460px);
+    max-height: calc(100dvh - 8px);
+    padding: 8px 12px 12px 52px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    touch-action: pan-y;
+  }
+  .game-overlay-title { margin-bottom: 0.35rem; font-size: clamp(1.5rem, 6.5vh, 2.1rem); }
+  .game-overlay.mode-result .game-overlay-title { font-size: clamp(1.45rem, 6vh, 2rem); }
+  .game-overlay-actions { gap: 0; }
+  .game-overlay-actions .overlay-btn {
+    min-height: 40px;
+    padding: 0.18rem 0.5rem;
+    font-size: clamp(1.05rem, 4.2vh, 1.35rem);
+  }
+  .overlay-confirm-subtitle { margin-top: 0; font-size: 0.55em; }
+  .game-overlay-body { max-height: 24vh; }
+  .overlay-result-details .game-overlay-body { height: auto; max-height: 18vh; }
+  .game-overlay-hint { margin-top: 0.3rem; }
+  .version-badge-overlay { right: 10px; bottom: 6px; font-size: 0.62rem; }
+}
+
+/* 版本号（主菜单 / 暂停右下角）
+ * 注意：#screen-menu 继承 .screen 的 position:absolute + inset:0，
+ * 已能作为绝对定位子元素的包含块，勿再写成 relative，否则会顶掉铺满视口布局。
+ */
+.version-badge {
+  position: absolute;
+  right: 14px;
+  bottom: 12px;
+  z-index: 5;
+  margin: 0;
+  padding: 2px 4px;
+  font-family: var(--mono, ui-monospace, monospace);
+  font-size: 0.72rem;
+  letter-spacing: 0.06em;
+  color: rgba(201, 184, 150, 0.72);
+  /* 需可悬停，否则 title（build 号 / hash）不会弹出 */
+  pointer-events: auto;
+  cursor: default;
+  user-select: none;
+}
+.version-badge-overlay {
+  right: 12px;
+  bottom: 10px;
+  color: rgba(201, 184, 150, 0.78);
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.65);
+}
+@keyframes flashPulse {
+  from { opacity: 0.7; }
+  to { opacity: 1; }
+}
+
+/* Overlay 排行榜昵称输入 */
+.overlay-rank {
+  margin: 0.4rem 0 0.75rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.45rem;
+}
+.overlay-rank-title {
+  margin: 0;
+  color: var(--gold2);
+  font-size: 0.9rem;
+  letter-spacing: 0.05em;
+}
+.overlay-rank input {
+  width: 7rem;
+  padding: 0.35rem 0.5rem;
+  text-align: center;
+  font: inherit;
+  font-size: 1rem;
+  letter-spacing: 0.35em;
+  color: #f3e7cd;
+  background: rgba(12, 14, 20, 0.7);
+  border: 1px solid var(--focus-border-mid);
+  border-radius: 4px;
+}
+.overlay-rank input:focus {
+  outline: none;
+  border-color: var(--focus-border);
+  box-shadow: 0 0 0 1px var(--focus-ring);
+}
+
+/* Score ranking 结算弹层 */
+.score-ranking {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+}
+.score-ranking.hidden { display: none; }
+.score-ranking-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(6, 8, 12, 0.74);
+  backdrop-filter: blur(3px);
+}
+.score-ranking-panel {
+  position: relative;
+  width: min(92vw, 520px);
+  max-height: 90vh;
+  overflow: hidden;
+}
+.score-ranking-panel .th-panel-frame {
+  display: flex;
+  flex-direction: column;
+  max-height: 90vh;
+}
+.sr-diff {
+  margin: 0 0 0.5rem;
+  font-size: 0.85rem;
+  color: var(--gold2);
+  text-align: center;
+  letter-spacing: 0.05em;
+}
+.sr-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  overflow-y: auto;
+  max-height: 40vh;
+  text-align: left;
+  padding: 0.15rem 0.2rem 0.5rem;
+  margin-bottom: 0.6rem;
+}
+.sr-status {
+  margin: 0 0 0.5rem;
+  font-size: 0.8rem;
+  color: #e08080;
+  text-align: center;
+}
+.sr-status:empty { display: none; }
+.sr-row {
+  display: grid;
+  grid-template-columns: 2rem 1fr auto auto auto;
+  gap: 0.5rem;
+  align-items: center;
+  padding: 0.4rem 0.6rem;
+  background: rgba(12, 14, 20, 0.55);
+  border: 1px solid var(--focus-border-soft);
+  border-radius: 4px;
+  font-size: 0.85rem;
+  color: #e8dcc4;
+}
+.sr-row.is-current {
+  border-color: var(--gold2);
+  background: rgba(46, 38, 18, 0.62);
+  box-shadow: 0 0 0 1px var(--focus-ring);
+}
+.sr-rank { color: var(--gold2); font-family: var(--mono, monospace); }
+.sr-name { color: #f3e7cd; font-weight: 600; }
+.sr-name-input {
+  width: 100%;
+  min-width: 0;
+  padding: 0.2rem 0.4rem;
+  text-align: center;
+  font: inherit;
+  font-size: 0.85rem;
+  letter-spacing: 0.3em;
+  color: #f3e7cd;
+  background: rgba(12, 14, 20, 0.7);
+  border: 1px solid var(--focus-border-mid);
+  border-radius: 3px;
+}
+.sr-name-input:focus {
+  outline: none;
+  border-color: var(--focus-border);
+  box-shadow: 0 0 0 1px var(--focus-ring);
+}
+.sr-player { color: #b8a888; font-size: 0.78rem; }
+.sr-route { color: #9ec9e8; font-size: 0.78rem; }
+.sr-score { color: #f3e7cd; font-family: var(--mono, monospace); text-align: right; }
