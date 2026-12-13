@@ -54,6 +54,7 @@
 - E2E：`playwright.config.mjs` 单 worker、隔离 Chromium `--mute-audio`、webServer `npx --yes serve . -l 3000`（复用已有 3000 端口）、JSON reporter 写 `test-results/e2e.json`；spec：`test/e2e/` 下 boot / smoke / menu / game / hud / touch / mobile-landscape / replay / settings / ranking-nomiss / chapter-routes / loading-petals（公共助手 `helpers.js`、`gameApi.js`）。
 - `chapter-routes.spec.js` 从真实菜单开局，逐章裁定成功、推进转场与对话，覆盖阈值两端、巡查手选、两名 A5 对手和 EX 结局；另测退出补交失败的重试与放弃。它验证章节编排，不验证整局射击平衡。`replay.spec.js` 则用真实输入对照录制与回放的模拟结果。
 - E2E 就绪助手：启动期任一必需资源失败（图片/Three/舞台构建）都会停在加载层并可「重新加载」，helper 直接抛出真实状态；运行期画面失败会显示 `#fatal-screen` 并停住游戏。无 GPU 的 CI 用 `?bgrender=0` 跑实时推进类用例。跑 e2e 需要可用的桌面浏览器环境（首次需 `npx playwright install chromium`）；本地不具备时以 `npm test` 为验证下限，完整 E2E 以 CI 为准。
+- 用例判据：只保留已修 bug 的回归、任何正确实现都成立的不变量、真实集成。数值断言只用约束（分辨率、上下限、顺序、非负、单调），不冻结倍率、生命数、调参等设计值；全章生成序列由 `test/cases-chapter-invariants.js` 以 600 帧内数值有限、坐标/实体数有界、两次运行一致校验，不保存基线。测试替身只用于隔离宿主，不为替身自身行为写断言。
 
 ## CI
 
