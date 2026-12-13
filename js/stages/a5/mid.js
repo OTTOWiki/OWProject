@@ -124,7 +124,6 @@ export function chapter_a5_midboss(g) {
 }
 
 export function chapter_a5_mid_5(g) {
-  // 纯辅压：横扫激光 + 双色雨 + 十字落
   let laserT = 0;
   let phase = 0;
   let rainT = 0;
@@ -158,7 +157,6 @@ export function chapter_a5_mid_5(g) {
 }
 
 export function chapter_a5_mid_6(g) {
-  // 纯辅压：双色雨 + 狙激光
   let rainT = 0;
   let phase = 0;
   let laserT = 0;
@@ -216,7 +214,6 @@ export function chapter_a5_mid_7(g) {
 }
 
 export function chapter_a5_mid_8(g) {
-  // 纯辅压：三色符 + 横扫 + 双侧狙激光
   let rainT = 0;
   let phase = 0;
   let laserT = 0;

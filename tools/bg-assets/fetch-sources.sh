@@ -14,9 +14,6 @@
 #
 # 授权规则（硬性）：只用 Public Domain / CC0，且以博物馆 API 对象记录或
 #   Wikimedia Commons extmetadata 为证据；不接受聚合站 / Stock / 「免费商用」说辞。
-#   6 张既有源（2026-11-15 由 asset-candidates 管线核过）在本轮复用；
-#   4 张新增源（2026-11-22 搜索）覆盖：雨夜桥（b5）、花火游园（a6）、
-#   神社/寺院聚落与鸟居（s1/a4）、地狱草纸火焰（patrol/b4）。
 #
 # 默认读锁定清单；FORCE=1 重新下载锁定版本；--refresh 重新解析并更新清单。
 # 依赖 python3，刷新尺寸需 magick；SEARCH=1 另用 curl 留存搜索记录。

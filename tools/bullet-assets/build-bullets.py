@@ -42,9 +42,6 @@ finally:
 WORK = os.path.join(ROOT, '.scratch/bullet-assets/work')
 EVID = os.path.join(ROOT, '.local-evidence/bullet-art')
 
-# =============================================================================
-# 基础工具
-# =============================================================================
 def clip01(a):
     return np.clip(a, 0.0, 1.0)
 
@@ -254,7 +251,6 @@ def save_rgba_img(rgba, path):
     Image.fromarray(u8, 'RGBA').save(path)
 
 
-# ----- 来源纹理 -----
 def env_lum(key, size=1400, crop=None):
     """星云环境图 → 归一化亮度贴图（可裁方形区域）。"""
     rgb = load_img(key)

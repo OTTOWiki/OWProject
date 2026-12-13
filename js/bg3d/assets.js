@@ -1,8 +1,6 @@
 /**
  * 3D 舞台共享素材：版面绘卷 plate、PBR 通道与 PD 材质图（金箔/和纸/墨晕/剪影）。
  *
- * - plate = `assets/bg/scene/<stage>.avif`（900×1200），3D 中作 Billboard 裁片；
- * - mat = `assets/bg/mat/*.avif`，3D 中作雾/云/地面画幅/招牌/壁毯表面。
  * - 顶层不访问 DOM / Image；Node 可 import，加载类函数在无 DOM 时明确 reject。
  * - 加载失败直接 reject（不 resolve null）：素材缺失 = 背景构建失败，由包装层报错+重试。
  */

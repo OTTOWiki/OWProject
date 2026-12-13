@@ -192,7 +192,6 @@ export function drawBullet(ctx, b, alphaMul = 1, player = null) {
     const prevLineW = ctx.lineWidth;
     const r = (b.w || 12) / 2;
     drawArtAt(ctx, artSpriteFor(b, 'option', b.color, b.color2 || '#fff', false), b.w, b.h, drawX, drawY);
-    // 星形高光（绝对坐标）
     ctx.strokeStyle = 'rgba(255,255,255,0.65)';
     ctx.lineWidth = 1;
     ctx.beginPath();

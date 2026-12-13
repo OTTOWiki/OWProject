@@ -265,9 +265,6 @@ backdrop_size_check() { # <name> <final.png> -> assets/bg/backdrop/<name>.avif (
 }
 
 if [[ $CACHE_STATE == cold ]]; then
-# ---------------------------------------------------------------------------
-# 1. 共享纹理 / 掩膜
-# ---------------------------------------------------------------------------
 # 和纸纤维（1800x1125）与颗粒
 seeded 101 -size 2400x1500 xc:gray50 +noise Gaussian -colorspace Gray -blur 0x0.6 \
   -motion-blur 0x7+0 -auto-level -level 44%,56% -resize '1800x1125!' "$TEX/fib-1800.png"
@@ -317,10 +314,7 @@ FIB=$TEX/fib-1800.png
 GRAIN900=$TEX/grain-900.png
 GRAIN1600=$TEX/grain-1600.png
 
-# ---------------------------------------------------------------------------
-# 3. 11 面 master（裁切 + 主色 CLUT + 第二源叠加）
 #    REUSE=1 且整组缓存有效时跳过（迭代 plate/backdrop 时省时）
-# ---------------------------------------------------------------------------
 if [[ ${REUSE:-0} != 1 || $CACHE_STATE == cold ]]; then
 # s1 月下荒野：宗达金屏风 -> 深松绿；暗月/金箔田；远景鸟居剪影
 make_clut "$TMP/clut-s1.png" '#040b07:0' '#0a1e14:34' '#1c3d2b:62' '#57755c:82' '#a9c5a7:93' '#dae5d1:100'
@@ -362,7 +356,6 @@ screen_add "$TMP/patrol-l2.png" "$TEX/fire-red.png" 8 "$S/work/masters/patrol.pn
 # a4 金箔集市：光琳屏风金箔田 + 菊花 -> 暗金（暖金主色）
 make_clut "$TMP/clut-a4.png" '#120c04:0' '#2c2010:32' '#5a4214:60' '#b08a33:84' '#e3b64d:94' '#f7e9c4:100'
 grade_master a4 "$KORIN" '2240x1400+900+40' "$TMP/clut-a4.png"
-# 金尘光斑（噪声阈值）
 seeded 105 -size "${MW}x${MH}" xc:black +noise Random -colorspace Gray -auto-level -level 78%,99% \
   -fill '#e3b64d' -colorize 100 "$TMP/a4-dust.png"
 screen_add "$S/work/masters/a4.png" "$TMP/a4-dust.png" 8 "$TMP/a4-l1.png"
@@ -449,7 +442,7 @@ magick "$TMP/gold-tile.png" -evaluate multiply "$_gk" -gravity center -extent 51
   -depth 8 "$PROC/mat-gold.png"
 avif_fit "$PROC/mat-gold.png" "$OUT/mat/gold.avif" 61440 420 60
 
-# 5.2 washi 512x512 不透明和纸纤维（低对比、均值 ~55%、可平铺）
+# washi 512x512 不透明和纸纤维（低对比、均值 ~55%、可平铺）
 seeded 107 -size 512x512 xc:gray50 +noise Gaussian -colorspace Gray -blur 0.45 \
   -motion-blur 0x6+0 -auto-level -level 46%,54% "$TMP/washi-a.png"
 seeded 108 -size 512x512 xc:gray50 +noise Random -colorspace Gray -blur 2.2 \

@@ -110,7 +110,6 @@ export function chapter_b6_mid_5(g) {
   let phase = 0;
   let rainT = 0;
   let aimT = 0;
-  // 纯辅压：横扫 + 雨 + 双侧狙激光
   installMidWave(g, {
     continuous: (game, dt) => {
       laserT += dt;
@@ -202,7 +201,6 @@ export function chapter_b6_mid_8(g) {
   let phase = 0;
   let rainT = 0;
   let crossT = 0;
-  // 纯辅压：横扫 + 双符雨 + 十字落
   installMidWave(g, {
     continuous: (game, dt) => {
       laserT += dt;
@@ -263,7 +261,6 @@ export function chapter_b6_mid_10(g) {
   let phase = 0;
   let laserT = 0;
   let aimT = 0;
-  // 纯辅压：三色符雨 + 双横扫 + 双侧狙激光
   installMidWave(g, {
     continuous: (game, dt) => {
       rainT += dt;

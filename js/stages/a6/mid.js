@@ -143,7 +143,6 @@ export function chapter_a6_mid_5(g) {
 }
 
 export function chapter_a6_mid_6(g) {
-  // 纯辅压：横扫 + 重力雨 + 狙激光
   let laserT = 0;
   let phase = 0;
   let rainT = 0;
@@ -201,7 +200,6 @@ export function chapter_a6_mid_7(g) {
 }
 
 export function chapter_a6_mid_8(g) {
-  // 纯辅压：十字落 + 横扫 + 双符雨
   let crossT = 0;
   let laserT = 0;
   let phase = 0;
@@ -262,7 +260,6 @@ export function chapter_a6_mid_9(g) {
 }
 
 export function chapter_a6_mid_10(g) {
-  // 纯辅压：三色符雨 + H/狙激光交替
   let rainT = 0;
   let phase = 0;
   let laserT = 0;

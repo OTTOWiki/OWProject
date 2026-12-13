@@ -114,8 +114,6 @@ function g() {
   return gameRef;
 }
 
-/* ---------- 作弊 / 工具动作 ---------- */
-
 function applyLocksAfterFrame(game) {
   if (!allowGameplayDebug(game) || !game?.player) return;
   const p = game.player;
@@ -135,7 +133,6 @@ function applyLocksAfterFrame(game) {
   }
 }
 
-/** 供 game 每帧调用 */
 export function debugTick(game = g()) {
   if (!state.enabled) return;
   if (!game?.replaying && debugAffectsGameplay()) invalidateRecording(game);

@@ -173,7 +173,6 @@ export class UI {
     this.settingsIndex = 0;
     this._difficultyBackTarget = 'menu';
     this.curtain = new SceneCurtain(onFatal);
-    /** 从暂停菜单进入设置时的返回回调 */
     this.settingsReturn = null;
     this.settingsForm = new SettingsForm({
       onChange: (s) => this.onSettingsChange?.(s),

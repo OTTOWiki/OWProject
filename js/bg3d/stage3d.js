@@ -1,8 +1,6 @@
 /**
  * 失败语义：构造/场景构建/后处理/贴图/运行期渲染任一失败 → throw 或 onError，
  * 由包装层（js/playfieldBg.js）上报，错误界面提供重新加载。
- *
- * 设计说明：docs/level-backgrounds.md。
  */
 import { getThree } from './threeLoader.js';
 import { resolveBgMode, stageForMode } from '../bgModes.js';

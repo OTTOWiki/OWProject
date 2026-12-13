@@ -1,9 +1,3 @@
-/**
- * 续关流程（PR-stats）：Game Over 统一先过成绩排行；续关后分数清零。
- * - runOverlayAction 'continue'：分数/baseScore/Extend 进度清零（hiscore 保留）、
- *   次数-1、不再录制、恢复 2 残 2B 重开本章
- * - 守卫：回放 / 非结果叠加层 / 次数用尽 / practice / nomiss 一律 no-op
- */
 import { BALANCE, STORAGE_KEYS } from '../js/config.js';
 import { Game } from '../js/game.js';
 import { runOverlayAction, openPause } from '../js/gameOverlay.js';
