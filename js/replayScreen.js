@@ -291,7 +291,7 @@ export class ReplayScreen {
     } else if (storeFailed > 0) {
       this._setStatus('导入失败：本地存储写入失败，请检查浏览器存储权限/配额', true);
     } else {
-      this._setStatus(`导入失败（${invalid} 个文件无效或版本不符）`, true);
+      this._setStatus(`导入失败（${invalid} 个文件无效或版本不受支持）`, true);
     }
     if (imported > 0) this.audio.sfx('ok');
   }

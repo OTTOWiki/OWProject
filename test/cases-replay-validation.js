@@ -1,4 +1,4 @@
-import { buildReplay, createPlayer, deserializeReplay, serializeReplay, validateAnyReplay } from '../js/replay.js';
+import { buildReplay, deserializeReplay, serializeReplay, validateReplay } from '../js/replay.js';
 import { STORAGE_KEYS } from '../js/config.js';
 import { loadReplayIndex } from '../js/replayStore.js';
 import { ReplayScreen } from '../js/replayScreen.js';
@@ -13,7 +13,7 @@ function sample(overrides = {}) {
 }
 
 test('录像导入：无法消费的键位与 Letter 项明确拒绝，不写入索引', () => {
-  assert(validateAnyReplay(sample()));
+  assert(validateReplay(sample()));
   for (const bad of [
     { keys: null },
     { keys: { shot: 'KeyZ', bomb: [], item: 'KeyC' } },
@@ -22,21 +22,21 @@ test('录像导入：无法消费的键位与 Letter 项明确拒绝，不写入
     { endState: { score: 100, letters: { chapterId: 1 } } },
   ]) {
     const invalid = sample(bad);
-    assert(!validateAnyReplay(invalid), '校验应拒绝无效字段');
+    assert(!validateReplay(invalid), '校验应拒绝无效字段');
     assert(!deserializeReplay(serializeReplay(invalid)).ok, '导入不得静默修正坏录像');
   }
 });
 
-test('旧版 v1 缺省键位仍可读取并逐帧播放', () => {
-  const legacy = {
-    version: 1, seed: 2, playerId: 'yinquan', difficultyId: 'normal', mode: 'story', startChapter: 1,
-    frames: [[1, 1, { d: ['KeyZ'], p: [], m: [], t: null, v: null }]],
-  };
-  const parsed = deserializeReplay(serializeReplay(legacy));
-  assert(parsed.ok);
-  const player = createPlayer(parsed.replay.frames, { keys: parsed.replay.keys });
-  assertEqual(player.next().snapshot.d[0], 'KeyZ');
-  assertEqual(player.next(), null);
+test('导入 v1/v2 录像明确拒绝并保留错误原因', () => {
+  for (const version of [1, 2]) {
+    const old = {
+      version, seed: 2, playerId: 'yinquan', difficultyId: 'normal', mode: 'story', startChapter: 1,
+      frames: [[1, 1, [1, 0, 0, 0]]],
+    };
+    const parsed = deserializeReplay(serializeReplay(old));
+    assert(!parsed.ok);
+    assertEqual(parsed.error, '不支持的录像版本');
+  }
 });
 
 test('旧录像索引隔离对象标签与坏 Letter，缺省和标量字段仍能显示、播放且读取不写盘', () => {

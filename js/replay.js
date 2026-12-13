@@ -1,24 +1,13 @@
 /**
  * 录像：输入快照 RLE 编解码 + 顺序播放游标 + 录像对象组装。
  * 快照字段与 Input.snapshot() 约定一致：d,p,m,t,v,a,b,i,l,sl,tl（见 input.js snapshot()）。
- * 帧数据结构：{ s: steps(0..3), i: snapshot }；仅 s>0 帧进入录像。
+ * 帧数据结构：{ s: steps(0..3), i: 紧凑帧 }；仅 s>0 帧进入录像。
  */
-import {
-  REPLAY_VERSION, REPLAY_LEGACY_VERSIONS, PLAYER_DEFS, DIFFICULTIES,
-} from './config.js';
+import { REPLAY_VERSION, PLAYER_DEFS, DIFFICULTIES } from './config.js';
 import { moveAxisFromSeq } from './input.js';
 import {
   decodeReplayFrame, isCompactReplayFrame, replayKeyTable, sameReplayFrame,
 } from './replayCodec.js';
-
-/** 录像格式版本（缺失视为 v1 旧格式） */
-export function replayVersionOf(data) {
-  return Number.isSafeInteger(data?.version) ? data.version : 1;
-}
-
-export function isLegacyReplay(data) {
-  return REPLAY_LEGACY_VERSIONS.includes(replayVersionOf(data));
-}
 
 /**
  * 录像 id 生成用真实随机：模块加载时捕获，避免在暂停菜单（键盘 Z 保存）时
@@ -26,37 +15,12 @@ export function isLegacyReplay(data) {
  */
 const ID_RANDOM = Math.random.bind(Math);
 
-function eqArr(a, b) {
-  const al = a ? a.length : 0;
-  const bl = b ? b.length : 0;
-  if (al !== bl) return false;
-  for (let i = 0; i < al; i++) if (a[i] !== b[i]) return false;
-  return true;
-}
-
-function sameSnap(a, b) {
-  if (a === b) return true;
-  if (!a || !b) return false;
-  if (a.a !== b.a || a.b !== b.b || a.i !== b.i || a.l !== b.l) return false;
-  if (!eqArr(a.d, b.d) || !eqArr(a.p, b.p) || !eqArr(a.m, b.m)) return false;
-  if ((a.t ? a.t[0] : null) !== (b.t ? b.t[0] : null)) return false;
-  if ((a.t ? a.t[1] : null) !== (b.t ? b.t[1] : null)) return false;
-  if ((a.v ? a.v[0] : null) !== (b.v ? b.v[0] : null)) return false;
-  if ((a.v ? a.v[1] : null) !== (b.v ? b.v[1] : null)) return false;
-  return true;
-}
-
-/**
- * 原始帧 [{s,i}] → RLE runs [[n,s,i], ...]（连续相同 (s,i) 合并）。
- * i 为紧凑数组（v2/v3）或旧对象快照（v1，冻结）。
- */
+/** 原始帧 [{s,i}] → RLE runs [[n,s,i], ...]（连续相同 (s,i) 合并）。 */
 export function encodeRuns(frames) {
   const runs = [];
   for (const f of frames) {
     const last = runs[runs.length - 1];
-    const same = last && last[1] === f.s
-      && (Array.isArray(f.i) ? sameReplayFrame(last[2], f.i) : sameSnap(last[2], f.i));
-    if (same) last[0]++;
+    if (last && last[1] === f.s && sameReplayFrame(last[2], f.i)) last[0]++;
     else runs.push([1, f.s, f.i]);
   }
   return runs;
@@ -65,7 +29,7 @@ export function encodeRuns(frames) {
 /**
  * RLE runs → 顺序播放游标。不修改传入的 runs（录像对象会被重复校验/重开）。
  * @param {Array} runs
- * @param {{ keys?: object }} [opts] v2/v3 需要键位表解码
+ * @param {{ keys?: object }} [opts] 键位表决定紧凑帧位掩码的解码
  */
 export function createPlayer(runs, { keys = {} } = {}) {
   let run = 0;
@@ -81,15 +45,12 @@ export function createPlayer(runs, { keys = {} } = {}) {
         const r = runs[run];
         if (pos < r[0]) {
           pos++;
-          if (Array.isArray(r[2])) {
-            let snap = decoded.get(run);
-            if (!snap) {
-              snap = decodeReplayFrame(r[2], table);
-              decoded.set(run, snap);
-            }
-            return { steps: r[1], snapshot: snap };
+          let snap = decoded.get(run);
+          if (!snap) {
+            snap = decodeReplayFrame(r[2], table);
+            decoded.set(run, snap);
           }
-          return { steps: r[1], snapshot: r[2] };
+          return { steps: r[1], snapshot: snap };
         }
         run++;
         pos = 0;
@@ -150,11 +111,11 @@ function hasValidReplayHeader(data) {
 }
 
 /**
- * 紧凑格式（v2/v3）校验；旧 v2 不会自动补出当年未记录的暂停事件。
+ * 当前格式（v3）校验：版本、头字段、RLE run 与紧凑帧结构。
  * @param {object} data
  */
 export function validateReplay(data) {
-  if (!(data && (data.version === 2 || data.version === REPLAY_VERSION) && Array.isArray(data.frames)
+  if (!(data && data.version === REPLAY_VERSION && Array.isArray(data.frames)
     && data.seed != null && hasValidReplayHeader(data))) {
     return false;
   }
@@ -170,36 +131,6 @@ export function validateReplay(data) {
   return true;
 }
 
-/**
- * v1 旧格式校验（冻结分支，不再维护）。
- * @deprecated 旧录像只保证可读可播，不随新功能更新。
- */
-export function validateLegacyReplay(data) {
-  if (!(data && replayVersionOf(data) === 1
-    && Array.isArray(data.frames) && data.seed != null && hasValidReplayHeader(data))) {
-    return false;
-  }
-  for (const run of data.frames) {
-    if (!Array.isArray(run) || run.length !== 3) return false;
-    const [count, steps, snapshot] = run;
-    // 旧格式冻结：只补防御性下限（负数/0 会让播放循环空转）
-    if (!Number.isSafeInteger(count) || count < 1) return false;
-    if (!Number.isSafeInteger(steps) || steps < 1) return false;
-    if (!snapshot || typeof snapshot !== 'object') return false;
-    if (!Array.isArray(snapshot.d) || !Array.isArray(snapshot.p) || !Array.isArray(snapshot.m)) return false;
-    if (snapshot.t != null && (!Array.isArray(snapshot.t) || snapshot.t.length !== 2 || !Number.isFinite(snapshot.t[0]) || !Number.isFinite(snapshot.t[1]))) return false;
-    if (snapshot.v != null && (!Array.isArray(snapshot.v) || snapshot.v.length !== 2 || !Number.isFinite(snapshot.v[0]) || !Number.isFinite(snapshot.v[1]))) return false;
-  }
-  return true;
-}
-
-export function validateAnyReplay(data) {
-  const version = replayVersionOf(data);
-  return version === 2 || version === REPLAY_VERSION
-    ? validateReplay(data)
-    : validateLegacyReplay(data);
-}
-
 export function serializeReplay(replay) {
   return JSON.stringify(replay);
 }
@@ -212,7 +143,10 @@ export function deserializeReplay(text) {
   } catch {
     return { ok: false, error: '不是有效的 JSON 文件' };
   }
-  if (!validateAnyReplay(data)) return { ok: false, error: '录像版本不符或数据损坏' };
+  if (!data || typeof data !== 'object' || data.version !== REPLAY_VERSION) {
+    return { ok: false, error: '不支持的录像版本' };
+  }
+  if (!validateReplay(data)) return { ok: false, error: '录像数据损坏' };
   return { ok: true, replay: data };
 }
 
@@ -232,7 +166,7 @@ export function createReplayInput() {
     virtualMove: null,
     tap: null,
     slowTouch: false,
-    /** 每帧由 flags.tl 覆盖；旧录像帧为 false（旧版直接跟随语义） */
+    /** 每帧由 flags.tl 覆盖 */
     touchSpeedLimit: false,
     _snap: null,
 

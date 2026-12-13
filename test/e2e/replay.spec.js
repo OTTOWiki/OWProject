@@ -85,9 +85,9 @@ async function openStoredReplay(page) {
   await page.evaluate(async () => {
     const { saveReplay } = await import('/js/replayStore.js');
     await saveReplay({
-      version: 1, replayId: 'delayed', seed: 12, date: Date.now(),
+      version: 3, replayId: 'delayed', seed: 12, date: Date.now(),
       playerId: 'yinquan', difficultyId: 'normal', startChapter: 1, mode: 'story',
-      frames: [[600, 1, { d: [], p: [], m: [] }]],
+      frames: [[600, 1, [1, 0, 0, 0]]],
     });
   });
   await page.locator('[data-action="replay"]').click();

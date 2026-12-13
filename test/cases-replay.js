@@ -1,7 +1,7 @@
 import { createRng, withSeededRng, withRealRandom } from '../js/rng.js';
 import {
-  encodeRuns, createPlayer, buildReplay, validateReplay, validateLegacyReplay, validateAnyReplay,
-  createReplayInput, makeReplayId, serializeReplay, deserializeReplay, replayVersionOf,
+  encodeRuns, createPlayer, buildReplay, validateReplay,
+  createReplayInput, makeReplayId, serializeReplay, deserializeReplay,
 } from '../js/replay.js';
 import {
   encodeReplayFrame, decodeReplayFrame, replayKeyTable, sameReplayFrame, isCompactReplayFrame,
@@ -108,8 +108,11 @@ test('serializeReplay / deserializeReplay 往返', () => {
 });
 
 test('encodeRuns / createPlayer 往返（含 RLE 合并）', () => {
-  const snap = { ...EMPTY_SNAP, d: ['KeyZ'] };
-  const left = { ...EMPTY_SNAP, m: ['ArrowLeft'] };
+  const keys = { shot: 'KeyZ', bomb: 'KeyX', item: 'KeyC' };
+  const table = replayKeyTable(keys);
+  const snap = encodeReplayFrame({ ...EMPTY_SNAP, d: ['KeyZ'] }, table, { x: 0, y: 0 });
+  const left = encodeReplayFrame({ ...EMPTY_SNAP, m: ['ArrowLeft'] }, table, { x: -1, y: 0 });
+  left[0] = 2;
   const frames = [
     { s: 1, i: snap },
     { s: 1, i: snap },
@@ -124,7 +127,7 @@ test('encodeRuns / createPlayer 往返（含 RLE 合并）', () => {
   assertEqual(runs[1][1], 2);
   assertEqual(runs[2][0], 1);
 
-  const p = createPlayer(runs);
+  const p = createPlayer(runs, { keys });
   const out = [];
   let f;
   while ((f = p.next())) out.push({ s: f.steps, m: f.snapshot.m });
@@ -135,10 +138,11 @@ test('encodeRuns / createPlayer 往返（含 RLE 合并）', () => {
 });
 
 test('createPlayer：不修改传入 runs（消费后录像仍可通过校验/可重开）', () => {
-  const snap = { ...EMPTY_SNAP, d: ['KeyZ'] };
+  const table = replayKeyTable({ shot: 'KeyZ', bomb: 'KeyX', item: 'KeyC' });
+  const snap = encodeReplayFrame({ ...EMPTY_SNAP, d: ['KeyZ'] }, table, { x: 0, y: 0 });
   const runs = encodeRuns([
     { s: 1, i: snap },
-    { s: 2, i: { ...EMPTY_SNAP, m: ['ArrowLeft'] } },
+    { s: 2, i: encodeReplayFrame({ ...EMPTY_SNAP, m: ['ArrowLeft'] }, table, { x: -1, y: 0 }) },
   ]);
   const before = runs.map((r) => r.length);
   const p = createPlayer(runs, { keys: { shot: 'KeyZ', bomb: 'KeyX', item: 'KeyC' } });
@@ -158,7 +162,7 @@ test('createPlayer：不修改传入 runs（消费后录像仍可通过校验/�
   });
   const player = createPlayer(replay.frames, { keys: replay.keys });
   player.next();
-  assert(validateAnyReplay(replay), '消费过快照缓存后仍应通过 validateAnyReplay（R 重开依赖）');
+  assert(validateReplay(replay), '消费过快照缓存后仍应通过 validateReplay（R 重开依赖）');
 });
 
 test('buildReplay / validateReplay', () => {
@@ -290,18 +294,7 @@ test('H7 紧凑格式校验：steps 与帧内 steps 必须一致', () => {
   assert(!validateReplay(bad));
 });
 
-test('H7/H8 旧 v1 格式仍可读，新字段随紧凑格式携带', () => {
-  const legacy = {
-    version: 1, seed: 2, playerId: 'shama', mode: 'story',
-    difficultyId: 'hard', startChapter: 1,
-    frames: [[1, 1, { ...EMPTY_SNAP }]],
-    endState: { score: 10 },
-  };
-  assertEqual(replayVersionOf(legacy), 1);
-  assert(validateLegacyReplay(legacy));
-  assert(validateAnyReplay(legacy));
-  assert(!validateReplay(legacy), '旧格式不算新格式');
-
+test('endState 随录像序列化往返（含 Letter 元数据）', () => {
   const table = replayKeyTable({ shot: 'KeyZ', bomb: 'KeyX', item: 'KeyC' });
   const frame = encodeReplayFrame({ ...EMPTY_SNAP }, table, { x: 0, y: 0 });
   frame[0] = 1;
@@ -315,12 +308,13 @@ test('H7/H8 旧 v1 格式仍可读，新字段随紧凑格式携带', () => {
     endState: { score: 1, letters },
   });
   assertEqual(r.version, REPLAY_VERSION);
-  assertEqual(r.endState.letters[0].bestTimeSec, 12);
-  assert(validateAnyReplay(JSON.parse(serializeReplay(r))));
+  const res = deserializeReplay(serializeReplay(r));
+  assert(res.ok);
+  assertEqual(res.replay.endState.letters[0].bestTimeSec, 12);
 });
 
 const KEY_TABLE_DEFAULT = replayKeyTable({ shot: 'KeyZ', bomb: 'KeyX', item: 'KeyC' });
-const V2_HEADER = {
+const REPLAY_HEADER = {
   version: REPLAY_VERSION,
   seed: 1,
   playerId: 'yinquan',
@@ -330,10 +324,10 @@ const V2_HEADER = {
 };
 
 /** 构造一条通过头/帧校验的当前录像（可覆盖头字段/帧 runs 做坏样本） */
-function v2Replay(overrides = {}) {
+function compactReplay(overrides = {}) {
   const frame = encodeReplayFrame({ ...EMPTY_SNAP }, KEY_TABLE_DEFAULT, { x: 0, y: 0 });
   frame[0] = 1;
-  return { ...V2_HEADER, frames: [[1, 1, frame]], ...overrides };
+  return { ...REPLAY_HEADER, frames: [[1, 1, frame]], ...overrides };
 }
 
 /** 动态载入 game.js（Node 无 DOM：构造器需要页面元素，测试只用原型方法） */
@@ -353,7 +347,7 @@ async function loadGameClass() {
 }
 
 test('#2 录像头契约：未知 playerId / difficultyId、非法 mode、startChapter 一律拒绝', () => {
-  assert(validateReplay(v2Replay()));
+  assert(validateReplay(compactReplay()));
   for (const bad of [
     { playerId: 'nobody' },
     { playerId: '' },
@@ -368,18 +362,17 @@ test('#2 录像头契约：未知 playerId / difficultyId、非法 mode、startC
     { startChapter: '1' },
   ]) {
     const tag = JSON.stringify(bad);
-    assert(!validateReplay(v2Replay(bad)), 'validateReplay 应拒 ' + tag);
-    assert(!validateAnyReplay(v2Replay(bad)), 'validateAnyReplay 应拒 ' + tag);
+    assert(!validateReplay(compactReplay(bad)), 'validateReplay 应拒 ' + tag);
   }
   // 导入坏录像必须落在失败分支（录像屏/主流程报错），不能静默播放
-  assert(!deserializeReplay(serializeReplay(v2Replay({ playerId: 'nobody' }))).ok);
+  assert(!deserializeReplay(serializeReplay(compactReplay({ playerId: 'nobody' }))).ok);
   // 合法的 extra 难度（EX 录像）仍应通过
-  assert(validateReplay(v2Replay({ difficultyId: 'extra', startChapter: 129 })));
+  assert(validateReplay(compactReplay({ difficultyId: 'extra', startChapter: 129 })));
 });
 
 test('#2 帧契约：steps/count 非正数与超大 count 被拒', () => {
   const make = (count, steps) => ({
-    ...V2_HEADER,
+    ...REPLAY_HEADER,
     frames: [[count, steps, [steps, 0, 0, 0]]],
   });
   assert(validateReplay(make(1, 1)));
@@ -390,20 +383,18 @@ test('#2 帧契约：steps/count 非正数与超大 count 被拒', () => {
   assert(!validateReplay(make(1_000_000_001, 1)), '超大 count');
 });
 
-test('#2 v1 旧格式只补防御校验：header 合法 + count/steps ≥1', () => {
-  const snap = { ...EMPTY_SNAP };
-  const base = {
-    version: 1, seed: 2, playerId: 'shama', difficultyId: 'hard', mode: 'story',
-    startChapter: 1, frames: [[1, 1, snap]],
-  };
-  assert(validateLegacyReplay(base));
-  assert(!validateLegacyReplay({ ...base, frames: [[1, 0, snap]] }));
-  assert(!validateLegacyReplay({ ...base, frames: [[1, -1, snap]] }));
-  assert(!validateLegacyReplay({ ...base, frames: [[0, 1, snap]] }));
-  assert(!validateLegacyReplay({ ...base, frames: [[-2, 1, snap]] }));
-  assert(!validateLegacyReplay({ ...base, playerId: 'nobody' }));
-  assert(!validateLegacyReplay({ ...base, difficultyId: 'hell' }));
-  assert(!validateAnyReplay({ ...base, frames: [[1, -1, snap]] }));
+test('#2 导入 v1/v2 旧格式 → 不支持的录像版本', () => {
+  const v1ObjectFrame = { ...EMPTY_SNAP };
+  for (const version of [1, 2]) {
+    const old = {
+      version, seed: 2, playerId: 'yinquan', difficultyId: 'normal', mode: 'story',
+      startChapter: 1, frames: [[1, 1, v1ObjectFrame]],
+    };
+    assert(!validateReplay(old));
+    const res = deserializeReplay(serializeReplay(old));
+    assert(!res.ok);
+    assertEqual(res.error, '不支持的录像版本');
+  }
 });
 
 test('#35 录制中切换“单击发射”不改变本局输入模式；回放期间不应用', async () => {
@@ -605,7 +596,7 @@ function recordReplayFrame(game) {
 }
 
 function seedStoredReplay(storage) {
-  const replay = v2Replay({ replayId: 'existing-replay', date: 100, endState: { score: 42 } });
+  const replay = compactReplay({ replayId: 'existing-replay', date: 100, endState: { score: 42 } });
   const index = JSON.stringify([{ replayId: replay.replayId, date: replay.date, score: 42 }]);
   storage.frames.set(replay.replayId, replay);
   storage.mem.set(STORAGE_KEYS.replayIndex, index);
@@ -660,7 +651,7 @@ test('录像保存：在途更新不改变点击保存时的统计、Letter、�
 test('录像保存：请求成功后仍等待事务提交，再发布索引与成功', async () => {
   await withReplayStorage(async ({ storage, saveReplay, loadReplayIndex }) => {
     const { index } = seedStoredReplay(storage);
-    const replay = v2Replay({ replayId: 'new-replay', date: 200 });
+    const replay = compactReplay({ replayId: 'new-replay', date: 200 });
     const saving = watchReplay(saveReplay(replay));
     const tx = await storage.take('put');
     await tx.succeed();
@@ -680,7 +671,7 @@ for (const failure of ['abort', 'error', 'requestError']) {
   test(`录像保存：${failure} 拒绝保存，保留已有帧与索引`, async () => {
     await withReplayStorage(async ({ storage, saveReplay }) => {
       const { replay: existing, index } = seedStoredReplay(storage);
-      const replay = v2Replay({ replayId: 'failed-replay', date: 200 });
+      const replay = compactReplay({ replayId: 'failed-replay', date: 200 });
       const saving = watchReplay(saveReplay(replay));
       const tx = await storage.take('put');
       if (failure !== 'requestError') await tx.succeed();
@@ -742,7 +733,7 @@ for (const operation of ['save', 'delete']) {
         const { replay, index } = seedStoredReplay(storage);
         storage.failIndex = true;
         const operationReplay = operation === 'save'
-          ? v2Replay({ replayId: 'rollback-replay', date: 200 }) : replay;
+          ? compactReplay({ replayId: 'rollback-replay', date: 200 }) : replay;
         const result = watchReplay(operation === 'save'
           ? saveReplay(operationReplay) : deleteReplay(replay.replayId));
         if (operation === 'delete') {
