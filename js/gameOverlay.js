@@ -22,7 +22,7 @@ export function overlayButtons(game) {
 
 export function highlightOverlay(game) {
   const btns = overlayButtons(game);
-  const previous = btns.find(button => button.classList.contains('selected'));
+  const previous = btns.find((button) => button.classList.contains('selected'));
   btns.forEach((button, index) => {
     const selected = index === game.overlayActionIndex;
     button.classList.toggle('selected', selected);
@@ -36,8 +36,8 @@ async function transitionOverlay(game, update) {
   if (game._overlayTransition) return;
   const token = {};
   game._overlayTransition = token;
-  const setDisabled = value => {
-    game.el.overlayActions?.querySelectorAll('[data-overlay]').forEach(button => { button.disabled = value; });
+  const setDisabled = (value) => {
+    game.el.overlayActions?.querySelectorAll('[data-overlay]').forEach((button) => { button.disabled = value; });
   };
   setDisabled(true);
   const panel = game.el.overlay?.querySelector('.game-overlay-panel');
@@ -86,14 +86,14 @@ function requestOverlayAction(game, action) {
     });
     return;
   }
-  if (!overlayButtons(game).some(button => button.dataset.overlay === action)) return;
+  if (!overlayButtons(game).some((button) => button.dataset.overlay === action)) return;
   if (!CONFIRM_ACTIONS.has(action)) {
     runOverlayAction(game, action);
     return;
   }
   const view = game._overlayView;
-  const index = overlayButtons(game).findIndex(button => button.dataset.overlay === action);
-  const label = overlayButtons(game).find(button => button.dataset.overlay === action)?.textContent;
+  const index = overlayButtons(game).findIndex((button) => button.dataset.overlay === action);
+  const label = overlayButtons(game).find((button) => button.dataset.overlay === action)?.textContent;
   void transitionOverlay(game, () => {
     showOverlay(game, { mode: view.mode, title: `确认${label}？`, body: '', actions: ['confirm-yes', 'confirm-no'], hint: '' });
     game._overlayConfirm = { action, view, index };
@@ -199,11 +199,11 @@ async function resumeOverlay(game) {
     panel.animate([{ opacity: 1, transform: 'translate(0,0)' }, { opacity: 0, transform: 'translate(-10px,12px)' }], options),
     blur.animate([{ backdropFilter: 'blur(3px) saturate(.65)', background: 'rgba(19,13,24,.46)' }, { backdropFilter: 'blur(0) saturate(1)', background: 'rgba(19,13,24,0)' }], options),
   ];
-  try { await Promise.all(animations.map(animation => animation.finished)); }
+  try { await Promise.all(animations.map((animation) => animation.finished)); }
   catch { /* Cancelling an exit must still release its pause state. */ }
   finally {
     if (game._overlayTransition === token) hideOverlay(game);
-    animations.forEach(animation => animation.cancel());
+    animations.forEach((animation) => animation.cancel());
   }
 }
 

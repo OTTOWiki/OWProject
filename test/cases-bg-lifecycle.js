@@ -48,10 +48,10 @@ test('3D 舞台：A4 实例缓冲逐轮释放，裁片以外的共享贴图保�
     stage.root.add(floor);
     assert(Number.isFinite(floor.material.normalScale.x)
       && floor.material.normalScale.x > 0 && floor.material.normalScale.x <= 1,
-      '水面 normalScale 必须收敛到 (0,1]');
+    '水面 normalScale 必须收敛到 (0,1]');
     assert(Number.isFinite(floor.material.roughness)
       && floor.material.roughness > 0 && floor.material.roughness <= 1,
-      '水面 roughness 必须收敛到 (0,1]');
+    '水面 roughness 必须收敛到 (0,1]');
     const shadow = stage.lights.find((light) => light.castShadow).shadow;
     const pointMap = findNodes(stage, (node) => node.isPoints)[0].material.map;
     stage.dispose();

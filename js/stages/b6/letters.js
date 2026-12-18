@@ -12,7 +12,6 @@ const BOSS_B6 = {
   color: '#a3e635', color2: '#d9f99d', label: '拉斯特神炫', enterY: 100,
 };
 
-
 export function chapter_lastgod_1(g) {
   pushBossRef(g, { ...BOSS_B6, y: 100, enterY: 100, hp: 3800 }, (en, d, game) => {
     timer(en, 'fog', 0.2, d, () => {

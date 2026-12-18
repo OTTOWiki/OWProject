@@ -14,8 +14,6 @@
  * mode 为 `<stage>_mid` / `<stage>_boss`（patrol 单 mode）。
  */
 
-const D2R = Math.PI / 180;
-
 function clamp01(v) {
   return v < 0 ? 0 : v > 1 ? 1 : v;
 }
@@ -28,11 +26,6 @@ function easeInOut(u) {
 function easeOutCubic(u) {
   const x = clamp01(u);
   return 1 - Math.pow(1 - x, 3);
-}
-
-function easeInCubic(u) {
-  const x = clamp01(u);
-  return x * x * x;
 }
 
 /** 0..1 内平滑（用于软步进） */
@@ -424,7 +417,7 @@ const DIRECTORS = {
   },
   b6_boss: {
     dur: 24,
-    sample({ u, t }) {
+    sample({ u }) {
       // 绕王座半圈：先推进，再环绕，最后停在正对宝瓶的角度
       const adv = seg(u, [[0, 0], [0.5, 0.8], [1, 1]]);
       const ang = (u - 0.35) * Math.PI * 0.9;

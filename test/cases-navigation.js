@@ -34,7 +34,7 @@ test('原生激活只接管按钮的 Enter/Space 和复选框的 Space，保留�
 test('练习章节子按钮归属章节行，表单外的元素不会改变选择', () => {
   const chapter = {};
   const tab = {};
-  const items = [tab, chapter].map(child => ({ el: { contains: node => node === child } }));
+  const items = [tab, chapter].map((child) => ({ el: { contains: (node) => node === child } }));
   assertEqual(itemIndex(items, chapter), 1);
   assertEqual(itemIndex(items, tab), 0);
   assertEqual(itemIndex(items, {}), -1);

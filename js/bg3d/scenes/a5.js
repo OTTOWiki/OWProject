@@ -10,8 +10,6 @@ const PINK = 0xe89ab8;
 const PINK_HOT = 0xffc4dc;
 const PINK_DEEP = 0x6a2a44;
 const CREAM = 0xf2e8ec;
-const PAPER = 0xd8d4c8;
-const INK_DEEP = 0x05070c;
 const FLOOR_Y = -5.6;
 
 function mixHex(a, b, t) {
@@ -77,7 +75,7 @@ function vortex(ctx, { x = 0, y = 12, z = -44, color = BLUE_HOT, dir = 1, count 
   return g;
 }
 
-function shrineIsland(ctx, { x = 0, y = 5, z = -46, scale = 1, color = BLUE, hot = BLUE_HOT, pink = false } = {}) {
+function shrineIsland(ctx, { x = 0, y = 5, z = -46, scale = 1, color: _color = BLUE, hot = BLUE_HOT, pink = false } = {}) {
   const K = ctx.K;
   const g = new ctx.THREE.Group();
   const base = K.cylinder(4.6 * scale, 0.9 * scale, 3.4 * scale, 0x1a1e26, {

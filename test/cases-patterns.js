@@ -63,7 +63,6 @@ test('aimAngle / oddAim / evenAim / ring / fan 形状', () => {
   assertClose(f[2], 0);
 });
 
-
 test('屏外宽限：朝场内飞的雨弹不会第一帧被剔除', () => {
   const b = new Bullet({ x: -100, y: 100, vx: 2, vy: 0, type: 'dot', from: 'enemy' });
   for (let i = 0; i < 3; i++) b.update(1 / 60, null);
@@ -88,7 +87,6 @@ test('屏外宽限：飞出上边界但 vy>0 的追踪弹不剔除', () => {
   assert(!b.dead, '回场弹继续存活');
 });
 
-
 test('M1：运动修饰符可带时长，到期自动清除', () => {
   const b = new Bullet({
     x: 100, y: 100, vx: 1, vy: 0, type: 'dot', from: 'enemy',
@@ -112,7 +110,6 @@ test('M1：不传时长 = 永久（与历史行为一致）', () => {
   assert(b.gravity > 0, '永久重力保持');
   assert(b.vy > 0, '弹体持续下落');
 });
-
 
 test('A6 消弹配额：每 3 颗掉 1 个道具，得分仍按每颗结算', () => {
   const items = [];

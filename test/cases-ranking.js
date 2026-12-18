@@ -45,7 +45,6 @@ test('排行榜：同分同时间旧行保持原顺序，新行排在它们之�
   assertEqual(insertRankingEntry(rows, { score: NaN, date: 2 }).rank, -1);
 });
 
-
 test('chapterStageLabel：从章节数据生成标签，不读 DOM', () => {
   assertEqual(chapterStageLabel({ stage: 3 }), 'Stage 3');
   assertEqual(chapterStageLabel({ stage: 'EX' }), 'EX');
@@ -176,7 +175,7 @@ test('scoreRanking：保存失败时面板保留并提示，重试成功后才�
     hard: { score: 100 },
   })]]);
   const failStorage = {
-    getItem: k => store.get(k) ?? null,
+    getItem: (k) => store.get(k) ?? null,
     setItem() { throw new Error('QuotaExceeded'); },
     removeItem() {},
   };

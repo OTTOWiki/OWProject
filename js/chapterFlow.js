@@ -73,8 +73,6 @@ export function advanceCombat(game, dt) {
   if (applyCombatResult(game, outcome)) completeCombatFrame(game, dt);
 }
 
-
-
 export function softClearForNextChapter(game, { convert = true } = {}) {
   if (convert) {
     bulletsToPointsAndAttract(game);

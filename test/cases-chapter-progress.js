@@ -8,7 +8,7 @@ import { test, assertEqual } from './assert.js';
 test('进章静态 Letter 进度支持 EX 首末卡和普通练习章', () => {
   const chapters = buildChapterList();
   for (const [id, idx, total, remain] of [[192, 1, 11, 11], [202, 11, 11, 1], [1, 0, 0, 0]]) {
-    const actual = letterProgressFor(chapters, chapters.findIndex(ch => ch.id === id));
+    const actual = letterProgressFor(chapters, chapters.findIndex((ch) => ch.id === id));
     assertEqual(JSON.stringify(actual), JSON.stringify({ idx, total, remain }));
   }
 });

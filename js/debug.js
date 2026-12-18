@@ -2,7 +2,7 @@
  * 面板 UI：Tweakpane（首次开启时 CDN 动态 import，正常游玩零请求）
  */
 
-import { BALANCE, LOGICAL_W, LOGICAL_H } from './config.js';
+import { BALANCE } from './config.js';
 import { fullScreenClear } from './patterns.js';
 import { startBulletShowcase } from './debugBullets.js';
 

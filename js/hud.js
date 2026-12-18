@@ -2,7 +2,7 @@
  * HUD DOM 更新 + 章标题/结算 Canvas 绘制
  * DOM 仅在脏字段变化时写入，避免每帧 innerHTML
  */
-import { BALANCE, LOGICAL_W, LOGICAL_H, calcLetterBonus } from './config.js';
+import { BALANCE, calcLetterBonus } from './config.js';
 
 /**
  * Combo 主读数：连击数、得分倍率与剩余窗口秒数。

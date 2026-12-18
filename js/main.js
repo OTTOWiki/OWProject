@@ -308,7 +308,6 @@ async function boot() {
     return;
   }
 
-  // 首次用户手势：resume + 重试未能开播的 BGM（移动端 suspended 时常见）
   let audioUnlocked = false;
   const unlockAudio = () => {
     if (audioUnlocked) return;

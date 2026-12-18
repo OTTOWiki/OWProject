@@ -136,8 +136,8 @@ export function getEndingDialogue(which, playerId) {
       { name: '旁白', text: '门构皮蒂娅靠算法广告永不倒闭；而 OTTOWiki 急转直下，只是因为创始人忘了给服务器续费' },
       { name: me, text: '等等，一*个ip怎么是海外vps' },
       { name: partner, text: '哇多麼好的機會啊' },
-      { name: "旁白", text: '...' },
-      { name: "系统", text: 'Linux Yihuagemeima 7.1.5-x64v3-xanmod1 #0~20260725.g2fb7a62 SMP PREEMPT_DYNAMIC Sat Jul 25 19:43:16 UTC x86_64\nLast login: Tue Aug 11 17:29:43 2026 from 1.1.1.1\nroot@Yihuagemeima:~#' },
+      { name: '旁白', text: '...' },
+      { name: '系统', text: 'Linux Yihuagemeima 7.1.5-x64v3-xanmod1 #0~20260725.g2fb7a62 SMP PREEMPT_DYNAMIC Sat Jul 25 19:43:16 UTC x86_64\nLast login: Tue Aug 11 17:29:43 2026 from 1.1.1.1\nroot@Yihuagemeima:~#' },
       { name: me, text: ',成功拿下免费vps' },
     ];
   }

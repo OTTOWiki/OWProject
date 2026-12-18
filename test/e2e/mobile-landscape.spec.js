@@ -55,9 +55,9 @@ for (const phase of ['confirm', 'hold', 'reveal', 'playing']) {
       const player = page.locator('.player-card.current-player');
       if (phase === 'confirm') {
         // 同一任务固定闪烁进度，确保转向发生在创建幕布之前。
-        await player.evaluate(card => {
+        await player.evaluate((card) => {
           card.click();
-          const flash = card.getAnimations().find(a => a.effect.getTiming().iterations === 3);
+          const flash = card.getAnimations().find((a) => a.effect.getTiming().iterations === 3);
           flash.pause();
           flash.currentTime = 90;
         });
@@ -74,7 +74,7 @@ for (const phase of ['confirm', 'hold', 'reveal', 'playing']) {
       await page.setViewportSize({ width: 390, height: 844 });
       await expect(page.locator('#rotate-gate')).toBeVisible();
       if (phase === 'confirm') {
-        await player.evaluate(card => card.getAnimations().find(a => a.effect.getTiming().iterations === 3).finish());
+        await player.evaluate((card) => card.getAnimations().find((a) => a.effect.getTiming().iterations === 3).finish());
       } else if (phase !== 'playing') {
         await expect(curtain).toHaveAttribute('data-phase', phase);
       }
@@ -86,7 +86,7 @@ for (const phase of ['confirm', 'hold', 'reveal', 'playing']) {
       if (phase !== 'playing') expect(before.time).toBe(0);
       await page.keyboard.press('Escape');
       await page.keyboard.press('Enter');
-      await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+      await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
       expect(await read()).toEqual(before);
       await page.setViewportSize({ width: 844, height: 390 });
       await expect(page.locator('#rotate-gate')).toBeHidden();
@@ -311,7 +311,6 @@ test('排行榜与录像列表展示「作弊」标签', async ({ page }) => {
   await expect(page.locator('#screen-replay')).toHaveClass(/active/);
   await expect(page.locator('#replay-list .replay-tag.cheat')).toHaveText('作弊');
 });
-
 
 test('移动端视口初始/最大缩放固定为 0.5', async ({ page }) => {
   await page.goto('/');

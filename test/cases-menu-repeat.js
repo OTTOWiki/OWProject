@@ -3,7 +3,7 @@
  */
 import { createRepeatScheduler, MENU_REPEAT_DEFAULTS } from '../js/menuRepeat.js';
 import { handleListScreen } from '../js/menuNav.js';
-import { test, assert, assertEqual } from './assert.js';
+import { test, assertEqual } from './assert.js';
 
 function fakeTimers() {
   let now = 0;

@@ -15,9 +15,9 @@ function withMemoryStorage(fn) {
     configurable: true,
     writable: true,
     value: {
-      getItem: key => data.get(key) ?? null,
+      getItem: (key) => data.get(key) ?? null,
       setItem: (key, value) => { writes.push(key); data.set(key, String(value)); },
-      removeItem: key => { data.delete(key); },
+      removeItem: (key) => { data.delete(key); },
     },
   });
   try {
@@ -110,7 +110,7 @@ function assertPerfectSettlement(game, score) {
 }
 
 test('练习实打：空记录正常保存结算分与 NMNB，结果展示不变', () => {
-  withMemoryStorage(writes => {
+  withMemoryStorage((writes) => {
     const game = practiceGame();
     finishPractice(game);
 
@@ -133,7 +133,7 @@ for (const partial of [false, true]) {
   const label = partial ? '部分' : '完整';
 
   test(`练习${label}回放：空记录不创建个人最佳，仍展示原结算`, () => {
-    withMemoryStorage(writes => {
+    withMemoryStorage((writes) => {
       const game = practiceGame({ replay: importedPracticeReplay(partial, 21000) });
       finishPractice(game);
 
@@ -152,7 +152,7 @@ for (const partial of [false, true]) {
     { scenario: '同分 NMNB', score: 20000, settledScore: 21000 },
   ]) {
     test(`练习${label}回放：导入${scenario}不覆盖已有最佳或追认 NMNB`, () => {
-      withMemoryStorage(writes => {
+      withMemoryStorage((writes) => {
         const original = seedPracticeBest();
         writes.length = 0;
         const game = practiceGame({ score, replay: importedPracticeReplay(partial, settledScore) });
@@ -173,7 +173,7 @@ for (const partial of [false, true]) {
 }
 
 test('练习实打：同分 NMNB 与更高非 NMNB 仍按既有规则保存', () => {
-  withMemoryStorage(writes => {
+  withMemoryStorage((writes) => {
     seedPracticeBest();
     writes.length = 0;
     finishPractice(practiceGame());

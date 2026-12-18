@@ -177,17 +177,17 @@ export function spawnPlayerShot(game, player, dmgMul = 1) {
   // 主弹：低速收束、高速扩散；体积加大便于看清
   const shots = player.slow
     ? [
-        { ox: 0, oy: -14, ang: -Math.PI / 2 },
-        { ox: -5, oy: -10, ang: -Math.PI / 2 - 0.03 },
-        { ox: 5, oy: -10, ang: -Math.PI / 2 + 0.03 },
-      ]
+      { ox: 0, oy: -14, ang: -Math.PI / 2 },
+      { ox: -5, oy: -10, ang: -Math.PI / 2 - 0.03 },
+      { ox: 5, oy: -10, ang: -Math.PI / 2 + 0.03 },
+    ]
     : [
-        { ox: -10, oy: -10, ang: -Math.PI / 2 - 0.14 },
-        { ox: 0, oy: -14, ang: -Math.PI / 2 },
-        { ox: 10, oy: -10, ang: -Math.PI / 2 + 0.14 },
-        { ox: -18, oy: -4, ang: -Math.PI / 2 - 0.32 },
-        { ox: 18, oy: -4, ang: -Math.PI / 2 + 0.32 },
-      ];
+      { ox: -10, oy: -10, ang: -Math.PI / 2 - 0.14 },
+      { ox: 0, oy: -14, ang: -Math.PI / 2 },
+      { ox: 10, oy: -10, ang: -Math.PI / 2 + 0.14 },
+      { ox: -18, oy: -4, ang: -Math.PI / 2 - 0.32 },
+      { ox: 18, oy: -4, ang: -Math.PI / 2 + 0.32 },
+    ];
 
   for (const s of shots) {
     game.spawnBullet(acquireBullet({

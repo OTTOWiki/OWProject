@@ -7,12 +7,11 @@ import { acquireBullet } from '../bulletPool.js';
 import { C, exHp, exSp, exN, exFire, SI } from './ex_shared.js';
 import { spawnArch, sweepFan, sideFan, splitSeed } from './archetypes.js';
 
-
 export function mid_diagReturn(g) {
   installMidWave(g, {
     interval: SI(0.7),
     maxWaves: 8,
-    onWave: (g, wave) => {
+    onWave: (g, _wave) => {
       const e = mob(-15, -15, exHp(30), C.blue);
       e.vx = 1.5;
       e.vy = 1.8;
@@ -36,7 +35,7 @@ export function mid_ringGap(g) {
   installMidWave(g, {
     interval: SI(1.5),
     maxWaves: 4,
-    onWave: (g, wave) => {
+    onWave: (g, _wave) => {
       const e = elite({
         x: LOGICAL_W / 2, y: 90,
         hp: exHp(220), color: C.violet, kind: 'generic',

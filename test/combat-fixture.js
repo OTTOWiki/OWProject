@@ -10,9 +10,9 @@ export function withMemoryStorage(fn) {
   Object.defineProperty(globalThis, 'localStorage', {
     configurable: true,
     value: {
-      getItem: key => records.get(key) ?? null,
+      getItem: (key) => records.get(key) ?? null,
       setItem: (key, value) => { records.set(key, String(value)); },
-      removeItem: key => { records.delete(key); },
+      removeItem: (key) => { records.delete(key); },
     },
   });
   try { return fn(); } finally {
@@ -25,9 +25,9 @@ function element() {
   const classes = new Set();
   return {
     classList: {
-      add: name => classes.add(name),
-      remove: name => classes.delete(name),
-      contains: name => classes.has(name),
+      add: (name) => classes.add(name),
+      remove: (name) => classes.delete(name),
+      contains: (name) => classes.has(name),
       toggle(name, on) { if (on) classes.add(name); else classes.delete(name); },
     },
     style: { setProperty() {} }, textContent: '', title: '',
@@ -57,8 +57,8 @@ export function combatGame(mode = 'practice', { letter = true } = {}) {
     audio: { currentId: null, playTrack() {}, stopMusic() {}, seekMusic() {}, musicPosition: () => 0, sfx() {} },
     playBg: { setMode() {}, update() {} },
     _purgeDeadBullets() {
-      this.playerBullets = this.playerBullets.filter(b => !b.dead);
-      this.enemyBullets = this.enemyBullets.filter(b => !b.dead);
+      this.playerBullets = this.playerBullets.filter((b) => !b.dead);
+      this.enemyBullets = this.enemyBullets.filter((b) => !b.dead);
     },
     _purgeDead(list) { for (let i = list.length - 1; i >= 0; i--) if (list[i].dead) list.splice(i, 1); },
     _purgeDeadItems() { this._purgeDead(this.items); },
@@ -84,4 +84,3 @@ export function fireMutualHit(game) {
   game.spawnBullet(new Bullet({ x: game.player.x, y: game.player.y, vx: 0, vy: 0, from: 'enemy', type: 'dot' }));
   advanceCombat(game, 1 / 60);
 }
-

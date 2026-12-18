@@ -3,7 +3,7 @@
  */
 export function addFogBillboards(ctx, {
   color = '#9fb4b0', alpha = 0.18, count = 5,
-  y = -2, xSpread = 30, zNear = -26, zFar = -150, w = 96, h = 26, speedMin = 0.0,
+  y = -2, xSpread = 30, zNear = -26, zFar = -150, w = 96, h = 26, speedMin: _speedMin = 0.0,
 } = {}) {
   const K = ctx.K;
   const tex = ctx.matTexture('mist', color);

@@ -137,7 +137,6 @@ const FRAG_COMPOSITE = `
     gl_FragColor = vec4(linearToSRGB(max(color, 0.0)), 1.0);
   }`;
 
-
 /** 场景过渡合成：旧场景快照 → 新场景，推镜 + 闪光 + 轻微墨迹扰动 */
 const FRAG_PRESENT = `
   uniform sampler2D tPrev; uniform sampler2D tCurr;
@@ -162,11 +161,6 @@ const FRAG_PRESENT = `
     col += band * (n - 0.5) * 0.05;
     gl_FragColor = vec4(max(col, 0.0), 1.0);
   }`;
-
-function smoothstep(a, b, x) {
-  const t = Math.min(1, Math.max(0, (x - a) / (b - a || 1e-6)));
-  return t * t * (3 - 2 * t);
-}
 
 /**
  * 无限世界跟随/回收的纯函数版本（可单测）：

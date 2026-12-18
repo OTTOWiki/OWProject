@@ -509,7 +509,6 @@
 }
 .row-btns .menu-btn.ghost { margin-top: 0; }
 
-/* 主菜单退出反馈 */
 #screen-exit.exit-screen {
   --title-font: "Yu Mincho", "Hiragino Mincho ProN", "Noto Serif JP", "MS Mincho", "MingLiU", "PMingLiU", serif;
   --display-font: "Aptos Display", "Trebuchet MS", "Yu Gothic", "Microsoft JhengHei", sans-serif;

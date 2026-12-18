@@ -84,7 +84,7 @@ function save(game) {
   }
   // 已处理：退出菜单时（gameOverlay menu 分支）只补交“暂存未落盘”的成绩，避免重复写入
   game._rankingResult = null;
-  close(game);
+  close();
 }
 
 /** 面板内错误提示（无全局 toast 依赖） */
@@ -95,10 +95,10 @@ function setStatus(text) {
 
 function cancel(game) {
   if (game._rankingResult) game._rankingResult.qualifies = false; // 跳过，不写盘
-  close(game);
+  close();
 }
 
-function close(game) {
+function close() {
   document.getElementById('score-ranking')?.classList.add('hidden');
   const cb = done;
   done = null;

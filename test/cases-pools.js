@@ -61,7 +61,6 @@ test('particlePool：double-release 不重复入池', () => {
   releaseParticle(pt2);
 });
 
-
 test('spawnItem：达到 itemLiveCap 后静默丢弃（场上不再增长）', () => {
   const cap = BALANCE.itemLiveCap;
   assert(Number.isInteger(cap) && cap > 0, 'itemLiveCap 必须是正整数');

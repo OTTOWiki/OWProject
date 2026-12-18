@@ -260,8 +260,8 @@ test('难度返回模式时模式文字在转场中段已可见', async ({ page 
     const x = rect.left + rect.width / 2;
     const y = rect.top + rect.height / 2;
     const screens = [...document.querySelectorAll('.selection-in-motion')];
-    const inertStates = screens.map(el => el.inert);
-    screens.forEach(el => { el.inert = false; });
+    const inertStates = screens.map((el) => el.inert);
+    screens.forEach((el) => { el.inert = false; });
     const stack = document.elementsFromPoint(x, y);
     screens.forEach((el, i) => { el.inert = inertStates[i]; });
     return {
@@ -312,7 +312,7 @@ test('Lunatic 返回时 Easy 难度节点全程保持不可见', async ({ page }
   });
   expect(departingOpacity).not.toBeNull();
   expect(departingOpacity.opacity).toBeLessThanOrEqual(0.01);
-  await page.evaluate(() => document.getAnimations().forEach(a => a.finish()));
+  await page.evaluate(() => document.getAnimations().forEach((a) => a.finish()));
   await expect(page.locator('#screen-mode-select')).toHaveClass(/active/);
   await expect(page.locator('#screen-difficulty')).not.toHaveClass(/active/);
   await expect(easy).not.toBeVisible();
@@ -532,7 +532,7 @@ test('菜单进入选择时幕布有实际动画并锁定来源与目标，不�
     const surface = document.querySelector('.scene-curtain');
     const panel = surface.querySelector('mask g');
     const first = panel?.getAttribute('transform');
-    await new Promise(resolve => setTimeout(resolve, 100));
+    await new Promise((resolve) => setTimeout(resolve, 100));
     return { changed: !!first && panel.getAttribute('transform') !== first, phase: surface.dataset.phase };
   });
   expect(motion.changed).toBe(true);
@@ -690,7 +690,7 @@ test('连续确认与连续返回立即重定向，转场带不跳到端点', as
     const after = document.querySelector('.selection-transition-band').getBoundingClientRect();
     return { jump: Math.hypot(after.x - before.x, after.y - before.y),
       player: !!document.querySelector('#screen-player-select.selection-arriving'),
-      active: [...document.querySelectorAll('.screen.active')].map(el => el.id) };
+      active: [...document.querySelectorAll('.screen.active')].map((el) => el.id) };
   });
   expect(forward.player).toBe(true);
   expect(forward.active).toEqual(['screen-difficulty']);
@@ -723,10 +723,10 @@ test('连续确认后反向落回难度页，动画终点与静态黑带一致',
   await page.keyboard.press('Enter');
   await expect(page.locator('.selection-transition-band')).toHaveCount(1);
   const endpoint = await page.evaluate(() => {
-    const key = code => window.dispatchEvent(new KeyboardEvent('keydown', { code, bubbles: true }));
-    const setTime = ms => {
-      document.getAnimations().filter(a => a.effect?.target?.closest?.('.selection-transition-band, .selection-in-motion'))
-        .forEach(a => { a.pause(); a.currentTime = ms; });
+    const key = (code) => window.dispatchEvent(new KeyboardEvent('keydown', { code, bubbles: true }));
+    const setTime = (ms) => {
+      document.getAnimations().filter((a) => a.effect?.target?.closest?.('.selection-transition-band, .selection-in-motion'))
+        .forEach((a) => { a.pause(); a.currentTime = ms; });
     };
     setTime(150);
     key('Enter');
@@ -735,14 +735,14 @@ test('连续确认后反向落回难度页，动画终点与静态黑带一致',
     setTime(759);
     const moving = document.querySelector('.selection-transition-band');
     const real = document.querySelector('#screen-difficulty .difficulty-focus-band');
-    const bounds = el => {
+    const bounds = (el) => {
       const r = el.getBoundingClientRect();
       const s = getComputedStyle(el);
       return { x: r.x + r.width / 2, y: r.y + r.height / 2,
         width: parseFloat(s.width), height: parseFloat(s.height) };
     };
     const result = { moving: bounds(moving), real: bounds(real) };
-    document.getAnimations().filter(a => a.playState === 'paused').forEach(a => a.finish());
+    document.getAnimations().filter((a) => a.playState === 'paused').forEach((a) => a.finish());
     return result;
   });
   for (const key of ['x', 'y', 'width', 'height']) {
@@ -761,10 +761,10 @@ test('闪烁后连续确认和连续返回不残留旧页面说明副本', async
   await page.keyboard.press('Enter');
   await expect(page.locator('.selection-transition-band')).toHaveCount(1);
   const observed = await page.evaluate(() => {
-    const key = code => window.dispatchEvent(new KeyboardEvent('keydown', { code, bubbles: true }));
-    const early = () => document.getAnimations().filter(a =>
+    const key = (code) => window.dispatchEvent(new KeyboardEvent('keydown', { code, bubbles: true }));
+    const early = () => document.getAnimations().filter((a) =>
       a.effect?.target?.closest?.('.selection-transition-band, .selection-in-motion'))
-      .forEach(a => { a.pause(); a.currentTime = 1; });
+      .forEach((a) => { a.pause(); a.currentTime = 1; });
     early();
     key('Enter');
     const staleMode = document.querySelectorAll('#app > .mode-btn, #app > .panel-title').length;
@@ -773,7 +773,7 @@ test('闪烁后连续确认和连续返回不残留旧页面说明副本', async
     early();
     key('Escape');
     const staleParts = document.querySelectorAll('#app > .mode-btn, #app > .diff-btn, #app > .panel-title, #app > .player-portrait, #app > h3, #app > p').length;
-    document.getAnimations().filter(a => a.playState === 'paused').forEach(a => a.finish());
+    document.getAnimations().filter((a) => a.playState === 'paused').forEach((a) => a.finish());
     return { staleMode, staleParts };
   });
   expect(observed).toEqual({ staleMode: 0, staleParts: 0 });
@@ -785,7 +785,7 @@ test('遮罩合成异常：清理转场，旋转不能绕过致命错误，重�
   await page.goto('/?bgrender=0');
   await waitForGameReady(page);
   const errors = [];
-  page.on('pageerror', e => errors.push(e.message));
+  page.on('pageerror', (e) => errors.push(e.message));
   await page.evaluate(() => {
     const original = CanvasRenderingContext2D.prototype.getImageData;
     CanvasRenderingContext2D.prototype.getImageData = function (...args) {

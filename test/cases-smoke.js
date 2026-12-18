@@ -56,4 +56,3 @@ test('mid 章 waveFn 固定步长 tick 不抛错', () => {
   assert(withWave > 10, `expected many mid waveFns, got ${withWave}`);
   assert(errors.length === 0, errors.slice(0, 8).join('\n'));
 });
-

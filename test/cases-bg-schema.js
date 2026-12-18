@@ -3,7 +3,7 @@
  */
 import {
   getAllBgModes, PLAYFIELD_BG_TEX, STAGE_BACKDROP,
-  backdropFor, resolveBgMode, stageForMode,
+  backdropFor, bgModeFor, resolveBgMode, stageForMode,
 } from '../js/bgModes.js';
 import { preloadPlayfieldBg } from '../js/playfieldBg.js';
 import { preloadStageBackdrops } from '../js/stageBackdrop.js';

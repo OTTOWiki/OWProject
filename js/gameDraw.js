@@ -72,8 +72,6 @@ export function updateBossEnemyMarker(game) {
   }
 }
 
-
-
 /**
  * Combo 版面锚点避让（纯函数）：左上→左下→右下→右上 区域中心，
  * 优先避开右上角的 Letter 卡；返回第一个与自机距离 ≥ dist 的锚点。

@@ -1,7 +1,6 @@
 /**
  * Three.js 多 CDN 回退动态加载（无 vendor / 无构建步骤）。
  *
- * 背景：用户设备拉取 jsdelivr 的 three 模块失败 → 3D 舞台无法构建且无可见提示。
  * 方案：顺序尝试 jsdelivr → unpkg → esm.sh，先可中止预检下载再 import，首个成功即固化；
  * 全部失败抛聚合错误，由 main.js 显示可重试占位并展示原因（无需控制台）。
  *
@@ -53,7 +52,7 @@ export function threeMirrors() {
 export function relativeModuleDeps(src, baseUrl) {
   const deps = new Set();
   for (const m of src.matchAll(/\bfrom\s*['"](\.{1,2}\/[^'"]+)['"]/g)) {
-    try { deps.add(new URL(m[1], baseUrl).href); } catch (err) { /* ignore bad specifier */ }
+    try { deps.add(new URL(m[1], baseUrl).href); } catch { /* ignore bad specifier */ }
   }
   return [...deps];
 }
@@ -95,7 +94,6 @@ async function importModule(url, ms) {
 /**
  * 依次尝试各镜像，首个成功即 setThree 并返回模块；
  * 已加载/加载中时直接复用，失败后才允许重试（重试按钮）。
- * 全部失败抛 Error，message 聚合各镜像原因（便于用户回报区分网络/WebGL）。
  */
 export async function loadThreeModule() {
   if (_three) return _three;

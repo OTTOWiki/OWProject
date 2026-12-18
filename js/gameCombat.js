@@ -15,7 +15,6 @@ import { updateGameHud } from './hud.js';
 import { evaluateChapterEnd, chapterEndSnapFromGame } from './chapterEnd.js';
 import { consumeCombatEdges } from './combatEdges.js';
 
-// 打击反馈纯视觉，不影响判定/回放。
 /** 停帧：max 语义 + cap，不叠加（Boss 连中只保留最长一次） */
 export function addHitStop(game, dur) {
   game._hitStop = Math.min(BALANCE.feedback.hitStopCap, Math.max(game._hitStop || 0, dur));
@@ -39,7 +38,7 @@ const GRAZE_PARTICLE_MAX = 48;
 const GRAZE_PARTICLE_R = 1.55;
 
 function spawnGrazeParticles(game, p) {
-  let room = GRAZE_PARTICLE_MAX - (game._grazeParticleCount || 0);
+  const room = GRAZE_PARTICLE_MAX - (game._grazeParticleCount || 0);
   if (room <= 0) return;
   const n = Math.min(GRAZE_PARTICLES_PER, room);
   for (let i = 0; i < n; i++) {
@@ -410,7 +409,6 @@ export function tryBomb(game, isDeath) {
   return true;
 }
 
-
 /** Miss 返回生命周期结果，由章节流程在战斗帧退出后处理。 */
 export function miss(game) {
   if (game.mode === 'nomiss' && !game.replaying) return { type: 'restartChapter' };
@@ -501,7 +499,6 @@ export function defaultKillDrop(game, e) {
   }
   return null;
 }
-
 
 export function grantLetterResource(game, ch, perfect, success) {
   if (!success || !perfect) return;

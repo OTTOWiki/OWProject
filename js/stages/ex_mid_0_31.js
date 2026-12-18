@@ -7,7 +7,6 @@ import { acquireBullet } from '../bulletPool.js';
 import { C, exHp, exSp, exFire, SI } from './ex_shared.js';
 import { spawnArch } from './archetypes.js';
 
-
 export function mid_altSides(g) {
   installMidWave(g, {
     interval: SI(0.9),
@@ -68,7 +67,7 @@ export function mid_rainSparse(g) {
         spawnGravityRain(g, 2, 'rice', C.violet, exSp(1.7));
       }
     },
-    onWave: (g, wave) => {
+    onWave: (g, _wave) => {
       spawnArch(g, 'aimCyan', {
         x: 60 + Math.random() * (LOGICAL_W - 120), hp: exHp(34), color: C.violet, vy: 1.0,
         fire(en, d, game) {

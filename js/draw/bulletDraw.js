@@ -43,12 +43,10 @@ function artLaserFor(b, col, col2, grazeFx) {
   return tex;
 }
 
-/** 米弹常态固定黑白（银白金属）外观；擦弹态仍用紫光反馈 */
 const RICE_MONO_COLOR = '#ffffff';
 const RICE_MONO_HI = '#ffffff';
 
 function drawRice(ctx, b, col, col2, grazeFx) {
-  // 贴图路径：常态强制单色 tint（body×白 = 灰度金属），擦弹保留紫色反馈
   const tint = grazeFx ? col : RICE_MONO_COLOR;
   const tint2 = grazeFx ? col2 : RICE_MONO_HI;
   drawArtAt(ctx, artSpriteFor(b, 'rice', tint, tint2, grazeFx), b.h, b.w);

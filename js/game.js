@@ -308,7 +308,6 @@ export class Game {
     this.continuesLeft = BALANCE.continue.max;
     this.continuesUsed = 0;
 
-    // 打击反馈（纯视觉；不影响判定/回放）
     this._hitStop = 0;
     // 停帧块不跑 updateCombat，X/C 边沿先缓冲，解冻块再消费
     this._combatEdges = createCombatEdges();

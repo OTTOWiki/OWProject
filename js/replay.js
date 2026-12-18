@@ -101,7 +101,7 @@ function hasValidReplayHeader(data) {
   const has = (obj, key) => Object.prototype.hasOwnProperty.call(obj, key);
   if (data.keys !== undefined && (!data.keys || typeof data.keys !== 'object'
     || Array.isArray(data.keys) || !['shot', 'bomb', 'item'].every(
-      key => typeof data.keys[key] === 'string' && data.keys[key].length > 0))) return false;
+    (key) => typeof data.keys[key] === 'string' && data.keys[key].length > 0))) return false;
   if (data.endState != null && (typeof data.endState !== 'object' || Array.isArray(data.endState))) return false;
   if (data.endState?.letters !== undefined && !validReplayLetters(data.endState.letters)) return false;
   return typeof data.playerId === 'string' && has(PLAYER_DEFS, data.playerId)

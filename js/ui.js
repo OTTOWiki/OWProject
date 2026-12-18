@@ -56,7 +56,6 @@ export function keyBindError(keys, binding, code) {
   return null;
 }
 
-
 const UI_ACTION_HANDLERS = {
   start(ui) {
     ui.pendingStart = { startChapter: 1, mode: 'story' };
@@ -215,7 +214,7 @@ export class UI {
       onPlay: onPlayReplay,
     });
 
-    this.motion = new SelectionMotion(this.screens, name => this._prepareSelection(name), name => this._activate(name));
+    this.motion = new SelectionMotion(this.screens, (name) => this._prepareSelection(name), (name) => this._activate(name));
 
     this._initManual();
     this._initStageGrid();
@@ -228,7 +227,7 @@ export class UI {
     this._bindKeyboardNav();
     this.refreshKeyLabels();
     this._playerTextObserver = new ResizeObserver(() => this._fitPlayerBand());
-    this.screens.player.querySelectorAll('.player-card p').forEach(el => this._playerTextObserver.observe(el));
+    this.screens.player.querySelectorAll('.player-card p').forEach((el) => this._playerTextObserver.observe(el));
   }
 
   _sfx(name) {
@@ -258,18 +257,18 @@ export class UI {
           items,
           getItems: () => items,
           index: this[key],
-          setIndex: i => select(i, isNavRight(e) || isNavNext(e) ? 1 : -1),
+          setIndex: (i) => select(i, isNavRight(e) || isNavNext(e) ? 1 : -1),
           highlight: () => {
             highlight(items);
             if (!root.inert) focusItem(items[this[key]]);
           },
           onBack: () => this._action(back),
-          sfx: n => this._sfx(n),
+          sfx: (n) => this._sfx(n),
         });
       };
     };
     const form = (mode, key, getItems) => bind(mode, key, getItems,
-      items => this._highlightForm(items, this[key]), (e, nav) => handleFormScreen(e, {
+      (items) => this._highlightForm(items, this[key]), (e, nav) => handleFormScreen(e, {
         ...nav, mode,
         adjustItem: (item, dir, mods) => {
           if (mode === 'practice' && this.practice.adjust(item.type, dir)) return;
@@ -277,7 +276,7 @@ export class UI {
             sfx: nav.sfx, adjustFps: (d, m) => this.settingsForm.adjustFps(d, m),
           });
         },
-        activateItem: item => activateFocusItem(item, {
+        activateItem: (item) => activateFocusItem(item, {
           sfx: nav.sfx,
           toggleFps: () => { this.settingsForm.toggleFpsUnlimited(); this._sfx('ok'); },
         }),
@@ -350,7 +349,7 @@ export class UI {
   }
 
   _modeItems() {
-    return [...document.querySelectorAll('#mode-list .mode-btn')].map(el => ({ type: 'mode', el }));
+    return [...document.querySelectorAll('#mode-list .mode-btn')].map((el) => ({ type: 'mode', el }));
   }
 
   _initMode() {
@@ -460,7 +459,7 @@ export class UI {
   }
 
   _diffItems() {
-    return [...document.querySelectorAll('#diff-list .diff-btn')].map(el => ({ type: 'diff', el }));
+    return [...document.querySelectorAll('#diff-list .diff-btn')].map((el) => ({ type: 'diff', el }));
   }
 
   _highlightDiff() {
@@ -480,7 +479,7 @@ export class UI {
   }
 
   _playerItems() {
-    return [...document.querySelectorAll('#screen-player-select .player-card')].map(el => ({ type: 'card', el }));
+    return [...document.querySelectorAll('#screen-player-select .player-card')].map((el) => ({ type: 'card', el }));
   }
 
   _stageItems() {
@@ -534,7 +533,6 @@ export class UI {
     }
   }
 
-  /** 复用设置页提示行做即时反馈（键位冲突 / 对局中不可改键），到时恢复原文 */
   _settingsHint(text) {
     const el = document.querySelector('#screen-settings .settings-note');
     if (!el) return;
@@ -609,7 +607,7 @@ export class UI {
     });
     // 先按点击前的选中态判断两段式触屏，避免 mousedown 提前 focus 导致一次误确认。
     for (const screen of [this.screens.mode, this.screens.difficulty, this.screens.player]) {
-      screen.addEventListener('mousedown', e => {
+      screen.addEventListener('mousedown', (e) => {
         if (e.target.closest('.mode-btn, .diff-btn, .player-card')) e.preventDefault();
       });
     }
@@ -631,7 +629,7 @@ export class UI {
 
   _startGameForPlayer(card) {
     this._sfx('ok');
-    this.show('game', presentation => this.onStartGame({
+    this.show('game', (presentation) => this.onStartGame({
       ...this.pendingStart,
       playerId: card.dataset.player,
       difficulty: this.pendingDifficulty,
@@ -916,7 +914,7 @@ export class UI {
     }
     if (name === 'settings') {
       this.binding = null;
-      document.querySelectorAll('.key-row').forEach(r => r.classList.remove('listening'));
+      document.querySelectorAll('.key-row').forEach((r) => r.classList.remove('listening'));
       this.settingsForm.refresh();
       this.refreshKeyLabels();
       this.settingsIndex = this.settingsForm.items.length - 1;

@@ -24,4 +24,3 @@ export function makeTextTexture(lines, {
   tex.needsUpdate = true;
   return tex;
 }
-

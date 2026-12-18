@@ -39,6 +39,16 @@ if ! command -v node >/dev/null 2>&1; then
   exit 0
 fi
 
+# lint（ESLint + 注释禁用词）：本地已安装依赖时检查整个项目，失败则拒绝提交（不自动修复，可用 --no-verify 跳过）
+if [ -f node_modules/eslint/bin/eslint.js ]; then
+  if ! npm run --silent lint; then
+    echo 'pre-commit: lint failed; fix errors or use git commit --no-verify' >&2
+    exit 1
+  fi
+else
+  echo 'pre-commit: eslint not installed; skip lint (run npm ci)' >&2
+fi
+
 # git add 会收下整个文件；有未暂存修改或文件不在索引里时，先退出，不升版。
 if ! git ls-files --error-unmatch -- js/version.js >/dev/null ||
    ! git --no-optional-locks diff --quiet --no-ext-diff -- js/version.js; then

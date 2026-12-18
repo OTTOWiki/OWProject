@@ -258,7 +258,6 @@ test('Item 与 Bomb 的一次指针按下只产生一个动作边沿并正确释
   expect(bombCancelled.active).toBe(false);
 });
 
-
 test('全屏任意位置（版面外/HUD）拖动都能移动，控件自身不吞成移动手势', async ({ page }) => {
   const frame = await makeInputFixture(page);
 
@@ -282,7 +281,6 @@ test('全屏任意位置（版面外/HUD）拖动都能移动，控件自身不�
   expect(control.v).toEqual([265, 320]);
   await touch(frame, 'touchend', [], [{ id: 21, x: 60, y: 40 }]);
 });
-
 
 test('轻推立即产生相对目标，低速只由低速键触发', async ({ page }) => {
   const frame = await makeInputFixture(page);
@@ -360,7 +358,7 @@ test('真实游戏暂停按钮不重复消费，下一次独立点击立即恢�
   await pause.focus();
   await page.keyboard.press('Enter');
   await expect(page.locator('#game-overlay')).not.toHaveClass(/hidden/);
-  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
   await expect(page.locator('#game-overlay')).not.toHaveClass(/hidden/);
 });
 

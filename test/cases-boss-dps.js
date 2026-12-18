@@ -70,7 +70,6 @@ test(`boss/midboss 限时理论输出 ≥ 血量的 ${(100 / KILLABLE_RATIO).toF
   );
 });
 
-
 test('Boss 环血显示：掉血即时、回血/换阶段平滑且不超真值', () => {
   assert(stepBossHpShown(0.8, 0.5, 1 / 60) === 0.5, '掉血即时');
   const mid = stepBossHpShown(0.5, 1, 1 / 60);
