@@ -117,7 +117,6 @@ test('loadPracticeBest：坏数据丢弃 / 非法 JSON 回落 {}', () => {
   assertEqual(Object.keys(loadPracticeBest()).length, 0);
 });
 
-
 test('stepScoreRoll：加速式滚动、夹钳不过冲、非对局直对齐', () => {
   let r = stepScoreRoll(0, 0, 1000, true);
   assert(r.shown > 0 && r.shown < 1000, 'playing 时逐帧逼近而非瞬变');

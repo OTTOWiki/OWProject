@@ -115,12 +115,12 @@ async function holdRead(page) {
     indexedDB.open = function (...args) {
       delete indexedDB.open;
       const request = open.apply(this, args);
-      request.addEventListener('success', event => {
+      request.addEventListener('success', (event) => {
         event.stopImmediatePropagation();
-        window.releaseRead = async fail => {
+        window.releaseRead = async (fail) => {
           const db = request.result;
           if (fail) db.close();
-          const closed = new Promise(resolve => {
+          const closed = new Promise((resolve) => {
             db.close = () => { IDBDatabase.prototype.close.call(db); resolve(); };
           });
           request.onsuccess(event);
@@ -147,7 +147,7 @@ for (const fail of [false, true]) {
     await page.keyboard.press('Space');
     await expect(del).toHaveClass(/confirming/);
     const status = await page.locator('#replay-status').textContent();
-    await page.evaluate(reject => window.releaseRead(reject), fail);
+    await page.evaluate((reject) => window.releaseRead(reject), fail);
     await expect(page.locator('#screen-replay.active')).toHaveJSProperty('inert', false);
     await expect(page.locator('#replay-status')).toHaveText(status);
     await expect(page.locator('#replay-status')).not.toHaveClass(/error/);

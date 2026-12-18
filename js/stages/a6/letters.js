@@ -18,7 +18,6 @@ const BOSS_A6 = {
   color: PINK, color2: PINK_L, label: '一美个', enterY: 95,
 };
 
-
 export function chapter_yimeige_1(g) {
   pushBossRef(g, { ...BOSS_A6, y: 95, enterY: 95, hp: 3800 }, (en, d, game) => {
     en.x = LOGICAL_W / 2 + Math.sin(en.age * 1.2) * 80;

@@ -177,7 +177,6 @@ export const BALANCE = {
     midbossDrop: true,
   },
 
-  /** 打击反馈（纯视觉；不影响判定/回放） */
   feedback: {
     hitStopCap: 0.15,
     hitStopBomb: 0.08,

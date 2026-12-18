@@ -221,7 +221,7 @@ export class SceneCurtain {
       let release;
       if (begin) {
         curtain.dataset.phase = 'hold';
-        await new Promise(resolve => window.setTimeout(resolve, 1500));
+        await new Promise((resolve) => window.setTimeout(resolve, 1500));
         try {
           release = begin({ deferLoop: true });
         } catch (error) {

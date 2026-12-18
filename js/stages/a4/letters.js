@@ -12,7 +12,6 @@ const BOSS_A4 = {
   color: '#fbbf24', color2: '#fde68a', label: '门百梁', enterY: 95,
 };
 
-
 export function chapter_menbailiang_1(g) {
   pushBossRef(g, { ...BOSS_A4, hp: 2800 }, (en, d, game) => {
     en.x = LOGICAL_W / 2 + Math.sin(en.age) * 70;

@@ -1,9 +1,3 @@
-/**
- * 装饰性音效随机（音高抖动）用真实随机：模块加载时捕获，
- * 不受录像回放 withSeededRng 的全局 Math.random 替换影响。
- */
-const SFX_RANDOM = Math.random.bind(Math);
-
 export const AUDIO_FILE_MAP = {
   s1_mid: 'assets/bgm/押っ開かれた火蓋 ～ Slow Starter.ogg',
   s1_boss: 'assets/bgm/真夏の妖精の夢.ogg',
@@ -88,7 +82,6 @@ export class AudioEngine {
     this._audioBufferLoading = new Map();
     /** 播放请求代际：并发 playTrack 时只有最新请求允许启动 source */
     this._playReq = 0;
-    /** 因 context suspended / 解码失败而未开播的曲目，首个用户手势后重试 */
     this._pendingTrackId = null;
     /** 当前曲目开始播放的 ctx 时间（musicPosition/seekMusic 用） */
     this._musicStartT = 0;
@@ -139,7 +132,6 @@ export class AudioEngine {
     this._wireMusicBus();
 
     this.sfxGain = this.ctx.createGain();
-    // 实测/试玩反馈整体偏小：0.9 ≈ 2.25×（+7 dB）；
     // 压缩器（阈值 -18 dB、2.8:1）与 master 0.55 兜住峰值，不再额外加限幅。
     this.sfxGain.gain.value = 0.9;
     this.sfxGain.connect(this.comp);
@@ -227,7 +219,6 @@ export class AudioEngine {
   }
 
   /**
-   * 用户手势后调用：resume AudioContext，并重试上次未能开播的曲目。
    * BGM 按需解码只可能欠一首（当前请求），不扫描整个曲库。
    */
   async unlock() {

@@ -133,7 +133,7 @@ test('boot 致命态：核心模块失败时 helper 显式报告 load-status', a
 });
 
 test('场景遮罩资源缺失：在启动期报告路径，不允许进入无图幕布', async ({ page }) => {
-  await page.route('**/assets/ui/scene-wipe-mask.avif', route => route.abort());
+  await page.route('**/assets/ui/scene-wipe-mask.avif', (route) => route.abort());
   await page.goto('/?bgrender=0');
   await expect(page.locator('#load-reload')).toBeVisible();
   await expect(page.locator('#load-status')).toContainText('scene-wipe-mask.avif');

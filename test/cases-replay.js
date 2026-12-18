@@ -210,7 +210,6 @@ test('createReplayInput：快照语义（moveAxis / 单击发射 / bombTap）', 
   assert(ri.shotHeld());
 });
 
-
 test('H7 紧凑帧：掩码 / flags / 轴 / tap / virtual 往返', () => {
   const keys = { shot: 'KeyZ', bomb: 'KeyX', item: 'KeyC' };
   const table = replayKeyTable(keys);
@@ -440,7 +439,7 @@ async function withReplayStorage(run) {
   const store = await import('../js/replayStore.js');
   const overlay = await import('../js/gameOverlay.js');
   const descriptors = new Map(['localStorage', 'indexedDB', 'document', 'requestAnimationFrame', 'cancelAnimationFrame']
-    .map(key => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
+    .map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
   const pending = [];
   const waiters = [];
   const storage = {
@@ -450,19 +449,19 @@ async function withReplayStorage(run) {
     failOpen: false,
     failIndex: false,
     async take(kind) {
-      const tx = pending.length ? pending.shift() : await new Promise(resolve => waiters.push(resolve));
+      const tx = pending.length ? pending.shift() : await new Promise((resolve) => waiters.push(resolve));
       assertEqual(tx.kind, kind, '应发起预期的帧操作');
       return tx;
     },
   };
   const globals = {
     localStorage: {
-      getItem: key => storage.mem.get(key) ?? null,
+      getItem: (key) => storage.mem.get(key) ?? null,
       setItem(key, value) {
         if (storage.failIndex && key === STORAGE_KEYS.replayIndex) throw new Error('index disabled');
         storage.mem.set(key, String(value));
       },
-      removeItem: key => { storage.mem.delete(key); },
+      removeItem: (key) => { storage.mem.delete(key); },
     },
     indexedDB: {
       open(name, version) {
@@ -471,7 +470,7 @@ async function withReplayStorage(run) {
         if (storage.failOpen) throw new Error('storage disabled');
         const opening = {
           result: {
-            objectStoreNames: { contains: name => name === 'replays' },
+            objectStoreNames: { contains: (name) => name === 'replays' },
             transaction(name, mode) {
               assertEqual(name, 'replays');
               const tx = { error: null };
@@ -518,12 +517,12 @@ async function withReplayStorage(run) {
                 if (waiter) waiter(controlled); else pending.push(controlled);
                 return request;
               };
-              tx.objectStore = name => {
+              tx.objectStore = (name) => {
                 assertEqual(name, 'replays');
                 return {
-                  put: value => requestFor('put', value),
-                  get: id => requestFor('get', id),
-                  delete: id => requestFor('delete', id),
+                  put: (value) => requestFor('put', value),
+                  get: (id) => requestFor('get', id),
+                  delete: (id) => requestFor('delete', id),
                 };
               };
               return tx;
@@ -553,15 +552,15 @@ async function withReplayStorage(run) {
 }
 
 function drainReplayTasks() {
-  return new Promise(resolve => setTimeout(resolve, 0));
+  return new Promise((resolve) => setTimeout(resolve, 0));
 }
 
 function watchReplay(promise) {
   const state = { settled: false };
-  state.done = promise.then(value => {
+  state.done = promise.then((value) => {
     state.settled = true;
     state.value = value;
-  }, error => {
+  }, (error) => {
     state.settled = true;
     state.error = error;
   });
@@ -883,7 +882,7 @@ test('录像弹层：重试开 B 局后，A 局迟到成功不覆盖 B 局失败
 test('录像弹层：同局 Promise 拒绝显示失败，stop 后迟到拒绝不写新局提示', async () => {
   await withReplayStorage(async ({ Game, showOverlay, runOverlayAction }) => {
     const game = makeReplayGame(Game);
-    const showPause = hint => showOverlay(game, { mode: 'pause', title: '暂停', actions: ['save-replay'], hint });
+    const showPause = (hint) => showOverlay(game, { mode: 'pause', title: '暂停', actions: ['save-replay'], hint });
     let rejectSave;
     game._saveReplay = () => new Promise((resolve, reject) => { rejectSave = reject; });
     showPause('当前局');

@@ -184,7 +184,6 @@ test('drawEnemy 受击白闪：translate(e.x,e.y) 后必须用本地中心 (0,0)
   assertEqual(gradOff.length, 0, `所有径向渐变中心必须本地 (0,0)；偏移渐变: ${JSON.stringify(gradOff.slice(0, 3))}`);
 });
 
-
 test('A5/H6：Boss/精英战擦弹编辑槽收益 2x，bossRef 死后回落', () => {
   const grazeGame = (bossRef) => ({
     player: { edit: 0 },

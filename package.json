@@ -13,9 +13,13 @@
     "serve": "npx --yes serve .",
     "pages:build": "node tools/inject-deploy-hash.mjs",
     "inject-hash": "node tools/inject-deploy-hash.mjs",
-    "hooks:install": "node tools/install-git-hooks.mjs"
+    "hooks:install": "node tools/install-git-hooks.mjs",
+    "lint": "eslint . && node tools/check-comment-words.mjs"
   },
   "devDependencies": {
-    "@playwright/test": "^1.62.1"
+    "@eslint/js": "^10.0.1",
+    "@playwright/test": "^1.62.1",
+    "eslint": "^10.17.0",
+    "globals": "^17.15.0"
   }
 }

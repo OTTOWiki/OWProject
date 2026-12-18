@@ -12,7 +12,6 @@ const BOSS_B4 = {
   color: '#fb7185', color2: '#fda4af', label: '赌人时尚', enterY: 100,
 };
 
-
 export function chapter_duren_1(g) {
   pushBossRef(g, { ...BOSS_B4, hp: 3100 }, (en, d, game) => {
     en.x = LOGICAL_W / 2 + Math.sin(en.age * 2) * 100;

@@ -63,7 +63,6 @@ export function exLetter(mainlineSec) {
   return Math.max(14, Math.round(mainlineSec * EX.time * 2));
 }
 
-
 export function pushMidboss(g, opts = {}) {
   const {
     hp = 900,

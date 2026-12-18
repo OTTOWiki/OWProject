@@ -71,7 +71,7 @@ test('续关：已有 Extend 后重新跨过 80 万基础分，恰好再奖励�
   const g = continueResultGame();
   const threshold = BALANCE.resource.extendThresholds[0];
   const sounds = [];
-  g.audio.sfx = sound => sounds.push(sound);
+  g.audio.sfx = (sound) => sounds.push(sound);
   g.score = 0;
   g.baseScore = 0;
   g.chapterScore = 0;
@@ -79,7 +79,7 @@ test('续关：已有 Extend 后重新跨过 80 万基础分，恰好再奖励�
   addScore(g, threshold);
   assertEqual(g.extendCount, 1, '续关前已经领取首个 Extend');
   assertEqual(g.player.lives, 2);
-  assertEqual(sounds.filter(sound => sound === 'extend').length, 1);
+  assertEqual(sounds.filter((sound) => sound === 'extend').length, 1);
   const hiscore = g.hiscore;
 
   runOverlayAction(g, 'continue');
@@ -90,15 +90,15 @@ test('续关：已有 Extend 后重新跨过 80 万基础分，恰好再奖励�
   sounds.length = 0;
   addScore(g, threshold - 1);
   assertEqual(g.player.lives, BALANCE.continue.lives, '首阈值前不奖励');
-  assertEqual(sounds.filter(sound => sound === 'extend').length, 0);
+  assertEqual(sounds.filter((sound) => sound === 'extend').length, 0);
   addScore(g, 1);
   assertEqual(g.baseScore, threshold);
   assertEqual(g.extendCount, 1);
   assertEqual(g.player.lives, BALANCE.continue.lives + 1, '重新达到首阈值奖励一残');
-  assertEqual(sounds.filter(sound => sound === 'extend').length, 1);
+  assertEqual(sounds.filter((sound) => sound === 'extend').length, 1);
   addScore(g, 1);
   assertEqual(g.player.lives, BALANCE.continue.lives + 1, '同一阈值不重复奖励');
-  assertEqual(sounds.filter(sound => sound === 'extend').length, 1);
+  assertEqual(sounds.filter((sound) => sound === 'extend').length, 1);
 });
 
 test('续关守卫：practice / nomiss / 次数用尽 / 回放 一律 no-op', () => {
@@ -319,7 +319,7 @@ test('结局对话退出：补交失败留在原弹层，恢复存储后只保�
 
 test('结算退出：补交失败后可以明确放弃，不再重写排行榜', () => withMemoryStorage(async (mem, storage) => {
   let attempts = 0;
-  storage.setItem = key => {
+  storage.setItem = (key) => {
     if (key === STORAGE_KEYS.ranking) attempts++;
     throw new Error('SecurityError');
   };

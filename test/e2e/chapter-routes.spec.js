@@ -94,7 +94,7 @@ for (const retry of [true, false]) {
         write.call(this, key, value);
       };
     });
-    const action = id => page.locator(`#overlay-actions [data-overlay="${id}"]`);
+    const action = (id) => page.locator(`#overlay-actions [data-overlay="${id}"]`);
     await page.keyboard.press('Escape');
     await action('menu').click();
     await action('confirm-yes').click();

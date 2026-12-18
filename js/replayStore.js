@@ -35,12 +35,11 @@ async function withStore(mode, fn) {
   try {
     return await new Promise((resolve, reject) => {
       const tx = db.transaction(STORE, mode);
-      let req;
+      const req = fn(tx.objectStore(STORE));
       const fail = () => reject(tx.error || req?.error || new Error('replay transaction failed'));
       tx.oncomplete = () => resolve(req.result);
       tx.onabort = fail;
       tx.onerror = fail;
-      req = fn(tx.objectStore(STORE));
       req.onerror = fail;
     });
   } finally {
@@ -53,7 +52,7 @@ export function loadReplayIndex() {
   if (!Array.isArray(parsed)) return [];
   return parsed.filter((entry) => entry && typeof entry === 'object'
     && !Array.isArray(entry) && typeof entry.replayId === 'string' && entry.replayId.length > 0
-    && INDEX_SCALAR_FIELDS.every(key => entry[key] === null || typeof entry[key] !== 'object')
+    && INDEX_SCALAR_FIELDS.every((key) => entry[key] === null || typeof entry[key] !== 'object')
     && (entry.letters === undefined || validReplayLetters(entry.letters)));
 }
 
@@ -75,7 +74,7 @@ export async function saveReplay(replay) {
   if (replay.endState) {
     const endState = { ...replay.endState };
     if (endState.stats) endState.stats = { ...endState.stats };
-    if (Array.isArray(endState.letters)) endState.letters = endState.letters.map(entry => ({ ...entry }));
+    if (Array.isArray(endState.letters)) endState.letters = endState.letters.map((entry) => ({ ...entry }));
     replay.endState = endState;
   }
   await putFrame(replay);

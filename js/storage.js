@@ -93,12 +93,12 @@ export function readStoredString(key) {
 
 const unlocked = {
   key: STORAGE_KEYS.unlocked,
-  valid: u => Number.isSafeInteger(u?.stage) && u.stage > 0
+  valid: (u) => Number.isSafeInteger(u?.stage) && u.stage > 0
     && typeof u.routes?.A === 'boolean' && typeof u.routes.B === 'boolean',
 };
 const nomiss = {
   key: STORAGE_KEYS.nomissProgress,
-  valid: p => Number.isSafeInteger(p?.nextChapterId) && p.nextChapterId > 0,
+  valid: (p) => Number.isSafeInteger(p?.nextChapterId) && p.nextChapterId > 0,
 };
 
 function readWithBackup({ key, valid }) {

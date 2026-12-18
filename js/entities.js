@@ -305,7 +305,7 @@ export class Player {
     this.y = LOGICAL_H * 0.82;
   }
 
-  update(dt, input, opts = {}) {
+  update(dt, input, _opts = {}) {
     if (this.arbitration > 0) {
       this.arbitration -= dt;
       return;
@@ -456,7 +456,7 @@ export class Enemy {
     if (this.entering) {
       this.enterT = (this.enterT || 0) + dt;
       const dur = this.enterDur || 0.28;
-      let u = Math.min(1, this.enterT / dur);
+      const u = Math.min(1, this.enterT / dur);
       const e = Enemy._easeInQuint(u);
       const x0 = this.enterFromX ?? this.x;
       const y0 = this.enterFromY ?? this.y;

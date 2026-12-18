@@ -346,14 +346,14 @@ export function disposeEnvironment(renderer) {
     const pm = pmremGeneratorCache.get(renderer);
     pm?.dispose?.();
     pmremGeneratorCache.delete(renderer);
-  } catch (err) {
+  } catch {
     /* ignore */
   }
   for (const rec of ENV_CACHE.values()) {
     try {
       rec.rt?.dispose?.();
       rec.background?.dispose?.();
-    } catch (err) {
+    } catch {
       /* ignore */
     }
   }

@@ -13,8 +13,8 @@
 
 | 项 | 行为 |
 |----|------|
-| 安装 | `npm run hooks:install` → 设置 `core.hooksPath=.githooks`（本地 git 配置，每个工作副本跑一次） |
-| 普通 commit | `js/version.js` 必须已入索引且无未暂存差异；先校验，再将 `VERSION` +1 并入同一次提交；否则拒绝且不改文件 |
+| 安装 | 先 `npm ci` 安装 ESLint 等 devDependencies；再 `npm run hooks:install` → 设置 `core.hooksPath=.githooks`（本地 git 配置，每个工作副本跑一次） |
+| 普通 commit | 依赖已安装时先跑 `npm run lint` 全项目检查，失败则拒绝提交（未装 ESLint 时打印提示并跳过）；通过后校验 `js/version.js` 必须已入索引且无未暂存差异，再将 `VERSION` +1 并入同一次提交；否则拒绝且不改文件 |
 | 跳过 | `git commit --no-verify` |
 | 不 +1 | `amend` / `rebase` / `merge` / `cherry-pick` / `revert` 过程中 |
 | amend 识别 | pre-commit 读父进程命令行（`/proc` 或 `ps`）识别；两者都不可用时按普通提交 +1 |
@@ -41,14 +41,16 @@
 
 | 命令 | 作用 |
 |------|------|
+| `npm run lint` | ESLint 10（flat config：`eslint.config.js`）检查 JS/MJS，再执行注释禁用词检查；任何一项失败即非零退出 |
 | `npm test` | `test/run-tests.mjs`：先执行 Node 语法/相对导入扫描，再优先 Bun 用例；无 Bun 时使用 Node 用例 |
 | `npm run test:unit` | Node 单测/冒烟（`test/run-node.mjs` 加载共用用例与仅 Node 用例，经 `test/assert.js` 桥接 `node:test`） |
 | `npm run test:syntax` | `node --check` 覆盖 `js/` `test/` `functions/` `tools/`，并校验相对 import 目标文件存在 |
 | `npm run test:bun` | 强制 `bun test test/run-bun.test.mjs`，仅执行用例；完整提交前校验使用 `npm test` |
-| `npm run test:e2e` | Playwright e2e（`playwright.config.mjs` + `test/e2e/*.spec.js`；devDependency 仅 `@playwright/test`，不进浏览器产物） |
+| `npm run test:e2e` | Playwright e2e（`playwright.config.mjs` + `test/e2e/*.spec.js`；devDependencies 为 `@playwright/test` 与 ESLint 工具链，不进浏览器产物） |
 | 浏览器 | serve 后打开 `/test/`：`test/index.html` → `run.js` + `cases.js`（仅可跨环境的用例；浏览器另测主模块加载）；`test-results/e2e.json`（生成后）由 `test/e2e-results.js` 展示 |
 
 - `test/cases.js` 注册浏览器/CLI 共用逻辑；`test/cases-node.js` 注册 CLI 宿主专属用例（含文件系统、IndexedDB/DOM 替身、存储写入与章节路线/练习回放）。新增用例按宿主边界选择注册，不能在浏览器替换原生 `window/document/localStorage`。
+- 注释禁用词：`tools/check-comment-words.mjs` 检查 `js/` `test/` `tools/` `functions/` `css/` 与根级代码文件中的 JS/MJS/CSS 注释及 HTML `<!-- -->` 注释，禁用「用户」「实测」「反馈」；字符串、文档与玩家可见文案不在范围内。
 - CLI 不 import Three；`cases-load.js` 仅浏览器动态 import 主模块，`cases-functions.js` / `cases-syntax.js` 仅 CLI。
 - 关卡行为与导航纯函数用例加入共享入口；资源/画布替身、真实结算/回放、生成工具的临时文件夹具加入 CLI 入口。素材管线的快速夹具：`python -B tools/test_tooling.py -v`，不运行完整素材生成或访问玩家存档。
 - E2E：`playwright.config.mjs` 单 worker、隔离 Chromium `--mute-audio`、webServer `npx --yes serve . -l 3000`（复用已有 3000 端口）、JSON reporter 写 `test-results/e2e.json`；spec：`test/e2e/` 下 boot / smoke / menu / game / hud / touch / mobile-landscape / replay / settings / ranking-nomiss / chapter-routes / loading-petals（公共助手 `helpers.js`、`gameApi.js`）。
@@ -60,7 +62,7 @@
 
 | 项 | 契约 |
 |----|------|
-| 工作流 | `.github/workflows/test.yml`：两个 job — `Test`（`npm test` 逻辑，每次 push/PR 都跑）+ `E2E`（`npm ci` + Playwright Chromium，上传 `test-results` Artifact） |
+| 工作流 | `.github/workflows/test.yml`：两个 job — `Test`（`npm ci` + `npm run lint` + `npm test`，每次 push/PR 都跑）+ `E2E`（`npm ci` + Playwright Chromium，上传 `test-results` Artifact） |
 | E2E 范围 | 普通 PR 跑必过子集 `test/e2e/boot.spec.js` + `test/e2e/game.spec.js`；PR 加 `run-e2e` 标签或 `workflow_dispatch` 跑全量 |
 | 合并门禁 | 见 [`CONTRIBUTING.md`](../CONTRIBUTING.md)（required checks：`Test` + `E2E` + `CodeRabbit`）；逻辑加测进 `Test` job，浏览器加测进 E2E |
 | 合入 | 一律功能分支 + PR（见 [`CONTRIBUTING.md`](../CONTRIBUTING.md)），required checks 全绿才合并 |

@@ -43,7 +43,7 @@ test('旧录像索引隔离对象标签与坏 Letter，缺省和标量字段仍�
   const originalStorage = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
   const originalDocument = Object.getOwnPropertyDescriptor(globalThis, 'document');
   const invalidLabels = ['mode', 'playerId', 'difficultyId', 'score', 'date']
-    .flatMap(key => [{}, { toString: null }, [], [{ toString: null }]]
+    .flatMap((key) => [{}, { toString: null }, [], [{ toString: null }]]
       .map((value, i) => ({ replayId: `damaged-${key}-${i}`, [key]: value })));
   const raw = JSON.stringify([
     null, { date: 1 }, { replayId: 'damaged', letters: [null] }, ...invalidLabels,
@@ -66,7 +66,7 @@ test('旧录像索引隔离对象标签与坏 Letter，缺省和标量字段仍�
   const status = node();
   Object.defineProperty(globalThis, 'localStorage', {
     configurable: true,
-    value: { getItem: key => key === STORAGE_KEYS.replayIndex ? raw : null, setItem() { throw Error('只读'); } },
+    value: { getItem: (key) => key === STORAGE_KEYS.replayIndex ? raw : null, setItem() { throw Error('只读'); } },
   });
   Object.defineProperty(globalThis, 'document', {
     configurable: true,
@@ -82,7 +82,7 @@ test('旧录像索引隔离对象标签与坏 Letter，缺省和标量字段仍�
   });
   try {
     const index = loadReplayIndex();
-    assertEqual(index.map(entry => entry.replayId).join(','), 'legacy,unknown,scalar,valid');
+    assertEqual(index.map((entry) => entry.replayId).join(','), 'legacy,unknown,scalar,valid');
     const played = [];
     const screen = Object.assign(Object.create(ReplayScreen.prototype), {
       audio: { sfx() {} },

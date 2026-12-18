@@ -26,12 +26,10 @@ function fnv1a(str) {
   return h >>> 0;
 }
 
-// 实测全部章节 600 帧坐标极值约 x∈[-82, 531]、y∈[-96, 662]；取整屏 2 倍作宽松上限，只拦失控值。
 const X_MIN = -LOGICAL_W * 2;
 const X_MAX = LOGICAL_W * 2;
 const Y_MIN = -LOGICAL_H * 2;
 const Y_MAX = LOGICAL_H * 2;
-// 实测单帧敌机+子弹峰值 3730（第 171 章）；留 2 倍以上余量。
 const MAX_ENTITIES = 8000;
 
 const NUMERIC_FIELDS = [

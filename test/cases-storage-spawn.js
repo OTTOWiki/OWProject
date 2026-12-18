@@ -106,7 +106,6 @@ test('写成功：writeStored 返回 true 且不通知', () => {
   assertEqual(seen.length, 0);
 });
 
-
 test('关键键备份：主键坏 JSON 时不覆盖仍可用的备份，并正常写入新值', () => {
   withStorage({}, (map) => {
     unlockStage(5);
@@ -191,7 +190,7 @@ test('Nomiss 清除：任一键删除失败都返回 false，另一键仍会尝�
     withStorage({}, (map, storage) => {
       saveNomissProgress(3);
       saveNomissProgress(4);
-      storage.removeItem = k => {
+      storage.removeItem = (k) => {
         if (k === failed) throw new Error('SecurityError');
         map.delete(k);
       };

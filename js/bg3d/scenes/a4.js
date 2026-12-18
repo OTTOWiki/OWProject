@@ -377,7 +377,6 @@ function buildLightAir(ctx, boss) {
 
 function buildSurreal(ctx, boss) {
   const K = ctx.K;
-  const { palette } = ctx;
   const coins = boss
     ? [[-15.5, 19.5, -42, 5.2], [18, 24, -62, 4.2], [-22, 9, -56, 3.2]]
     : [[-14.5, 17.5, -46, 4.2], [17.5, 21, -64, 3.4]];

@@ -23,4 +23,5 @@ import './cases-debug-replay.js';
 import './cases-bg-lifecycle.js';
 import './cases-art-remediation.js';
 import './cases-tooling.js';
+import './cases-comment-words.js';
 import './cases-sprites.js';

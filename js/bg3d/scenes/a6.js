@@ -11,7 +11,6 @@ const RUST = 0x8a4a3a;
 const RUST_DEEP = 0x421f16;
 const AMBER = 0xe8cf9a;
 const CREAM = 0xf6e8c8;
-const INK_DEEP = 0x0c0508;
 const FLOOR_Y = -6.2;
 
 function mixHex(a, b, t) {
@@ -190,7 +189,7 @@ function peelingPoster(ctx, { x = 0, y = 0, z = -30, w = 5, h = 7, crop = null, 
   return g;
 }
 
-function wheelLegs(ctx, { x = -14, y = 9, z = -52, r = 10, side = 1 } = {}) {
+function wheelLegs(ctx, { x = -14, y = 9, z = -52, r: _r = 10, side = 1 } = {}) {
   const K = ctx.K;
   for (const s of [-1, 1]) {
     const leg = K.cylinder(0.22, 0.34, 17, 0x4a2a22, { kind: 'rust', seg: 8 });

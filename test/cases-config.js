@@ -59,7 +59,7 @@ test('资源与决死窗在 BALANCE 统一，不按难度配置', () => {
   assert(typeof BALANCE.resource?.midbossDrop === 'boolean', 'midbossDrop 必须为布尔值');
   assert(Number.isFinite(BALANCE.resource?.letterNmnbBombChance)
     && BALANCE.resource.letterNmnbBombChance >= 0 && BALANCE.resource.letterNmnbBombChance <= 1,
-    'letterNmnbBombChance 必须为合法概率');
+  'letterNmnbBombChance 必须为合法概率');
   for (const id of Object.keys(DIFFICULTIES)) {
     const d = DIFFICULTIES[id];
     assert(d.startLives === undefined, `${id} should not set startLives`);

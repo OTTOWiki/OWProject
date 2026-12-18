@@ -185,7 +185,7 @@ export function ground({
 
 export function volumetricBeam({
   x = 0, y = 0, z = -20, length = 26, radius = 3.2, color = 0xffe6b0, opacity = 0.14,
-  tilt = 0, spin = 0, dir = -1,
+  tilt = 0, spin = 0, dir: _dir = -1,
 } = {}) {
   const geo = new THREE.ConeGeometry(radius, length, 24, 1, true);
   const mat = new THREE.ShaderMaterial({
@@ -475,7 +475,7 @@ export function spokedWheel({ x = 0, y = 0, z = -20, r = 6, tube = 0.35, color =
 }
 
 export function ferrisWheel({
-  x = 0, y = 0, z = -30, r = 10, color = 0x5a3a2e, accent = 0xf2a6c0, cabins = 12, glow = 0xffd0e0,
+  x = 0, y = 0, z = -30, r = 10, color = 0x5a3a2e, accent: _accent = 0xf2a6c0, cabins = 12, glow = 0xffd0e0,
 } = {}) {
   const g = new THREE.Group();
   const ring1 = torus(r, 0.22, color, { kind: 'rust', radial: 8, tubular: 64 });

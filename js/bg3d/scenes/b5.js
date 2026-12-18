@@ -1,8 +1,6 @@
 /**
  * 构图：中心留雨巷纵深（低对比），亮招牌/灯笼放两侧与顶部边缘。
  */
-const TAU = Math.PI * 2;
-
 function mixHex(a, b, t) {
   const ar = (a >> 16) & 255; const ag = (a >> 8) & 255; const ab = a & 255;
   const br = (b >> 16) & 255; const bg = (b >> 8) & 255; const bb = b & 255;

@@ -106,8 +106,8 @@ function gameplayState(game) {
     score: [game.score, game.baseScore, game.chapterIndex],
     stats: game.stats,
     edges: game._combatEdges,
-    bullets: game.playerBullets.map(b => [b.type, b.x, b.y, b.vx, b.vy, b.life, b.dead]),
-    items: game.items.map(it => [it.kind, it.x, it.y, it.dead]),
+    bullets: game.playerBullets.map((b) => [b.type, b.x, b.y, b.vx, b.vy, b.life, b.dead]),
+    items: game.items.map((it) => [it.kind, it.x, it.y, it.dead]),
   });
 }
 

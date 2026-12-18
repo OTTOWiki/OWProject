@@ -85,6 +85,19 @@ test('pre-commit：完整暂存后只升一次，索引与工作区一致', () =
   });
 });
 
+test('pre-commit：lint 失败拒绝提交且不升版本', () => {
+  withVersionIndex(({ dir, path, git, working, hook }) => {
+    mkdirSync(join(dir, 'node_modules/eslint/bin'), { recursive: true });
+    writeFileSync(join(dir, 'node_modules/eslint/bin/eslint.js'), 'process.exit(1);\n');
+    writeFileSync(join(dir, 'package.json'), JSON.stringify({ scripts: { lint: 'node -e "process.exit(1)"' } }));
+    git('add', 'js/version.js');
+    const refusal = hook(1);
+    assert(refusal.stderr.includes('lint failed'), refusal.stderr);
+    assertEqual(readFileSync(path, 'utf8'), working);
+    assertEqual(git('show', ':js/version.js'), working);
+  });
+});
+
 test('face-capture：空格路径直接运行未匹配面输出空数组，导入无输出', () => {
   fixture((dir, invoke) => {
     for (const name of ['js', 'test']) symlinkSync(join(root, name), join(dir, name), 'junction');

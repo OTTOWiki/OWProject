@@ -32,7 +32,7 @@ export function nativeActivation(e) {
 
 /** 按钮组中的子按钮共用一个表单行下标。 */
 export function itemIndex(items, target) {
-  return items.findIndex(item => item.el === target || item.el.contains(target));
+  return items.findIndex((item) => item.el === target || item.el.contains(target));
 }
 
 export function focusItem({ el }) {
@@ -232,7 +232,7 @@ export function handleStageGridKey(e, {
   }
   if (isNavPrev(e)) {
     e.preventDefault();
-    let next = index;
+    let next;
     if (onBackBtn) next = Math.max(0, stageCount - 1);
     else next = Math.max(0, index - cols);
     if (next !== index) {

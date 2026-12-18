@@ -147,7 +147,7 @@ export class PlayfieldBackground {
       impl.onContextLost = null;
       impl.onContextRestored = null;
       impl.onError = null;
-      try { impl.dispose?.(); } catch (err) { /* ignore */ }
+      try { impl.dispose?.(); } catch { /* ignore */ }
     }
   }
 

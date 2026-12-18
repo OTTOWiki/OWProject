@@ -1,8 +1,6 @@
 /**
  * 构图：中心是暗绿雾中走廊与祭坛纵深，亮光只在两侧塔窗、瓶光与顶部边缘。
  */
-const TAU = Math.PI * 2;
-
 function mixHex(a, b, t) {
   const ar = (a >> 16) & 255; const ag = (a >> 8) & 255; const ab = a & 255;
   const br = (b >> 16) & 255; const bg = (b >> 8) & 255; const bb = b & 255;

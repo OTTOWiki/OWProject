@@ -33,15 +33,15 @@ export class SettingsForm {
   init() {
     if (this.items.length) return;
     const controls = document.querySelectorAll('#screen-settings input, #screen-settings button');
-    this.items = [...controls].map(el => {
+    this.items = [...controls].map((el) => {
       if (el.tagName === 'BUTTON') return { el, type: el.dataset.bind ? 'keybind' : 'button' };
       const type = el.name === 'fpsLimit' ? 'fps' : el.type;
       return { el, type, wrap: el.closest('.settings-row'), label: document.getElementById(el.id + '-val') };
     });
-    this.fields = this.items.filter(item => item.el.name);
-    const fps = this.fields.find(item => item.type === 'fps').el;
+    this.fields = this.items.filter((item) => item.el.name);
+    const fps = this.fields.find((item) => item.type === 'fps').el;
     this.fps = fps;
-    const op = this.fields.find(item => item.el.name === 'playerBulletOpacity').el;
+    const op = this.fields.find((item) => item.el.name === 'playerBulletOpacity').el;
 
     const opMinPct = Math.round(PLAYER_BULLET_OPACITY_MIN * 100);
     op.min = String(opMinPct);

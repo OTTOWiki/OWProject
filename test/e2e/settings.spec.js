@@ -92,7 +92,7 @@ test('鼠标焦点切到键盘：滑块只调当前行一次，Tab 和 Space 操
   await expect(fps).toHaveValue(String(previous - 5));
   await page.evaluate(() => {
     window.changes = [];
-    document.querySelector('#settings-form').addEventListener('change', e => window.changes.push(e.target.id));
+    document.querySelector('#settings-form').addEventListener('change', (e) => window.changes.push(e.target.id));
   });
   for (const id of ['set-shot-toggle', 'set-mobile-speed-limit']) {
     await page.keyboard.press('Tab');
@@ -126,7 +126,7 @@ test('方向键遍历全部设置，限速后进入改键，焦点按钮只激�
   await page.keyboard.press('Shift+Tab');
   const reset = page.locator('[data-action="settings-reset"]');
   await expect(reset).toHaveClass(/selected/);
-  await reset.evaluate(el => {
+  await reset.evaluate((el) => {
     window.resetCount = 0;
     el.addEventListener('click', () => window.resetCount++);
   });

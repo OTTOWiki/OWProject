@@ -14,7 +14,7 @@ function capture({ segments, band }) {
   const frames = new Map();
   for (const { el, start } of segments) {
     const style = getComputedStyle(el);
-    frames.set(el, Object.fromEntries(Object.keys(start).map(key => [key, style.getPropertyValue(key)])));
+    frames.set(el, Object.fromEntries(Object.keys(start).map((key) => [key, style.getPropertyValue(key)])));
   }
   return { frames, band: frames.get(band), paint: frames.get(band?.firstElementChild) };
 }
@@ -45,7 +45,7 @@ function prepareMotion(transition, snapshot) {
   const sourceBand = from.querySelector('.selection-focus-band');
   const targetBand = to.querySelector('.selection-focus-band');
   if (sourceBand && targetBand) {
-    const geometry = el => {
+    const geometry = (el) => {
       const style = getComputedStyle(el);
       const rect = el.getBoundingClientRect();
       const matrix = new DOMMatrixReadOnly(style.transform);
@@ -146,7 +146,7 @@ export class SelectionMotion {
     const returning = motion.destination === motion.toName;
     motion.destination = returning ? motion.fromName : motion.toName;
     motion.direction *= -1;
-    motion.animations.forEach(animation => animation.cancel());
+    motion.animations.forEach((animation) => animation.cancel());
     motion.animations = motion.segments.map(({ el, start, end }) =>
       el.animate([frames.get(el), returning ? start : end], travel));
   }
@@ -214,7 +214,7 @@ export class SelectionMotion {
       // 每次反向都替换整组动画。等待旧组的 continuation 不能提交新组。
       for (;;) {
         const animations = motion.animations;
-        await Promise.allSettled(animations.map(animation => animation.finished));
+        await Promise.allSettled(animations.map((animation) => animation.finished));
         if (this.current !== motion) return;
         if (animations === motion.animations) break;
       }

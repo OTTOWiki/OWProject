@@ -12,7 +12,6 @@ const BOSS_B5 = {
   color: '#fb923c', color2: '#fdba74', label: '棍电噢哆', enterY: 95,
 };
 
-
 export function chapter_gundian_1(g) {
   pushBossRef(g, { ...BOSS_B5, y: 95, enterY: 95, hp: 3200 }, (en, d, game) => {
     timer(en, 'a', 0.25, d, () => {

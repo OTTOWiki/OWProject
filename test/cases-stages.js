@@ -159,7 +159,6 @@ test('章节 bg 或 bgModeFor 结果在统一 BG mode 表内', () => {
   }
 });
 
-
 test('故事图：routeCheck 后存在 A4/B4/patrol；patrol 后有 A/B 可选章', () => {
   const list = buildChapterList();
   const keys = new Set(list.map((c) => String(c.stageKey)));
@@ -446,7 +445,6 @@ test('B5 #97：补位机朝场内、ring 实发 8 发、主敌不上飘（#30/#3
   const dots = g.enemyBullets.slice(before).filter((b) => b.type === 'dot');
   assertEqual(dots.length, 8, 'ring 应发 8 发 dot（对象当发数 → NaN → 0 发）');
 });
-
 
 /** 供「章节脚本异常」用例使用的最小 startChapter 环境（无 DOM / Audio） */
 function makeStartChapterGame(ch) {
