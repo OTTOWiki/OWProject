@@ -137,7 +137,8 @@ export function letterChapter(face, row) {
  * @param {{ interval?: number, maxWaves?: number, onWave?: (g: object, wave: number) => void, continuous?: (g: object, dt: number, beat: number) => void }} opts
  */
 export function installMidWave(g, opts) {
-  const { interval = 1, maxWaves = 0, onWave, continuous } = opts;
+  const { interval = 1, onWave, continuous } = opts;
+  const maxWaves = Math.round((opts.maxWaves ?? 0) * (g.chapterTimeMul ?? 1));
   const hasWaves = typeof onWave === 'function' && maxWaves > 0;
   let elapsed = 0;
   let beat = 0;

@@ -6,6 +6,7 @@ import { buildChapterList } from '../js/stages/index.js';
 import { withSeededRng, createRng } from '../js/rng.js';
 import { LOGICAL_W, LOGICAL_H } from '../js/config.js';
 import { createMockGame } from './mockGame.js';
+import { applyChapterScale } from '../js/spawnScale.js';
 import { test, assert } from './assert.js';
 
 const FRAMES = 600;
@@ -59,6 +60,7 @@ function checkEntity(e, tag, violations) {
 function simulateChapter(ch) {
   const violations = [];
   const g = createMockGame();
+  applyChapterScale(g, ch);
   const hash = withSeededRng(() => {
     const events = [];
     const spawnEnemy = g.spawnEnemy.bind(g);

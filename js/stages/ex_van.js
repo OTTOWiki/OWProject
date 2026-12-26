@@ -36,6 +36,13 @@ const LETTER_DEFS = [
 
 const MID_COUNT = 62;
 const COLS = [C.red, C.gold, C.violet, C.cyan, C.blue, C.orange, C.pink, C.white, C.green];
+const opening = { bulletMul: 30, fireRateMul: 2.5, bulletSpeedMul: 1.5, timeMul: 1.5 };
+const MID_TUNING = {
+  129: opening,
+  130: opening,
+  131: { bulletMul: 10 },
+  132: { fireRateMul: 1.5, bulletSpeedMul: 0.75, duration: exDur(24) * 2 },
+};
 
 const mids = [];
 for (let i = 0; i < MID_COUNT; i++) {
@@ -47,6 +54,7 @@ for (let i = 0; i < MID_COUNT; i++) {
     kind: 'mid',
     unstable: true,
     duration: exDur(24),
+    ...MID_TUNING[id],
     dialogue: i === 0 ? 'ex_open' : undefined,
     build: ((idx) => (g) => buildExMid(g, idx))(i),
   });

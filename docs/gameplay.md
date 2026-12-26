@@ -30,6 +30,18 @@
 | 缩放字段 | 难度只缩 `bulletSpeed` / `fireInterval` / `spawnMul` / `bulletCount` / `grazeMul` / `scoreMul`；残机/Bomb/决死窗/资源掉落全难度共用 `BALANCE` |
 | 资源与敌血 | Extend/掉落见 `BALANCE.resource`；基础敌血由章节配置，同一配置不随难度变化（`Game.start` 固定 `enemyHpMul=1`）；敌机开火间隔按难度缩放 |
 
+## 章节倍率与 EX 开场
+
+章节倍率缺省为 1。发数按难度 `bulletCount × bulletMul` 缩放后做弹型的奇偶修正，敌弹速度乘 `bulletSpeed × bulletSpeedMul`，敌机开火间隔乘 `fireInterval ÷ fireRateMul`。刷怪间隔仍由 `spawnMul` 控制。`timeMul` 乘在 `duration` 上限、Letter 时限及 `installMidWave` 波次上限上，后两项四舍五入。清完末波可提前结束；纯辅压按时限结束。
+
+| 章节 | 道中规则 |
+|---|---|
+| #129–130 | 发数倍率 30，开火频率 ×2.5，弹速 ×1.5，章时 ×1.5（上限 18 秒、最多 11 波） |
+| #131 | 双侧敌机发数倍率 10 |
+| #132 | 上限 24 秒；单波两行五列直接驻留上半场，不可击破；开火频率 ×1.5，弹速 ×0.75，每次环弹起始角独立偏移 ±0.8 弧度 |
+| #133 | 竖落辅压与不可击破的移动敌机并存，敌机出屏离场 |
+| #134 | 十字落每波整体向右偏移 [0, 1) 个列距，各列独立抖动 ±0.35 个列距 |
+
 ## 弹种
 
 | 类型 | 判定半径 `r` | 绘制尺寸 `w×h` | 备注 |

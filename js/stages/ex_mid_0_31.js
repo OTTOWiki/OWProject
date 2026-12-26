@@ -47,10 +47,14 @@ export function mid_dualFlank(g) {
 export function mid_hoverRing(g) {
   installMidWave(g, {
     interval: SI(1.35),
-    maxWaves: 4,
-    onWave: (g, wave) => {
-      const x = 90 + ((wave - 1) % 3) * 130;
-      spawnArch(g, 'ringGold', { x });
+    maxWaves: 1,
+    onWave: (g) => {
+      for (const y of [90, 180]) {
+        for (let x = 45; x < LOGICAL_W; x += 90) {
+          const e = spawnArch(g, 'ringGold', { x, y, vy: 0, skipEnter: true });
+          e.invuln = Infinity;
+        }
+      }
     },
   });
 }
@@ -67,8 +71,8 @@ export function mid_rainSparse(g) {
         spawnGravityRain(g, 2, 'rice', C.violet, exSp(1.7));
       }
     },
-    onWave: (g, _wave) => {
-      spawnArch(g, 'aimCyan', {
+    onWave: (g) => {
+      const e = spawnArch(g, 'aimCyan', {
         x: 60 + Math.random() * (LOGICAL_W - 120), hp: exHp(34), color: C.violet, vy: 1.0,
         fire(en, d, game) {
           timer(en, 's', exFire(1.15), d, () => {
@@ -78,6 +82,7 @@ export function mid_rainSparse(g) {
           });
         },
       });
+      e.invuln = Infinity;
     },
   });
 }
@@ -99,6 +104,8 @@ export function mid_crossLanes(g) {
         color: phase % 2 ? C.cyan : C.blue,
         lanes: 6,
         evenOffset: true,
+        phase: Math.random(),
+        jitter: 0.35,
       });
     },
   });

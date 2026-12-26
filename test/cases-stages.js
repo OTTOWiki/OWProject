@@ -11,9 +11,10 @@ import {
 import { MID_PATTERNS, buildExMid } from '../js/stages/ex_mid.js';
 import { asStageContext } from '../js/stages/stageContext.js';
 import { evaluateChapterEnd, chapterEndSnapFromGame } from '../js/chapterEnd.js';
-import { LOGICAL_W } from '../js/config.js';
+import { DIFFICULTIES, LOGICAL_W, LOGICAL_H } from '../js/config.js';
+import { createRng, withSeededRng } from '../js/rng.js';
 import { startChapter } from '../js/chapterFlow.js';
-import { test, assert, assertEqual, assertThrows } from './assert.js';
+import { test, assert, assertClose, assertEqual, assertThrows } from './assert.js';
 import { ARCHETYPES, spawnArch } from '../js/stages/archetypes.js';
 import { createMockGame } from './mockGame.js';
 import {
@@ -515,7 +516,7 @@ test('startChapter：末波后完整间隔才耗尽；刷怪和开火时钟独�
   const ch = { ...buildChapterList().find((c) => c.id === 1), unstable: false, duration: 30 };
   const g = makeStartChapterGame(ch);
   g.spawnMul = 2;
-  g.fireIntervalMul = 0.5;
+  g.diff = { fireInterval: 0.5 };
   startChapter(g);
   assertEqual(g.waveFn(0.9), false);
   assertEqual(g.enemies.length, 0);
@@ -538,6 +539,104 @@ test('startChapter：末波后完整间隔才耗尽；刷怪和开火时钟独�
   assertEqual(g.wavesExhausted, false);
   assertEqual(g.waveFn(0.9), false);
   assertEqual(g.enemies.length, 0);
+});
+
+test('进章按难度叠加章节倍率，重开不累乘，换章恢复难度值', () => {
+  const chapters = buildChapterList();
+  for (const id of [129, 130, 131]) {
+    const tuned = chapters.find((c) => c.id === id);
+    const { bulletMul: _count, fireRateMul: _rate, bulletSpeedMul: _speed, timeMul: _time, ...base } = tuned;
+    const g = makeStartChapterGame(tuned);
+    g.lastStageKey = 'EX';
+    g.diff = DIFFICULTIES.hard;
+    g.spawnMul = g.diff.spawnMul;
+    function run(ch) {
+      g.chapters[0] = ch;
+      startChapter(g);
+      for (let i = 0; i < 100 && !g.wavesExhausted; i++) g.waveFn(1);
+      assert(g.wavesExhausted);
+      const enemy = g.enemies[0];
+      enemy.script(enemy, 1 / 60, g);
+      return {
+        enemies: g.enemies.length, interval: enemy.timers.s, count: g.enemyBullets.length,
+        speed: g.enemyBullets[0].speed, duration: chapterEndSnapFromGame(g, ch).duration,
+      };
+    }
+    const normal = run(base);
+    const scaled = run(tuned);
+    assert(scaled.count > normal.count);
+    assertEqual(g.bulletCountMul, g.diff.bulletCount * tuned.bulletMul);
+    if (id !== 131) {
+      assertClose(scaled.speed, normal.speed * tuned.bulletSpeedMul);
+      assertClose(scaled.interval, normal.interval / tuned.fireRateMul);
+      assertEqual(scaled.enemies, Math.round(normal.enemies * tuned.timeMul));
+      assertClose(scaled.duration, normal.duration * tuned.timeMul);
+    }
+    assertEqual(JSON.stringify(run(tuned)), JSON.stringify(scaled));
+    assertEqual(JSON.stringify(run(base)), JSON.stringify(normal));
+    assertEqual(g.fireIntervalMul, g.diff.fireInterval);
+    assertEqual(g.bulletSpeedMul, g.diff.bulletSpeed);
+    assertEqual(g.bulletCountMul, g.diff.bulletCount);
+    assertEqual(g.chapterTimeMul, 1);
+  }
+});
+
+test('Letter 进章按章时倍率取整，重开时限完整恢复', () => {
+  const letter = buildChapterList().find((c) => c.letterTime > 0);
+  const ch = { ...letter, timeMul: 1.37 };
+  const g = makeStartChapterGame(ch);
+  g.replaying = true;
+  startChapter(g);
+  assertEqual(g.letterTimeMax, Math.round(ch.letterTime * ch.timeMul));
+  g.letterTimeLeft = 0;
+  startChapter(g);
+  assertEqual(g.letterTimeLeft, g.letterTimeMax);
+});
+
+test('EX 环阵与竖落敌机结束入场后仍不可击破；环阵同屏驻留到时限', () => {
+  for (const id of [132, 133]) {
+    const ch = buildChapterList().find((c) => c.id === id);
+    const g = makeStartChapterGame(ch);
+    g.lastStageKey = 'EX';
+    startChapter(g);
+    g.tickWaves(120);
+    assert(g.enemies.length > 0);
+    const positions = g.enemies.map((e) => [e.x, e.y]);
+    for (const e of g.enemies) {
+      if (id === 132) assert(!e.isSpawning && e.y > 0 && e.y < LOGICAL_H / 2);
+      for (let i = 0; i < 60; i++) e.update(1 / 60, g);
+      assert(!e.isSpawning);
+      e.hurt(e.maxHp * 2);
+      assert(!e.dead && e.hp === e.maxHp);
+    }
+    if (id === 132) {
+      const rows = new Set(g.enemies.map((e) => e.y));
+      const cols = new Set(g.enemies.map((e) => e.x));
+      assert(rows.size > 1 && cols.size > 1 && rows.size * cols.size === g.enemies.length);
+      const angles = new Set(g.enemyBullets.map((b) => b.angle));
+      assert(angles.size > g.enemyBullets.length / g.enemies.length, '各环不能同步起射');
+      g.tickWaves(360);
+      assert(g.wavesExhausted);
+      assertEqual(JSON.stringify(g.enemies.map((e) => [e.x, e.y])), JSON.stringify(positions));
+      assertEqual(evaluateChapterEnd(chapterEndSnapFromGame(g, ch)), null);
+      g.chapterTime = ch.duration;
+      assertEqual(evaluateChapterEnd(chapterEndSnapFromGame(g, ch))?.reason, 'durationOk');
+    }
+  }
+});
+
+test('EX 通道标签：相邻两波十字落不共用固定列或等距平移，纯辅压不提前耗尽', () => {
+  const g = createMockGame();
+  buildChapterList().find((ch) => ch.id === 134).build(g);
+  withSeededRng(() => {
+    assertEqual(g.waveFn(1), false);
+    const n = g.enemyBullets.length;
+    assert(n > 1);
+    assertEqual(g.waveFn(1), false);
+    const offsets = g.enemyBullets.slice(n).map((b, i) => b.x - g.enemyBullets[i].x);
+    assertEqual(offsets.length, n);
+    assert(offsets.some((x) => Math.abs(x - offsets[0]) > 1e-6));
+  }, createRng(134));
 });
 
 test('archetypes：spawnArch 生成 mob、挂 script 并按 timer 开火', () => {

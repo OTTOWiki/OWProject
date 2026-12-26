@@ -7,6 +7,7 @@ import {
 } from './config.js';
 import { stageIntroFor } from './stages/index.js';
 import { chapterStageLabel } from './chapterLabel.js';
+import { applyChapterScale } from './spawnScale.js';
 import { letterProgressFor } from './chapterProgress.js';
 import { getEndingDialogue } from './dialogue.js';
 import { saveHiscore, unlockStage, unlockRoute, saveNomissProgress, recordLetterTry, rollbackLetterTry, recordLetterCapture, loadLetterRate, letterRateText, savePracticeBest } from './storage.js';
@@ -94,6 +95,7 @@ export function startChapter(game) {
   game.furthestChapterId = Math.max(game.furthestChapterId || 0, ch.id);
 
   softClearForNextChapter(game, { convert: false });
+  applyChapterScale(game, ch);
 
   game.waveFn = null;
   game.wavesExhausted = false;
@@ -146,7 +148,7 @@ export function startChapter(game) {
     saveNomissProgress(ch.id);
   }
 
-  game.letterTimeMax = ch.letterTime || 0;
+  game.letterTimeMax = Math.round((ch.letterTime || 0) * game.chapterTimeMul);
   game.letterTimeLeft = game.letterTimeMax;
   if (game.letterTimeMax > 0 && !game.replaying) {
     recordLetterTry(ch.id);

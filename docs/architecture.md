@@ -122,7 +122,9 @@ docs/                       # 文档索引、现行契约、归档（非运行�
 
 编号约定：章节 id 共 **1–128**（1–22 主线、23–24 巡查、25–128 A/B），**EX 自 129**；用户任务里的 `#N` 默认指章节 id，issue/PR 引用用链接。
 
-章节字段：`id, name, stage, stageKey, kind, music, bg, duration?, unstable?, dialogue?, letter?, letterTime?, onClear?('routeCheck'|'routeSelect'), winDialogue?, loseDialogue?, ending?('A'|'B'|'EX'), build(g)`；`kind`: `mid` | `midboss` | `boss`。
+章节字段：`id, name, stage, stageKey, kind, music, bg, duration?, bulletMul?, fireRateMul?, bulletSpeedMul?, timeMul?, unstable?, dialogue?, letter?, letterTime?, onClear?('routeCheck'|'routeSelect'), winDialogue?, loseDialogue?, ending?('A'|'B'|'EX'), build(g)`；`kind`: `mid` | `midboss` | `boss`。
+
+`startChapter` 在构建章节前通过 `spawnScale.js` 从本局难度和章节参数重算发数、开火间隔、敌弹速度与章时倍率；重开不累乘，跨章不继承。`installMidWave` 按章时倍率确定波次上限，末波后再过一个完整间隔才报告耗尽。时限判定与缩放口径见 [玩法契约](./gameplay.md)。
 
 ## 存档（localStorage）
 
