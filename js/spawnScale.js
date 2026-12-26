@@ -1,6 +1,14 @@
 /**
- * 难度缩放（纯函数）：供 Game.spawnEnemy / spawnBullet 与测试共用。
+ * 进章时合成倍率，生成敌机与敌弹时各应用一次。
  */
+export function applyChapterScale(game, ch) {
+  // 重开和跨章都从本局难度重算，不在上一章的结果上累乘。
+  const diff = game.diff;
+  game.bulletCountMul = (diff?.bulletCount ?? 1) * (ch.bulletMul ?? 1);
+  game.fireIntervalMul = (diff?.fireInterval ?? 1) / (ch.fireRateMul ?? 1);
+  game.bulletSpeedMul = (diff?.bulletSpeed ?? 1) * (ch.bulletSpeedMul ?? 1);
+  game.chapterTimeMul = ch.timeMul ?? 1;
+}
 
 /** @param {object} e */
 export function applyEnemyDifficulty(e, enemyHpMul = 1, fireIntervalMul = 1) {

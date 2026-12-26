@@ -106,7 +106,7 @@ export function chapterEndSnapFromGame(game, ch, opts = {}) {
     chapterDone: !!game.chapterDone,
     letterTimeMax: game.letterTimeMax || 0,
     letterTimeLeft: game.letterTimeLeft || 0,
-    duration: ch?.duration,
+    duration: ch?.duration == null ? undefined : ch.duration * (ch.timeMul ?? 1),
     chapterTime: game.chapterTime || 0,
     hasBossRef: !!boss,
     bossRefDead: !!(boss && boss.dead),

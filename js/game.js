@@ -286,10 +286,7 @@ export class Game {
     this.diffScoreMul = this.diff.scoreMul;
     this.grazeMul = this.diff.grazeMul;
     this.enemyHpMul = 1;
-    this.bulletSpeedMul = this.diff.bulletSpeed;
-    this.fireIntervalMul = this.diff.fireInterval;
     this.spawnMul = this.diff.spawnMul;
-    this.bulletCountMul = this.diff.bulletCount ?? 1;
 
     this.score = 0;
     this.baseScore = 0;

@@ -142,7 +142,8 @@ export const ARCHETYPES = {
     },
     fire(en, d, game) {
       timer(en, 'r', exFire(1.5), d, () => {
-        spawnRingAt(game, en.x, en.y, exN(12), exSp(1.85), 'talisman', en.color, en.age);
+        const angle = en.age + (Math.random() * 2 - 1) * 0.8;
+        spawnRingAt(game, en.x, en.y, exN(12), exSp(1.85), 'talisman', en.color, angle);
       });
     },
   },
@@ -687,10 +688,10 @@ export const ARCHETYPES = {
  * 按原型生成道中敌机。章节可独立覆盖移动和开火。
  * @param {object} g
  * @param {keyof typeof ARCHETYPES} id
- * @param {{ x: number, y?: number, fire?: Function, tick?: Function, [k: string]: unknown }} opts
+ * @param {{ x: number, y?: number, skipEnter?: boolean, fire?: Function, tick?: Function, [k: string]: unknown }} opts
  */
 export function spawnArch(g, id, {
-  x, y = -18, color, hp, vx, vy, data, fire: fireOverride, tick: tickOverride,
+  x, y = -18, color, hp, vx, vy, data, fire: fireOverride, tick: tickOverride, skipEnter = false,
 } = {}) {
   const a = ARCHETYPES[id];
   if (!a) throw new Error(`unknown archetype: ${id}`);
@@ -703,6 +704,13 @@ export function spawnArch(g, id, {
     : mob(x, y, hp ?? a.hp(g), c);
   e.vx = vx ?? a.vx ?? 0;
   e.vy = vy ?? a.vy;
+  if (skipEnter) {
+    // 先按普通敌机生成入场轨迹，保持后续环弹使用同一段种子序列。
+    e.entering = false;
+    e.x = x;
+    e.y = e.enterY = y;
+    e.invuln = 0;
+  }
   if (data) e.data = { ...e.data, ...data };
   const fire = fireOverride ?? a.fire;
   const tick = tickOverride ?? a.tick;
