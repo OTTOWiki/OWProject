@@ -96,6 +96,8 @@ test('巡查塔内外光束每步更新一次，换场后旧光束停止；21 �
       if (mode === 'patrol') continue;
       stage.setMode(mode, { transition: false });
       assert(stage.sceneReady && stage.root.children.some((node) => node.material), mode);
+      assertEqual(stage.scene.backgroundIntensity, stage.palette.print.skyIntensity, `${mode}: 天光强度`);
+      assertEqual(stage._compositeMat.uniforms.uExposure.value, stage.palette.print.exposure, `${mode}: 全幅曝光`);
       const envIntensity = stage.scene.environmentIntensity;
       assert(Number.isFinite(envIntensity) && envIntensity >= 0 && envIntensity <= 10,
         `${mode}: environmentIntensity 必须为合理有限值`);
@@ -104,6 +106,38 @@ test('巡查塔内外光束每步更新一次，换场后旧光束停止；21 �
     for (const times of writes.values()) assertEqual(times.length, 2, '旧光束不能继续更新');
     assertEqual(iris.disposals, 1);
     assertEqual(host.environmentMaps[0].disposals, 1, '淘汰的环境 RT 要释放');
+  } finally {
+    stage.dispose();
+  }
+}));
+
+test('场景时钟独立，动画读取本帧镜头，跨场不继承上一关参数', () => withBackgroundHost(() => {
+  const stage = new PlayfieldStage3D(fakeCanvas());
+  try {
+    stage.setMode('s1_mid', { transition: false });
+    stage.update(9);
+    assert(stage.specials.water[0].material.normalMap.offset.x > 0);
+    stage.setMode('a5_mid', { transition: false });
+    assertEqual(stage.specials.water[0].material.normalMap.offset.x, 0);
+    assertEqual(stage._compositeMat.uniforms.uTime.value, 0);
+    const initial = stage._motion.director.sample({ u: 0, t: 0, boss: false, stage: stage.stage, palette: stage.palette });
+    assertEqual(stage.camera.position.x, initial.x);
+    assertEqual(stage.camera.fov, initial.fov);
+    const frames = [];
+    stage._makeCtx().updater((dt, t) => frames.push([t, stage.camera.position.x, stage.camera.position.z]));
+    for (const dt of [0, 0.25, 0.75]) {
+      stage.update(dt);
+      const [time, x, z] = frames.at(-1);
+      assertEqual(time, stage._motion.t);
+      assertEqual(x, stage.camera.position.x);
+      assertEqual(z, stage.camera.position.z);
+    }
+    assertEqual(frames[0][0], 0);
+    stage.setMode('a5_mid', { transition: false });
+    assertEqual(stage.t, 1, '同场续章不能重启时钟');
+    const uniforms = stage._compositeMat.uniforms;
+    assertEqual(uniforms.uExposure.value, stage.palette.print.exposure);
+    assertEqual(uniforms.uCA.value, stage.palette.print.aberration);
   } finally {
     stage.dispose();
   }
@@ -200,3 +234,37 @@ test('预载部分失败：拒绝启动、残缺通道和未到裁片不可用�
     owner.dispose();
   }
 }, { preload: false }));
+
+test('道中镜头跨章连续，中 Boss 放缓，击破后恢复穿越，暂停不漂移', () => withBackgroundHost(() => {
+  const stage = new PlayfieldStage3D(fakeCanvas());
+  try {
+    const enter = (phase) => {
+      const z = stage.camera.position.z;
+      const t = stage.t;
+      stage.setMode('s3_mid', { transition: false, phase });
+      stage.update(0);
+      assertEqual(stage.t, t);
+      assertEqual(stage.camera.position.z, z);
+    };
+    const advance = () => {
+      const z = stage.camera.position.z;
+      for (let i = 0; i < 480; i++) stage.update(1 / 60);
+      return z - stage.camera.position.z;
+    };
+    stage.setMode('s3_mid', { transition: false, phase: 'mid' });
+    stage.update(stage._motion.dur);
+    const travel = advance();
+    enter('midboss');
+    const duel = advance();
+    assert(duel > 0 && duel < travel, '中 Boss 应收稳且仍在向前');
+    enter('pursuit');
+    assert(advance() > duel, '道中后半应重新起速');
+    enter('approach');
+    assert(advance() > 0);
+    stage.setMode('s3_boss', { transition: false, phase: 'boss' });
+    assertEqual(stage._motion.t, 0);
+    assertEqual(stage.t, 0);
+  } finally {
+    stage.dispose();
+  }
+}));

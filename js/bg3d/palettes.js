@@ -1,8 +1,13 @@
 /**
  * 纯数据、无 import，Node 可直接加载。
  */
+export const PRINT_DEFAULTS = {
+  exposure: 0.5, skyIntensity: 0.35, contrast: 1, vignette: 0.38, grain: 0.014, aberration: 0.0008,
+};
+
 export const STAGE_PALETTES = {
   s1: {
+    print: { exposure: 0.42, skyIntensity: 0.25, grain: 0.018 },
     sky: ['#06120c', '#122a1c'],
     ink: '#040a07',
     accent: '#7ee2a8',
@@ -11,6 +16,7 @@ export const STAGE_PALETTES = {
     glow: '#cfd8c0',
     fog: '#8fbfa0',
     boss: {
+      print: { exposure: 0.25 },
       sky: ['#160a12', '#301226'],
       ink: '#0a0407',
       accent: '#f9a8d4',
@@ -20,6 +26,7 @@ export const STAGE_PALETTES = {
     },
   },
   s2: {
+    print: { exposure: 0.41, skyIntensity: 0.22, contrast: 1.09, grain: 0.01 },
     sky: ['#050e1c', '#0f2d45'],
     ink: '#030810',
     accent: '#7cc7f0',
@@ -28,6 +35,7 @@ export const STAGE_PALETTES = {
     glow: '#bfe6ff',
     fog: '#8fb6cc',
     boss: {
+      print: { exposure: 0.36, skyIntensity: 0.25 },
       sky: ['#081726', '#123e5c'],
       ink: '#040b14',
       accent: '#9fd8ff',
@@ -37,6 +45,7 @@ export const STAGE_PALETTES = {
     },
   },
   s3: {
+    print: { exposure: 0.43, skyIntensity: 0.24, vignette: 0.32, aberration: 0.0012 },
     sky: ['#0b0f14', '#1c2230'],
     ink: '#06070a',
     accent: '#8aa0b5',
@@ -45,6 +54,7 @@ export const STAGE_PALETTES = {
     glow: '#e8c06a',
     fog: '#7e8a99',
     boss: {
+      print: { exposure: 0.34 },
       sky: ['#120d12', '#2c1c22'],
       ink: '#070408',
       accent: '#a8c0d8',
@@ -54,6 +64,7 @@ export const STAGE_PALETTES = {
     },
   },
   patrol: {
+    print: { exposure: 0.53, contrast: 1.12, vignette: 0.48, grain: 0.022 },
     sky: ['#170406', '#3a0810'],
     ink: '#080203',
     accent: '#ff3b4e',
@@ -63,6 +74,7 @@ export const STAGE_PALETTES = {
     fog: '#b86a70',
   },
   a4: {
+    print: { exposure: 0.78, contrast: 1.06 },
     sky: ['#1a1206', '#3a2a0c'],
     ink: '#0c0803',
     accent: '#e3b64d',
@@ -71,6 +83,7 @@ export const STAGE_PALETTES = {
     glow: '#ffdf9a',
     fog: '#b89a5a',
     boss: {
+      print: { exposure: 0.41 },
       sky: ['#241406', '#4a2a0a'],
       ink: '#0e0802',
       accent: '#ffcf66',
@@ -80,6 +93,7 @@ export const STAGE_PALETTES = {
     },
   },
   a5: {
+    print: { exposure: 0.34, skyIntensity: 0.42, contrast: 0.96, aberration: 0.0005 },
     sky: ['#0a1626', '#2a0f1e'],
     ink: '#05070c',
     accent: '#6f9fd8',
@@ -88,6 +102,7 @@ export const STAGE_PALETTES = {
     glow: '#b8d0f0',
     fog: '#8a90b0',
     boss: {
+      print: { exposure: 0.41 },
       sky: ['#0e1a30', '#341226'],
       ink: '#06060e',
       accent: '#8fc0ff',
@@ -97,6 +112,7 @@ export const STAGE_PALETTES = {
     },
   },
   a6: {
+    print: { grain: 0.019, vignette: 0.35 },
     sky: ['#1e0e16', '#3a1c26'],
     ink: '#0c0508',
     accent: '#f2a6c0',
@@ -105,6 +121,7 @@ export const STAGE_PALETTES = {
     glow: '#e8cf9a',
     fog: '#c090a0',
     boss: {
+      print: { exposure: 0.3 },
       sky: ['#2a0e18', '#4a1c2a'],
       ink: '#100508',
       accent: '#ffb8d0',
@@ -114,6 +131,7 @@ export const STAGE_PALETTES = {
     },
   },
   b4: {
+    print: { exposure: 0.59, contrast: 1.1, vignette: 0.5 },
     sky: ['#140406', '#380810'],
     ink: '#070103',
     accent: '#c0263a',
@@ -122,6 +140,7 @@ export const STAGE_PALETTES = {
     glow: '#ff8a5a',
     fog: '#a05a62',
     boss: {
+      print: { exposure: 0.45 },
       sky: ['#1c0408', '#480a12'],
       ink: '#0a0103',
       accent: '#ff2f45',
@@ -131,6 +150,7 @@ export const STAGE_PALETTES = {
     },
   },
   b5: {
+    print: { exposure: 0.81, aberration: 0.0012 },
     sky: ['#0a1020', '#1e1826'],
     ink: '#04060c',
     accent: '#ff8a3d',
@@ -139,6 +159,7 @@ export const STAGE_PALETTES = {
     glow: '#ffc78a',
     fog: '#8a7a7a',
     boss: {
+      print: { exposure: 0.72 },
       sky: ['#0c1226', '#241a30'],
       ink: '#05060e',
       accent: '#ffa050',
@@ -148,23 +169,26 @@ export const STAGE_PALETTES = {
     },
   },
   b6: {
-    sky: ['#0a1006', '#1a2a08'],
+    print: { exposure: 0.78, skyIntensity: 0.76, contrast: 1.04, vignette: 0.44 },
+    sky: ['#10161c', '#182627'],
     ink: '#040702',
     accent: '#7fb52e',
     accent2: '#cfe8a0',
     seal: '#6a5a30',
     glow: '#b8e060',
-    fog: '#8aa05a',
+    fog: '#465451',
     boss: {
-      sky: ['#0e1604', '#24380a'],
+      print: { exposure: 0.47 },
+      sky: ['#171019', '#30232b'],
       ink: '#050802',
       accent: '#a0e030',
       accent2: '#f0ffc0',
       glow: '#d0ff80',
-      fog: '#a0c060',
+      fog: '#674b4d',
     },
   },
   ex: {
+    print: { exposure: 0.79, skyIntensity: 0.46, contrast: 1.08, grain: 0.01, aberration: 0.0016 },
     sky: ['#0a040c', '#2a0a2e'],
     ink: '#05020a',
     accent: '#d94fd0',
@@ -173,6 +197,7 @@ export const STAGE_PALETTES = {
     glow: '#f0a0ff',
     fog: '#a06aa0',
     boss: {
+      print: { exposure: 0.48 },
       sky: ['#10040e', '#3a0c34'],
       ink: '#06020a',
       accent: '#ff5ad0',

@@ -1,16 +1,7 @@
 /**
- * 构图：中心 60% 留给暗色卷轴与海面；双涡、浮岛、巨月全部压在两侧与上缘。
+ * 道中：双镜各映一幅署名卷，失印的一面只剩剥痕。Boss：巨印落下，另一面镜子震碎。
  */
-import { addFogBillboards } from './_atmo.js';
-
 const BLUE = 0x6f9fd8;
-const BLUE_HOT = 0xb8d8ff;
-const BLUE_DEEP = 0x1e3a66;
-const PINK = 0xe89ab8;
-const PINK_HOT = 0xffc4dc;
-const PINK_DEEP = 0x6a2a44;
-const CREAM = 0xf2e8ec;
-const FLOOR_Y = -5.6;
 
 function mixHex(a, b, t) {
   const ar = (a >> 16) & 255; const ag = (a >> 8) & 255; const ab = a & 255;
@@ -20,394 +11,294 @@ function mixHex(a, b, t) {
     | Math.round(ab + (bb - ab) * t);
 }
 
-function glowBall(ctx, { x = 0, y = 0, z = -20, r = 0.3, color = CREAM, intensity = 2.4, opacity = 1 } = {}) {
-  const mat = ctx.K.emissive(color, intensity);
-  if (opacity < 1) { mat.transparent = true; mat.opacity = opacity; }
-  const m = new ctx.THREE.Mesh(new ctx.THREE.SphereGeometry(r, 12, 8), mat);
-  m.position.set(x, y, z);
-  m.userData.baseEmissive = intensity;
-  ctx.add(m);
-  return m;
-}
-
-function floorGlow(ctx, { x = 0, z = -20, color = BLUE, w = 6, d = 20, opacity = 0.05, y = FLOOR_Y + 0.06 } = {}) {
-  const m = new ctx.THREE.Mesh(
-    new ctx.THREE.PlaneGeometry(w, d),
-    ctx.K.basic(color, {
-      transparent: true, opacity, depthWrite: false,
-      blending: ctx.THREE.AdditiveBlending, side: ctx.THREE.DoubleSide, fog: true,
-    }),
-  );
-  m.rotation.x = -Math.PI / 2;
-  m.position.set(x, y, z);
-  ctx.add(m);
-  return m;
-}
-
-/** 斜向体积光（自天穹压向中心；方向由 tilt 决定） */
-function aimedBeam(ctx, { x = 0, y = 16, z = -50, tilt = 0, color = BLUE_HOT, opacity = 0.045, length = 36, radius = 2.4 } = {}) {
-  const beam = ctx.K.volumetricBeam({ x, y, z, length, radius, color, opacity, tilt, spin: 0 });
-  beam.rotation.z = Math.PI + tilt;
-  ctx.add(beam);
-  return beam;
-}
-
-function vortex(ctx, { x = 0, y = 12, z = -44, color = BLUE_HOT, dir = 1, count = 4, scale = 1 } = {}) {
-  const K = ctx.K;
-  const g = new ctx.THREE.Group();
-  for (let i = 0; i < count; i++) {
-    const r = (2.2 + i * 1.3) * scale;
-    const ring = K.torus(r, (0.34 - i * 0.055) * scale, color, {
-      kind: 'metal', roughness: 0.32, metalness: 0.5,
-      emissive: color, emissiveIntensity: i === 0 ? 0.95 : 0.6, castShadow: false,
+/** 画心与水中倒幅共用一张裁片。卷边略拱，倒幅沿水线横向错版。 */
+function mirrorPrint(ctx, frame, side) {
+  const crop = side < 0 ? ctx.plateCrop(0.815, 0.12, 0.18, 0.84) : ctx.plateCrop(0.006, 0.12, 0.18, 0.84);
+  const tint = side < 0 ? 0xbedfff : 0xffdbc0;
+  for (const reflection of [false, true]) {
+    const print = ctx.K.artPanel(crop, {
+      w: 8.2, h: 21, y: reflection ? -21 : 0, z: 0, tint,
+      opacity: reflection ? 0.36 : 1,
     });
-    ring.rotation.x = 1.12;
-    ring.rotation.y = i * 0.5;
-    ring.position.y = i * 0.32 * scale;
-    g.add(ring);
-  }
-  const core = glowBall(ctx, { x: 0, y: 0, z: 0, r: 0.75 * scale, color, intensity: 2.2 });
-  ctx.root.remove(core); // 从根移入涡旋组，跟随旋转
-  g.add(core);
-  g.position.set(x, y, z);
-  ctx.add(g);
-  ctx.animate(g, { spinZ: dir * 0.24, spinY: dir * 0.1 });
-  return g;
-}
-
-function shrineIsland(ctx, { x = 0, y = 5, z = -46, scale = 1, color: _color = BLUE, hot = BLUE_HOT, pink = false } = {}) {
-  const K = ctx.K;
-  const g = new ctx.THREE.Group();
-  const base = K.cylinder(4.6 * scale, 0.9 * scale, 3.4 * scale, 0x1a1e26, {
-    kind: 'granite', seg: 9, roughness: 0.95, flatShading: true,
-  });
-  base.position.y = -1.7 * scale;
-  g.add(base);
-  g.add(K.floatingRocks({ y: -2.6 * scale, count: 3, spread: 6 * scale, color: 0x181c22, seed: pink ? 8 : 3 }));
-  const torii = K.torii({
-    y: 0.05 * scale, scale: 0.7 * scale,
-    color: pink ? 0x8a4a62 : 0x3a5a8a,
-    dark: 0x1a1a22,
-  });
-  torii.rotation.y = pink ? -0.24 : 0.24;
-  g.add(torii);
-  const pagoda = K.pagoda({
-    x: -1.7 * scale, y: 0.1 * scale, z: -1.5 * scale,
-    scale: 0.42 * scale, tiers: 2,
-    body: 0x1d1a20, roof: 0x100e14,
-    window: pink ? PINK_HOT : BLUE_HOT, glow: true,
-  });
-  g.add(pagoda);
-  for (let i = 0; i < 3; i++) {
-    const step = K.box((3.2 - i * 0.7) * scale, 0.16 * scale, 0.5 * scale, 0x24242c, {
-      kind: 'granite', castShadow: false,
-    });
-    step.position.set(0, -0.04 * scale - i * 0.16 * scale, (1.2 + i * 0.5) * scale);
-    g.add(step);
-  }
-  // 岛底辉光（悬空感；参与泛光）
-  const under = glowBall(ctx, { x: 0, y: 0, z: 0, r: 1.0 * scale, color: hot, intensity: 3.0 });
-  ctx.root.remove(under);
-  under.position.set(0, -3.5 * scale, 0);
-  g.add(under);
-  g.position.set(x, y, z);
-  ctx.add(g);
-  return g;
-}
-
-function skyMirror(ctx, { boss = false } = {}) {
-  const K = ctx.K;
-  const specs = [
-    { x: -21, y: 31, z: -84, scale: 0.9, pink: false, color: 0x243246 },
-    { x: 21, y: 33, z: -94, scale: 1.0, pink: true, color: 0x382433 },
-  ];
-  for (let i = 0; i < specs.length; i++) {
-    const s = specs[i];
-    const t = K.torii({
-      x: s.x, y: s.y, z: s.z, scale: 0.72 * s.scale,
-      color: s.color, dark: 0x0e1016,
-    });
-    t.rotation.z = Math.PI;
-    t.rotation.y = s.pink ? 0.3 : -0.3;
-    t.traverse((o) => { if (o.material) o.material.fog = false; });
-    ctx.add(t);
-    ctx.animate(t, { bob: { amp: 0.01, speed: 0.22 + i * 0.05, phase: i * 2 } });
-    const p = K.pagoda({
-      x: s.x + (s.pink ? 2.2 : -2.2), y: s.y + 1.5, z: s.z - 8,
-      scale: 0.62 * s.scale, tiers: 2, flip: true,
-      body: 0x14161c, roof: 0x0a0c10,
-      window: s.pink ? 0xff9ac0 : 0x7fb8f0, glow: false,
-    });
-    p.traverse((o) => { if (o.material) o.material.fog = false; });
-    ctx.add(p);
-  }
-  ctx.add(K.floatingRocks({ x: -19, y: 26, z: -76, count: 3, spread: 7, color: 0x121820, seed: 12 }));
-  ctx.add(K.floatingRocks({ x: 19, y: 28, z: -88, count: 3, spread: 7, color: 0x1e141c, seed: 17 }));
-  if (boss) {
-    const v = vortex(ctx, { x: -21, y: 27, z: -90, color: BLUE, dir: -1, count: 3, scale: 1.1 });
-    v.rotation.z = Math.PI;
-    const v2 = vortex(ctx, { x: 21, y: 29, z: -96, color: PINK, dir: 1, count: 3, scale: 1.1 });
-    v2.rotation.z = Math.PI;
+    const mat = print.material;
+    mat.fog = false;
+    mat.emissiveMap = crop;
+    mat.emissive.setHex(tint);
+    mat.emissiveIntensity = reflection ? 1.1 : 2.4;
+    mat.transparent = reflection;
+    mat.depthWrite = !reflection;
+    const pos = print.geometry.attributes.position.array;
+    for (let i = 0; i < pos.length; i += 3) {
+      const y = pos[i + 1];
+      pos[i] += side * (Math.sin(y * 0.3) * 0.38 + (reflection ? Math.sin(y * 1.7) * 0.7 : 0));
+      pos[i + 2] = Math.sin(y * 0.45) * 0.3;
+    }
+    print.geometry.computeVertexNormals();
+    if (reflection) {
+      print.scale.y = -1;
+      print.renderOrder = 1;
+      ctx.animate(print, { bob: { amp: 0.06, speed: 1.2, phase: side } });
+    }
+    frame.add(print);
   }
 }
 
-/** 被撕成两半的巨型署名卷轴（左蓝右粉；中央低对比） */
-function tornScroll(ctx, { boss = false } = {}) {
-  const K = ctx.K;
-  const y = boss ? 10.2 : 9.8;
-  const z = boss ? -56 : -58;
-  const halves = [
-    { crop: [0.02, 0.05, 0.42, 0.52], x: -4.1, rot: 0.045, tint: 0xe0e8f8, color: BLUE_DEEP },
-    { crop: [0.56, 0.07, 0.42, 0.52], x: 4.1, rot: -0.05, tint: 0xffe0ec, color: PINK_DEEP },
-  ];
-  for (let i = 0; i < halves.length; i++) {
-    const h = halves[i];
-    const tex = ctx.plateCrop(...h.crop);
-    const p = K.artPanel(tex, {
-      x: h.x, y, z, w: 9.2, h: 13.2,
-      rotationY: i ? -0.06 : 0.06, rotationZ: h.rot,
-      opacity: 0.94, tint: h.tint,
-    });
-    p.traverse((o) => {
-      if (!o.material) return;
-      o.material.fog = false;
-      if (o.material.emissive) { o.material.emissive.setHex(0x3a3a52); o.material.emissiveIntensity = 0.5; }
-    });
-    ctx.add(p);
-    ctx.animate(p, { bob: { amp: 0.008, speed: 0.3 + i * 0.1, phase: i * 2 } });
-    const glyph = ctx.textSprite(i ? '名' : '署', {
-      x: h.x, y: y + 2.6, z: z + 0.7, w: 3.4, h: 3.4,
-      fill: i ? '#ffe8f2' : '#e8f2ff', bg: 'rgba(8,10,20,0)',
-      font: 'bold 220px "Noto Serif CJK SC", "Microsoft YaHei", serif', opacity: 0.72,
-    });
-    ctx.add(glyph);
-    ctx.animate(glyph, { bob: { amp: 0.006, speed: 0.3 + i * 0.1, phase: i * 2 } });
-    const rod = K.cylinder(0.09, 0.11, 9.2, 0x1a1218, { kind: 'wood', seg: 8, castShadow: false });
-    rod.rotation.z = Math.PI / 2;
-    rod.position.set(h.x, y + 6.3, z);
-    ctx.add(rod);
-    const rod2 = rod.clone();
-    rod2.position.y = y - 6.3;
-    ctx.add(rod2);
-  }
-  const tearMat = K.basic(CREAM, {
-    transparent: true, opacity: boss ? 0.2 : 0.1, depthWrite: false,
-    blending: ctx.THREE.AdditiveBlending, side: ctx.THREE.DoubleSide, fog: false,
+/** 同一块刻版：冷镜只剩阴影，暖镜承接朱印。 */
+function nameBlock(ctx, frame, empty, size) {
+  const seal = ctx.K.giantSeal({
+    x: empty ? 0.25 : -0.25, y: 3, z: 0.5, size, text: empty ? '' : '名',
+    color: empty ? 0x0f1824 : 0xb73533, glow: empty ? BLUE : 0xedab88,
   });
-  const tear = new ctx.THREE.Mesh(new ctx.THREE.PlaneGeometry(0.32, 12.6), tearMat);
-  tear.position.set(0, y, z + 0.2);
-  ctx.add(tear);
-  ctx.updater((dt, t) => { tearMat.opacity = (boss ? 0.2 : 0.1) * (0.6 + 0.4 * Math.abs(Math.sin(t * 1.3))); });
-  for (let i = 0; i < 5; i++) {
-    const shard = K.sprite(ctx.plateCrop(0.1 + i * 0.12, 0.6, 0.16, 0.2), {
-      x: (i % 2 ? 1 : -1) * (1.5 + K.hash01(i * 13) * 3.5),
-      y: y - 5 + K.hash01(i * 17) * 2,
-      z: z + 1.2,
-      w: 1.1 + K.hash01(i * 19) * 1.2,
-      h: 1.3 + K.hash01(i * 23) * 1.6,
-      opacity: 0.55,
-      color: i % 2 ? 0xa8c0e0 : 0xe0b0c8,
-    });
-    ctx.add(shard);
-    ctx.animate(shard, { bob: { amp: 0.012, speed: 0.45 + i * 0.08, phase: i * 1.6 } });
-  }
-}
-
-function giantSignatureSeal(ctx, { boss = false } = {}) {
-  const K = ctx.K;
-  const seal = K.giantSeal({
-    x: 0, y: boss ? 17 : 21, z: boss ? -68 : -76,
-    size: boss ? 10 : 7.6,
-    color: 0x5a1a2e, text: '署名', glow: boss ? 0xff8098 : 0xd07a92,
-  });
-  seal.traverse((o) => { if (o.material) o.material.fog = false; });
-  ctx.add(seal);
-  const s0 = boss ? 17 : 21;
-  const amp = boss ? 5.4 : 3.4;
-  const speed = boss ? 0.2 : 0.14;
-  ctx.updater((dt, t) => {
-    seal.position.y = s0 - Math.abs(Math.sin(t * speed)) * amp;
-    seal.rotation.z = Math.sin(t * speed * 0.7) * 0.04;
-  });
+  seal.material.fog = false;
+  seal.material.emissiveMap = seal.material.map;
+  seal.material.emissiveIntensity = empty ? 0.65 : 1.1;
+  frame.add(seal);
   return seal;
 }
 
-function shardCloud(ctx, { x = 0, y = 10, z = -34, count = 8, spread = 9, color = BLUE_HOT, dir = 1 } = {}) {
-  const K = ctx.K;
-  const g = K.shardField({ x, y, z, count, spread, color, seed: dir > 0 ? 4 : 9 });
-  ctx.add(g);
-  ctx.animate(g, { spinY: dir * 0.12, spinZ: dir * 0.06, bob: { amp: 0.008, speed: 0.3 } });
-  return g;
+/** 铜镜托住画轴；左卷只存印框和一角红纸，右卷的真印悬离纸面。 */
+function hangingMirror(ctx, pair, side) {
+  const { K } = ctx;
+  const empty = side < 0;
+  const frame = new ctx.THREE.Group();
+  frame.position.set(side * 13, 6.5, -42);
+  pair.add(frame);
+  const accent = empty ? BLUE : 0xedab88;
+  const back = K.cylinder(7.15, 7.15, 0.32, empty ? 0x334963 : 0x6a4249, {
+    kind: 'metal', map: ctx.matTexture('ink'), roughness: 0.42, seg: 48,
+  });
+  back.rotation.x = Math.PI / 2;
+  back.position.set(0, 3, -1.1);
+  frame.add(back);
+  for (const r of [6.55, 7.1]) {
+    const rim = K.torus(r, r > 7 ? 0.13 : 0.045, accent, {
+      kind: 'gold', radial: 5, tubular: 56, emissive: accent, emissiveIntensity: 0.52,
+    });
+    rim.position.set(0, 3, -0.83);
+    frame.add(rim);
+  }
+  mirrorPrint(ctx, frame, side);
+  for (const end of [-1, 1]) {
+    const rod = K.cylinder(0.26, 0.26, 10.2, 0x251924, { kind: 'lacquer', seg: 10, castShadow: true });
+    rod.rotation.z = Math.PI / 2;
+    rod.position.set(0, end * 10.45, 0.24);
+    frame.add(rod);
+    for (const tip of [-1, 1]) {
+      const cap = K.cylinder(0.32, 0.32, 0.6, 0xd6ad70, { kind: 'gold', seg: 8, emissive: 0x725035 });
+      cap.rotation.z = Math.PI / 2;
+      cap.position.set(tip * 4.85, end * 10.45, 0.24);
+      frame.add(cap);
+    }
+    const hem = K.box(8.4, 0.6, 0.07, accent, { kind: 'fabric', map: ctx.matTexture('gold') });
+    hem.position.set(0, end * 9.95, 0.34);
+    frame.add(hem);
+  }
+  const seal = nameBlock(ctx, frame, empty, 4.4);
+  if (empty) {
+    const scrap = K.box(1.6, 0.47, 0.05, 0xb74340, { kind: 'paper', emissive: 0x6a2527 });
+    scrap.position.set(-1.1, 1.05, 0.59);
+    scrap.rotation.z = -0.09;
+    frame.add(scrap);
+  }
+  ctx.updater((dt, t) => {
+    frame.rotation.z = side * (0.07 + 0.035 * Math.sin(0.49 * t + side));
+    frame.rotation.y = -side * (0.16 + 0.08 * Math.sin(t * 0.35));
+    if (!empty) {
+      const lift = 0.5 + 0.5 * Math.sin(t * 0.83);
+      seal.position.z = 0.62 + 1.35 * lift;
+      seal.rotation.z = -0.1 - 0.18 * lift;
+      seal.position.y = 3.1 + 0.85 * lift;
+    }
+  });
 }
 
-function buildScene(ctx, boss) {
-  const { palette, K } = ctx;
-  const blueHot = boss ? 0x9fc8ff : BLUE_HOT;
-  const pinkHot = boss ? 0xffb0d0 : PINK_HOT;
-
-  ctx.atmosphere({
-    bg: palette.skyBot,
-    fogColor: mixHex(palette.fog, palette.ink, 0.58),
-    fogDensity: boss ? 0.0145 : 0.012,
-    ambient: palette.ambient,
-    ambientIntensity: 0.55,
-    hemiSky: mixHex(palette.glow, palette.fog, 0.3),
-    hemiGround: palette.ink,
-    hemiIntensity: 0.55,
-    dirColor: boss ? 0xe8d8ff : palette.glow,
-    dirIntensity: boss ? 2.3 : 2.0,
-    shadow: true,
-    shadowSize: 1024,
-  });
-
-  // 镜面海（左右调色靠加色光斑与倒影光柱）
-  ctx.add(K.waterFloor({ y: FLOOR_Y, size: [380, 420], color: boss ? 0x04060c : 0x03040a, normalScale: boss ? 0.32 : 0.26, roughness: 0.24, metalness: 0.12, envMapIntensity: 0.45, flow: 0.4 }));
-  const veil = K.panel(null, { x: 0, y: FLOOR_Y + 0.05, z: -60, w: 380, h: 420, color: 0x04050c, opacity: 0.32, fog: false });
-  veil.rotation.x = -Math.PI / 2;
-  ctx.add(veil);
-  ctx.updater(() => { if (ctx.scene.environmentIntensity !== 0.74) ctx.scene.environmentIntensity = 0.74; });
-  floorGlow(ctx, { x: -9, z: -30, color: blueHot, w: 9, d: 46, opacity: boss ? 0.07 : 0.05 });
-  floorGlow(ctx, { x: 9, z: -30, color: pinkHot, w: 9, d: 46, opacity: boss ? 0.07 : 0.05 });
-  floorGlow(ctx, { x: 0, z: -64, color: 0xd8d0f0, w: 10, d: 50, opacity: 0.025 });
-
-  const moonL = K.moon({
-    x: -27, y: 22, z: -88, r: 7.4,
-    color: 0xd8e8ff, halo: blueHot, haloOpacity: boss ? 0.44 : 0.36,
-  });
-  moonL.traverse((o) => { if (o.material) o.material.fog = false; });
-  ctx.add(moonL);
-  const moonR = K.moon({
-    x: 27, y: 23.5, z: -90, r: 7.4,
-    color: 0xffd8e8, halo: pinkHot, haloOpacity: boss ? 0.44 : 0.36,
-  });
-  moonR.traverse((o) => { if (o.material) o.material.fog = false; });
-  ctx.add(moonR);
-
-  skyMirror(ctx, { boss });
-
-  const islandL = shrineIsland(ctx, { x: -12.6, y: 4.8, z: -43, scale: 1.2, color: BLUE, hot: blueHot, pink: false });
-  const islandR = shrineIsland(ctx, { x: 12.6, y: 5.2, z: -43, scale: 1.2, color: PINK, hot: pinkHot, pink: true });
-  islandL.rotation.y = 0.34;
-  islandR.rotation.y = -0.34;
-  for (const side of [-1, 1]) {
-    const chain = K.cylinder(0.05, 0.05, 18, 0x2a2c36, { kind: 'metal', seg: 6, castShadow: false });
-    chain.position.set(side * 12.6, 19.5, -43);
-    chain.rotation.z = side * 0.05;
-    ctx.add(chain);
-  }
-  const drift = boss ? 1.6 : 0.9;
-  ctx.updater((dt, t) => {
-    islandL.position.y = 4.8 + Math.sin(t * 0.28) * drift * 0.4;
-    islandR.position.y = 5.2 + Math.sin(t * 0.28 + 2.2) * drift * 0.4;
-    islandL.rotation.y = 0.34 + Math.sin(t * 0.13) * 0.3;
-    islandR.rotation.y = -0.34 - Math.sin(t * 0.13 + 1.2) * 0.3;
-  });
-  floorGlow(ctx, { x: -12.4, z: -41, color: blueHot, w: 8, d: 18, opacity: 0.11 });
-  floorGlow(ctx, { x: 12.4, z: -41, color: pinkHot, w: 8, d: 18, opacity: 0.11 });
-
-  tornScroll(ctx, { boss });
-  giantSignatureSeal(ctx, { boss });
-
-  vortex(ctx, { x: -11.5, y: 12.5, z: -44, color: blueHot, dir: 1, count: boss ? 5 : 4, scale: boss ? 1.25 : 1 });
-  vortex(ctx, { x: 11.5, y: 12.5, z: -44, color: pinkHot, dir: -1, count: boss ? 5 : 4, scale: boss ? 1.25 : 1 });
-  // boss：双涡合并的第三涡（中心上缘，低亮度避免压中心）
-  if (boss) {
-    vortex(ctx, { x: 0, y: 20.5, z: -70, color: 0xe0d0f0, dir: 1, count: 3, scale: 1.55 });
-  }
-
-  aimedBeam(ctx, { x: -14, y: 27, z: -70, tilt: 0.5, color: blueHot, opacity: boss ? 0.04 : 0.028, length: 42, radius: 3.0 });
-  aimedBeam(ctx, { x: 14, y: 27, z: -70, tilt: -0.5, color: pinkHot, opacity: boss ? 0.04 : 0.028, length: 42, radius: 3.0 });
-  if (boss) {
-    aimedBeam(ctx, { x: -20, y: 30, z: -96, tilt: 0.35, color: BLUE, opacity: 0.032, length: 48, radius: 3.2 });
-    aimedBeam(ctx, { x: 20, y: 30, z: -96, tilt: -0.35, color: PINK, opacity: 0.032, length: 48, radius: 3.2 });
-    const clash = K.torus(2.2, 0.12, 0xf0e8ff, {
-      kind: 'metal', emissive: 0xf0e8ff, emissiveIntensity: 2.2, roughness: 0.2,
-    });
-    clash.position.set(0, 14.5, -58);
-    clash.rotation.x = 0.4;
-    ctx.add(clash);
-    ctx.animate(clash, { spinZ: 0.5, spinY: 0.2 });
-  }
-
-  shardCloud(ctx, { x: -12, y: 9, z: -33, count: boss ? 10 : 7, spread: 8, color: blueHot, dir: 1 });
-  shardCloud(ctx, { x: 12, y: 10, z: -38, count: boss ? 10 : 7, spread: 8, color: pinkHot, dir: -1 });
-  if (boss) shardCloud(ctx, { x: 0, y: 16, z: -62, count: 14, spread: 18, color: 0xd8e8ff, dir: 1 });
-
-  if (boss) {
-    const cracks = [
-      [[-26, 20, -80], [-12, 26, -74], [-2, 22, -70], [8, 29, -72], [22, 24, -78]],
-      [[-24, 34, -96], [-10, 28, -88], [2, 33, -86], [14, 27, -90], [26, 32, -94]],
-    ];
-    for (let i = 0; i < cracks.length; i++) {
-      const tube = K.tube(cracks[i], 0.09, i ? 0xffc0d8 : 0xb8d8ff, {
-        kind: 'metal', emissive: i ? 0xff9ac0 : 0x7fb8f0, emissiveIntensity: 2.0,
-        roughness: 0.3, seg: 30, radial: 5, castShadow: false,
+/** 残纸先升到两镜上方，再落向夺印侧；首尾缩入印位，循环不横穿版心。 */
+function stolenScraps(ctx, pair) {
+  const { K } = ctx;
+  const pieces = [];
+  for (let i = 0; i < 18; i++) {
+    const sheet = K.box(K.rr(i + 13, 0.48, 1.55), K.rr(i + 27, 0.24, 0.82), 0.03,
+      [0xffdcb3, 0xdf5548, 0x88bbd9][i % 3], {
+        kind: 'paper', map: ctx.matTexture(i % 3 ? 'washi' : 'gold'), emissive: i % 3 === 1 ? 0x903832 : 0x574743,
       });
-      ctx.add(tube);
+    pair.add(sheet);
+    pieces.push(sheet);
+  }
+  ctx.updater((dt, t) => {
+    for (let i = 0; i < pieces.length; i++) {
+      const p = (t * 0.106 + (i + 0.35 * K.hash01(i)) / pieces.length) % 1;
+      const arc = Math.sin(Math.PI * p);
+      const sheet = pieces[i];
+      sheet.position.set(-12.5 * Math.cos(Math.PI * p), 10 + (9 + 2.8 * Math.sin(i * 3.7)) * arc, -41 + 2 * arc);
+      sheet.rotation.set(t * 1.8 + i, i * 0.8 + t, 1.2 - p * 2.4);
+      sheet.scale.setScalar(Math.min(1, arc * 4));
     }
-  }
+  });
+}
 
-  // 漂浮的署名文字 / 版权碎语（两侧，不压中心）
-  const words = boss
-    ? [['署名权', -10.5, 15.5, -30, '#ffd0e0'], ['©', 11.6, 18, -36, '#cfe0ff'], ['作者', -13, 7, -26, '#d8e8ff'],
-      ['credit', 12.4, 9.5, -30, '#ffd8e8'], ['原著', 10.2, 24, -44, '#e8e0ff']]
-    : [['署名', -10.2, 14.5, -34, '#d8e8ff'], ['©', 11, 17, -40, '#ffd8e8'], ['作者', 12, 8, -30, '#e0d8f0']];
-  for (let i = 0; i < words.length; i++) {
-    const [text, x, y, z, fill] = words[i];
-    const sp = ctx.textSprite(text, {
-      x, y, z, w: text.length > 2 ? 4.4 : 2.6, h: text.length > 2 ? 2.2 : 1.6,
-      fill, bg: 'rgba(6,8,16,0)', font: 'bold 74px "Noto Serif CJK SC", "Microsoft YaHei", serif',
-      opacity: 0.55,
-    });
-    ctx.add(sp);
-    ctx.animate(sp, { bob: { amp: 0.012, speed: 0.32 + i * 0.07, phase: i } });
-  }
-
-  const crops = [[0.04, 0.08, 0.4, 0.46], [0.52, 0.1, 0.42, 0.5], [0.1, 0.52, 0.44, 0.42], [0.58, 0.54, 0.38, 0.4]];
-  for (let i = 0; i < (boss ? 5 : 4); i++) {
-    const tex = ctx.plateCrop(...crops[i % crops.length]);
-    const side = i % 2 ? 1 : -1;
-    const p = K.artPanel(tex, {
-      x: side * (8.5 + K.hash01(i * 31) * 7), y: 4 + K.hash01(i * 37) * 10,
-      z: -24 - i * 13, w: 5.5 + K.hash01(i * 41) * 4, h: 7 + K.hash01(i * 43) * 5,
-      rotationY: side * (0.3 + K.hash01(i * 47) * 0.3),
-      rotationZ: (K.hash01(i * 53) - 0.5) * (boss && i === 2 ? 2.6 : 0.3),
-      opacity: 0.42, tint: side < 0 ? 0x8aa0c8 : 0xc890a8,
-    });
-    ctx.add(p);
-    ctx.animate(p, { bob: { amp: 0.01, speed: 0.24 + K.hash01(i * 59) * 0.2, phase: i } });
-  }
-
+function mirrorSea(ctx, broken) {
+  const { K, palette } = ctx;
+  ctx.atmosphere({
+    bg: palette.skyTop, fogColor: mixHex(palette.fog, palette.ink, 0.75), fogDensity: 0.014,
+    ambient: palette.ambient, hemiSky: palette.glow, hemiGround: palette.ink,
+    dirColor: broken ? 0xffb6c6 : 0xffe3cc, dirIntensity: broken ? 1.85 : 1.6,
+  });
+  ctx.scene.environmentIntensity = 0.68;
+  const water = K.waterFloor({
+    y: -4, size: [380, 420], color: broken ? 0x1c081a : 0x080c18, normalScale: broken ? 0.42 : 0.29,
+    roughness: broken ? 0.72 : 0.55, envMapIntensity: 0.19,
+  });
+  water.material.depthWrite = false;
+  ctx.add(water);
+  // 道中视线横越两卷，碎镜战则把落印位置留在边缘。
+  const pair = new ctx.THREE.Group();
+  pair.userData.ambient = true;
+  ctx.add(pair);
+  ctx.updater(() => {
+    if (broken) {
+      pair.position.x = ctx.camera.position.x;
+      pair.rotation.y = ctx.camera.rotation.y * 0.96;
+    } else {
+      pair.rotation.y = ctx.camera.rotation.y * 0.22;
+    }
+  });
+  ctx.add(K.mistSheet({ y: 1, z: -70, w: 230, h: 42, color: palette.ink, opacity: 0.52, seed: 7 }));
   ctx.points({
-    count: boss ? 70 : 58, color: 0xffc4dc, size: 0.16, type: 'petal',
-    xRange: 34, yRange: 26, zNear: -4, zFar: -96, speed: boss ? 2.2 : 1.6, seed: boss ? 71 : 11,
+    count: broken ? 85 : 54, color: broken ? 0xffb6af : 0xe7c6ad, size: 0.15, type: 'paper',
+    xRange: 34, yRange: 24, zNear: -5, zFar: -86, speed: broken ? 2.3 : 1.6, seed: 13,
   });
-  ctx.points({
-    count: boss ? 50 : 44, color: CREAM, size: 0.19, type: 'paper',
-    xRange: 32, yRange: 26, zNear: -4, zFar: -88, speed: 1.7, seed: boss ? 73 : 13,
-  });
-  ctx.points({
-    count: boss ? 50 : 42, color: 0xb8d8ff, size: 0.15, type: 'spark',
-    xRange: 30, yRange: 22, zNear: -3, zFar: -80, speed: 2.6, seed: boss ? 79 : 17,
-  });
-
-  ctx.add(K.mistSheet({
-    x: 0, y: 1.5, z: -74, w: 190, h: 50,
-    color: mixHex(palette.fog, palette.ink, 0.52), opacity: boss ? 0.13 : 0.1, seed: 7, speed: 0.016,
-  }));
-  addFogBillboards(ctx, {
-    color: '#8a84a8', alpha: boss ? 0.13 : 0.1, count: 5, y: -1.5, zNear: -22, zFar: -130,
-    w: 115, h: 26,
-  });
-
-  ctx.setSpeed(boss ? 13.5 : 10);
-  ctx.setSway(boss ? 0.46 : 0.34, boss ? 0.22 : 0.17);
+  return pair;
 }
 
 export function mid(ctx) {
-  buildScene(ctx, false);
+  const pair = mirrorSea(ctx, false);
+  for (const side of [-1, 1]) hangingMirror(ctx, pair, side);
+  stolenScraps(ctx, pair);
+  // 剥落的卷边沿两岸浮出镜海，先平铺水面，再斜立成卷。
+  for (const side of [-1, 1]) {
+    const ink = side < 0 ? BLUE : 0xd57965;
+    const crop = ctx.plateCrop(side < 0 ? 0.81 : 0.01, 0.09, 0.18, 0.86);
+    for (let i = 0; i < 9; i++) {
+      const fold = (i % 3) / 2;
+      const strip = ctx.K.artPanel(crop, { w: 3.1, h: 8.6, tint: ink, opacity: 1 });
+      strip.material.transparent = false;
+      strip.material.emissiveMap = crop;
+      strip.material.emissive.setHex(ink);
+      strip.material.emissiveIntensity = 3.1;
+      const pos = strip.geometry.attributes.position.array;
+      for (let j = 0; j < pos.length; j += 3) {
+        pos[j] += side * 0.48 * Math.sin(pos[j + 1] * 0.58);
+        pos[j + 2] = 0.38 * Math.sin(pos[j + 1] + i);
+      }
+      strip.geometry.computeVertexNormals();
+      strip.position.set(side * (5.6 + 3 * fold), -3.65 + 3.5 * fold, -15 - i * 150 / 9 + 4 * side);
+      strip.rotation.set(-1.5 + 1.1 * fold, -side * 0.38, side * 0.19);
+      ctx.add(strip);
+    }
+  }
+}
+
+/** 镜心崩解后，每片仍取原来的 UV；裂瓣保留一截金属镜缘。 */
+function brokenMirror(ctx, pair) {
+  const { K } = ctx;
+  const mirror = new ctx.THREE.Group();
+  mirror.position.set(-13.1, 5.2, -43);
+  pair.add(mirror);
+  const crop = ctx.plateCrop(0.69, 0.32, 0.31, 0.63);
+  const silver = new ctx.THREE.MeshStandardMaterial({
+    map: crop, fog: false, roughness: 0.48, metalness: 0.26,
+    emissiveMap: crop, emissive: 0x93d4ff, emissiveIntensity: 2.9,
+  });
+  const shards = [];
+  for (let i = 0; i < 14; i++) {
+    const angle = i * Math.PI / 7;
+    const r = K.rr(i + 26, 7.5, 10.2);
+    const edge = [[1.6, 0, 0], [r - 1.2, -r * 0.21, 0], [r, 0.2, 0], [r - 0.5, r * 0.21, 0]];
+    const vertices = [edge[0], edge[1], edge[2], edge[0], edge[2], edge[3]];
+    const uv = vertices.flatMap(([x, y]) => [
+      0.5 + (x * Math.cos(angle) - y * Math.sin(angle)) / 21,
+      0.5 + (x * Math.sin(angle) + y * Math.cos(angle)) / 21,
+    ]);
+    const geo = new ctx.THREE.BufferGeometry();
+    geo.setAttribute('position', new ctx.THREE.Float32BufferAttribute(vertices.flat(), 3));
+    geo.setAttribute('uv', new ctx.THREE.Float32BufferAttribute(uv, 2));
+    geo.computeVertexNormals();
+    const shard = new ctx.THREE.Mesh(geo, silver);
+    const seam = K.tube([edge[1], edge[2], edge[3]], 0.065, 0xadcced, {
+      kind: 'metal', seg: 5, radial: 4, emissive: 0x80b8ed, emissiveIntensity: 0.7,
+    });
+    shard.add(seam);
+    mirror.add(shard);
+    shards.push(shard);
+  }
+  const socket = K.box(6.4, 6.4, 0.35, 0x6d859c, { kind: 'metal', roughness: 0.27 });
+  mirror.add(socket);
+  const mark = nameBlock(ctx, socket, true, 6.2);
+  mark.position.set(0, 0, 0.2);
+  return (t, impact) => {
+    socket.position.set(0.2, -1.8 - impact * 0.9, 1.7);
+    socket.rotation.z = -0.37 + 0.08 * Math.sin(t);
+    mirror.rotation.z = -0.18 + Math.sin(t * 0.3) * 0.14;
+    shards.forEach((shard, i) => {
+      const angle = i * Math.PI / 7;
+      const opening = 0.45 + 1.6 * impact + 0.32 * Math.sin(t * 1.25 + i);
+      shard.position.set(opening * Math.cos(angle), opening * Math.sin(angle), -0.7 + 0.55 * Math.sin(i + t));
+      shard.rotation.set(0.2 * Math.cos(i + t), 0.24 * Math.sin(i - t), angle);
+    });
+  };
+}
+
+/** 断金围出失窃印的压痕；金箔从印底向外崩开。 */
+function giltImprint(ctx, frame) {
+  const { K } = ctx;
+  const plate = K.box(8, 8, 0.5, 0x531322, { kind: 'lacquer', roughness: 0.43 });
+  plate.position.set(0.4, 2.5, 0.55);
+  plate.rotation.z = -0.24;
+  frame.add(plate);
+  const foils = [];
+  for (let i = 0; i < 22; i++) {
+    const foil = K.box(K.rr(i + 1, 1.6, 4.1), K.rr(i + 51, 0.18, 0.8), 0.12, 0xeeb288, {
+      kind: 'gold', map: ctx.matTexture('gold'), emissive: i % 3 ? 0x9f5337 : 0xefad65, roughness: 0.4,
+    });
+    foil.rotation.z = i * Math.PI / 11;
+    frame.add(foil);
+    foils.push(foil);
+  }
+  for (const y of [-10.4, 10.4]) {
+    const roller = K.cylinder(0.38, 0.38, 10.4, 0x753134, { kind: 'lacquer', seg: 12 });
+    roller.position.set(0, y, 0.3);
+    roller.rotation.z = Math.PI / 2;
+    frame.add(roller);
+  }
+  return (impact) => {
+    foils.forEach((foil, i) => {
+      const a = foil.rotation.z;
+      const r = 5.9 + 0.55 * Math.cos(i * 5.6) + 1.6 * impact;
+      foil.position.set(0.4 + r * Math.cos(a), 2.5 + r * Math.sin(a), 0.42);
+      foil.material.emissiveIntensity = 0.48 + 1.3 * impact;
+    });
+  };
 }
 
 export function boss(ctx) {
-  buildScene(ctx, true);
+  const pair = mirrorSea(ctx, true);
+  const strike = brokenMirror(ctx, pair);
+  const frame = new ctx.THREE.Group();
+  frame.position.set(13.7, 6.6, -45);
+  frame.rotation.z = 0.18;
+  pair.add(frame);
+  mirrorPrint(ctx, frame, 1);
+  const flare = giltImprint(ctx, frame);
+  const stamp = ctx.K.box(6.9, 6.9, 1.25, 0x873031, { kind: 'lacquer', roughness: 0.33, castShadow: true });
+  frame.add(stamp);
+  const seal = nameBlock(ctx, stamp, false, 6.8);
+  seal.position.set(0, 0, 0.65);
+  ctx.updater((dt, t) => {
+    const impact = (0.5 + Math.cos(t * 1.45) * 0.5) ** 5;
+    strike(t, impact);
+    flare(impact);
+    stamp.position.set(0.4, 5.1 - 2.6 * impact, 4.7 - 3.2 * impact);
+    stamp.rotation.z = -0.46 + 0.22 * impact;
+    seal.material.emissiveIntensity = 1.2 + 1.5 * impact;
+  });
 }

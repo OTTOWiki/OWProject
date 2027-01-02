@@ -33,6 +33,18 @@ test('3D 舞台：paletteForMode 输出数值色、boss 可区分、未知 mode 
   assertThrows(() => paletteForMode('__no_such_mode__'), '未知 mode 的调色必须 throw');
 });
 
+test('每个 mode 的印刷参数完整、有限，切场不共享可变配置', () => {
+  for (const mode of MODES) {
+    const { print } = paletteForMode(mode);
+    for (const key of ['exposure', 'skyIntensity', 'contrast', 'vignette', 'grain', 'aberration']) {
+      assert(Number.isFinite(print[key]) && print[key] >= 0, `${mode}.${key}`);
+    }
+    assert(print.exposure > 0 && print.contrast > 0 && print.vignette <= 1, mode);
+    print.exposure = 0;
+    assert(paletteForMode(mode).print.exposure > 0, mode);
+  }
+});
+
 test('3D stage3d：模块可在 node 导入（THREE 懒加载）', () => {
   assertEqual(typeof paletteForMode, 'function');
 });
@@ -304,4 +316,25 @@ test('无限世界：ambient 跟随镜头、景物越过回收、巡航不停留
   assertEqual(c1, 0);
   assert(c2 > c1, '抵达后仍应持续巡航');
   assert(postArrivalCruise(20) > postArrivalCruise(10), '巡航距离应继续增长');
+});
+
+test('道中过开场节拍后持续前进，巡航接点及长途运镜连续', async () => {
+  const { makeCameraDirector, cameraDirectorModes } = await import('../js/bg3d/cameraDirectors.js');
+  for (const mode of cameraDirectorModes().filter((m) => !m.endsWith('_boss'))) {
+    const director = makeCameraDirector(mode);
+    const pose = (t) => {
+      const frame = director.sample({ t, u: t / director.dur });
+      frame.z -= director.cruise(Math.max(0, t - director.dur));
+      return frame;
+    };
+    let last = pose(0);
+    for (let i = 1; i <= 120 * 60; i++) {
+      const now = pose(i / 60);
+      assert(now.z < last.z, mode + ' 道中出现倒退或停步');
+      for (const key of ['x', 'y', 'z', 'lookX', 'lookY', 'fov', 'roll']) {
+        assert(Math.abs(now[key] - last[key]) < (key === 'roll' ? 0.004 : 0.5), mode + ' 跳变 ' + key);
+      }
+      last = now;
+    }
+  }
 });

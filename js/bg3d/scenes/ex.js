@@ -1,338 +1,326 @@
 /**
- * 构图：中心门体保持低对比暗紫，亮光集中在门缝、漩涡环与四边故障带。
+ * 道中：门扇是相邻的两版稿纸。左页划去旧画，右页的光标逐行补写。
+ * 终局：编辑器变成覆写机，金笔与朱印在连续进纸的两端交替落下。
  */
-const TAU = Math.PI * 2;
-
-function mixHex(a, b, t) {
-  const ar = (a >> 16) & 255; const ag = (a >> 8) & 255; const ab = a & 255;
-  const br = (b >> 16) & 255; const bg = (b >> 8) & 255; const bb = b & 255;
-  return (Math.round(ar + (br - ar) * t) << 16)
-    | (Math.round(ag + (bg - ag) * t) << 8)
-    | Math.round(ab + (bb - ab) * t);
-}
-
 function neon(ctx, color, w, h, d, intensity = 2.2) {
   return ctx.K.box(w, h, d, 0x000000, { emissive: color, emissiveIntensity: intensity, kind: 'metal', roughness: 0.35 });
 }
 
-function char(ctx, text, { x = 0, y = 0, z = -20, h = 2.6, fill = '#f0a0ff', opacity = 0.95 } = {}) {
-  return ctx.textSprite(text, {
-    x, y, z, w: h * 2, h, fill, bg: 'rgba(0,0,0,0)', opacity,
-    font: 'bold 170px "Noto Serif CJK SC", "Microsoft YaHei", serif',
-  });
-}
-
-function line(ctx, text, { x = 0, y = 0, z = -40, h = 4, fill = '#f0a0ff', opacity = 0.9 } = {}) {
-  return ctx.textSprite(text, {
-    x, y, z, w: h * 2, h, fill, bg: 'rgba(0,0,0,0)', opacity,
-    font: 'bold 88px "Noto Serif CJK SC", "Microsoft YaHei", serif',
-  });
-}
-
-function addDataFloor(ctx, boss) {
-  const K = ctx.K;
-  const water = K.waterFloor({
-    y: -6.3, size: [300, 360], color: 0x05020c,
-    normalScale: boss ? 0.3 : 0.24, roughness: 0.24, metalness: 0.12, envMapIntensity: 0.45, flow: 0.4,
-  });
-  ctx.add(water);
-  const hex = K.hexLattice({
-    x: 0, y: -6.22, z: -34, w: 54, h: 54, size: 1.5,
-    color: 0x7ae0ff, opacity: boss ? 0.22 : 0.14,
-  });
-  hex.rotation.x = -Math.PI / 2;
-  ctx.add(hex);
-  for (const side of [-1, 1]) {
-    for (let i = 0; i < 5; i++) {
-      const lane = neon(ctx, i % 2 ? 0xff5ad0 : 0x5ad4e0, 0.12, 0.03, 70 - i * 8, boss ? 1.4 : 0.9);
-      lane.position.set(side * (6 + i * 1.6), -6.18, -30 - i * 10);
-      lane.rotation.y = side * -0.05;
-      ctx.add(lane);
+// 页眉、行号与增删记号套印在纸面上；绘卷和活动的修订行另有深度。
+function proofTexture(ctx, side) {
+  const old = side < 0;
+  const paper = ctx.K.makeCanvas(320, 960);
+  const c = paper.getContext('2d');
+  c.drawImage(ctx.matTexture('washi').image, 0, 0, 320, 960);
+  c.fillStyle = old ? 'rgba(231,185,140,.68)' : 'rgba(195,208,194,.62)';
+  c.fillRect(0, 0, 320, 960);
+  const ink = old ? '#902c37' : '#13575d';
+  c.fillStyle = ink;
+  c.fillRect(0, 0, 320, 124);
+  c.fillRect(15, 139, 290, 5);
+  c.fillStyle = '#ffefd0';
+  c.textBaseline = 'middle';
+  c.font = 'bold 78px "Noto Serif CJK SC", serif';
+  c.fillText(old ? '− 旧稿' : '+ 覆写', 27, 63);
+  c.font = 'bold 31px monospace';
+  for (let i = 0; i < 6; i++) {
+    const y = 619 + 51 * i;
+    c.fillStyle = ink;
+    c.fillText(`${i + 11}`, 18, y);
+    c.fillText(old ? '−' : '+', 66, y);
+    c.fillStyle = '#302130';
+    c.fillRect(100, y - 7, 125 + (i * 43) % 70, 14);
+    if (old) {
+      c.fillStyle = '#d64e39';
+      c.fillRect(88, y - 3, 208, 6);
     }
   }
+  c.fillStyle = ink;
+  c.fillRect(17, 915, 286, 5);
+  const texture = new ctx.THREE.CanvasTexture(paper);
+  texture.colorSpace = ctx.THREE.SRGBColorSpace;
+  return texture;
 }
 
-function addCorridor(ctx, boss) {
-  const K = ctx.K;
-  const n = boss ? 8 : 7;
-  for (let i = 0; i < n; i++) {
-    const z = -16 - i * 13;
-    const w = 11 + i * 1.1;
-    const hh = 13 + i * 1.2;
-    const col = i % 2 ? 0x5ad4e0 : (boss ? 0xff5ad0 : 0xd94fd0);
-    const g = new ctx.THREE.Group();
-    for (const side of [-1, 1]) {
-      const post = K.box(0.5, hh, 0.5, 0x1c1230, { kind: 'metal', roughness: 0.6, emissive: 0x2a1040, emissiveIntensity: 0.4 });
-      post.position.set(side * w / 2, hh / 2 - 6.4, 0);
-      g.add(post);
-      const strip = neon(ctx, col, 0.09, hh * 0.82, 0.09, i < 3 ? 1.4 : 0.8);
-      strip.position.set(side * w / 2, hh / 2 - 6.4, 0.3);
-      g.add(strip);
-    }
-    const top = K.box(w, 0.5, 0.5, 0x1c1230, { kind: 'metal', roughness: 0.6, emissive: 0x2a1040, emissiveIntensity: 0.4 });
-    top.position.set(0, hh - 6.4, 0);
-    g.add(top);
-    const topStrip = neon(ctx, col, w, 0.09, 0.09, i < 3 ? 1.2 : 0.7);
-    topStrip.position.set(0, hh - 6.4, 0.3);
-    g.add(topStrip);
-    g.position.z = z;
-    ctx.add(g);
-  }
-}
-
-function addGate(ctx, boss) {
-  const K = ctx.K;
-  const accent = boss ? 0xff5ad0 : 0xd94fd0;
-  if (!boss) {
-    ctx.add(K.gate({ x: 0, y: -6.4, z: -54, w: 16, h: 20, color: 0x1a1028, accent, glow: true }));
-    for (let i = 0; i < 2; i++) {
-      const sp = char(ctx, i ? '写' : '覆', {
-        x: 0, y: 15.8 - i * 3.4, z: -53.2, h: 3.0,
-        fill: boss ? '#ffd0ff' : '#f0a0ff', opacity: 0.92,
-      });
-      if (sp) {
-        ctx.add(sp);
-        ctx.animate(sp, { pulse: { amp: 0.04, speed: 0.9, phase: i } });
-      }
-    }
-    return;
-  }
-  const hh = 20;
-  const w = 16;
-  for (const side of [-1, 1]) {
-    const half = new ctx.THREE.Group();
-    const post = K.box(1.8, hh, 1.8, 0x1e1230, { kind: 'stone', roughness: 0.7, emissive: 0x3a1858, emissiveIntensity: 0.5 });
-    post.position.set(0, hh / 2, 0);
-    half.add(post);
-    const beam = K.box(w / 2 + 1.4, 1.8, 1.8, 0x1e1230, { kind: 'stone', roughness: 0.7, emissive: 0x3a1858, emissiveIntensity: 0.5 });
-    beam.position.set(side * (w / 4), hh + 0.9, 0);
-    half.add(beam);
-    const trim = neon(ctx, accent, w / 2, 0.18, 0.2, 2.4);
-    trim.position.set(side * (w / 4), hh, 0.92);
-    half.add(trim);
-    const inner = neon(ctx, 0x5ad4e0, 0.14, hh * 0.9, 0.14, 1.6);
-    inner.position.set(side * -0.9, hh / 2, 0.9);
-    half.add(inner);
-    half.position.set(side * 4.8, 0, side * 1.4);
-    half.rotation.z = side * -0.07;
-    half.rotation.y = side * 0.14;
-    half.position.y = side < 0 ? 0.6 : -0.6;
-    ctx.add(half);
-  }
-  const core = K.sphere(2.4, 0xff8ae0, { emissive: 0xff8ae0, emissiveIntensity: 3.0, seg: 24, seg2: 16 });
-  core.position.set(0, 10.5, -53.6);
-  ctx.add(core);
-  const coreHalo = K.ring(2.8, 4.6, 0xffb0ff, { opacity: 0.34 });
-  coreHalo.position.copy(core.position);
-  ctx.add(coreHalo);
-  ctx.animate(coreHalo, { pulse: { amp: 0.14, speed: 1.3 }, spinZ: 0.24 });
-  ctx.animate(core, { pulse: { amp: 0.06, speed: 1.1 } });
-  for (let i = 0; i < 10; i++) {
-    const a = (i / 10) * TAU;
-    const shard = K.box(0.7 + K.hash01(i * 7) * 0.9, 0.5 + K.hash01(i * 9) * 1.1, 0.5, 0x241638, {
-      kind: 'granite', roughness: 0.8, emissive: 0xd94fd0, emissiveIntensity: 0.5,
+function proofPage(ctx, side) {
+  const { K } = ctx;
+  const old = side < 0;
+  const page = new ctx.THREE.Group();
+  page.position.set(side * 6.8, old ? 2.95 : 1.7, -21);
+  page.scale.setScalar(0.55);
+  page.rotation.y = -side * 0.23;
+  const texture = proofTexture(ctx, side);
+  page.userData.disposeTextures = [texture];
+  for (let i = 1; i <= 3; i++) {
+    const leaf = K.box(6.2, 18.3, 0.12, i === 2 ? 0xbc915d : 0x513850, {
+      kind: i === 2 ? 'gold' : 'lacquer', roughness: 0.7,
     });
-    shard.position.set(Math.cos(a) * (5 + K.hash01(i * 11) * 5), 8 + K.hash01(i * 13) * 8, -50 + Math.sin(a) * 3);
-    shard.rotation.set(K.hash01(i * 17) * 3, K.hash01(i * 19) * 3, K.hash01(i * 23) * 3);
-    ctx.add(shard);
-    ctx.animate(shard, { spinX: (hashDir(i) * 0.3), spinY: (hashDir(i + 5) * 0.3), bob: { amp: 0.05, speed: 0.4, phase: i } });
+    leaf.position.set(-side * i * 0.25, i * 0.28, -i * 0.36);
+    leaf.rotation.z = -side * i * 0.055;
+    page.add(leaf);
   }
-}
+  const sheet = K.artPanel(texture, { w: 6, h: 18, z: 0, opacity: 1 });
+  sheet.material.transparent = false;
+  sheet.material.emissiveMap = texture;
+  sheet.material.emissive.setHex(0xffefdf);
+  sheet.material.emissiveIntensity = 0.46;
+  sheet.castShadow = true;
+  page.add(sheet);
 
-/** 小工具：确定性正负方向 */
-function hashDir(n) {
-  return ((n * 4.7) % 2 < 1) ? 1 : -1;
-}
-
-function addVortex(ctx, boss) {
-  const K = ctx.K;
-  const geo = new ctx.THREE.IcosahedronGeometry(7, 1);
-  const wf = new ctx.THREE.WireframeGeometry(geo);
-  const wmat = new ctx.THREE.LineBasicMaterial({
-    color: boss ? 0x7ae0ff : 0x5ad4e0, transparent: true, opacity: boss ? 0.4 : 0.3,
-    fog: true, toneMapped: false,
+  // 同一张画切成五行，朱墨涂过后旧版错位抽出，新版从青色选区中露出。
+  const rows = [];
+  for (let i = 0; i < 5; i++) {
+    const y = 5.25 - i * 1.5;
+    const crop = ctx.plateCrop(0.77, 0.36 - i * 0.045, 0.22, 0.045);
+    const print = K.artPanel(crop, { w: 5.32, h: 1.47, y, z: 0.05, opacity: 1 });
+    print.material.transparent = false;
+    print.material.emissiveMap = crop;
+    print.material.emissive.setHex(old ? 0xffccdb : 0xb7ffff);
+    print.material.emissiveIntensity = 3.5;
+    const revise = K.box(1, old ? 0.23 : 1.47, 0.035, old ? 0xbe3627 : 0x134047, {
+      kind: 'paper', emissive: old ? 0xf24434 : 0x236b75, emissiveIntensity: 0.48,
+    });
+    revise.position.y = y;
+    page.add(print, revise);
+    rows.push({ print, revise });
+  }
+  const caret = new ctx.THREE.Group();
+  const color = old ? 0xff9068 : 0xaaffef;
+  caret.add(neon(ctx, color, 0.21, 2.12, 0.1, 1.3));
+  for (const sign of [-1, 1]) {
+    const foot = neon(ctx, color, 0.95, 0.2, 0.1, 1.3);
+    foot.position.y = sign * 1.06;
+    caret.add(foot);
+  }
+  page.add(caret);
+  ctx.updater((dt, t) => {
+    const phase = t * 0.7 - side * 0.58;
+    page.rotation.z = side * 0.048 + 0.03 * Math.sin(phase * 0.52);
+    page.position.y = (old ? 2.95 : 1.7) + 0.38 * Math.sin(phase);
+    const scan = 2.5 + 2.49 * Math.sin(phase);
+    for (let i = 0; i < rows.length; i++) {
+      const { print, revise } = rows[i];
+      const progress = Math.max(0, Math.min(1, scan - i));
+      print.position.x = old ? -(0.6 + i * 0.2) * progress : 0;
+      print.position.z = 0.06 + (old ? progress * 0.74 : 0);
+      revise.scale.x = Math.max(0.01, 5.32 * (old ? progress : 1 - progress));
+      revise.position.x = side * (2.66 - revise.scale.x / 2);
+      revise.position.z = print.position.z + 0.05;
+    }
+    const row = Math.floor(scan);
+    caret.position.set((scan - row - 0.5) * 5.32, 5.25 - 1.5 * row, 1.08);
   });
-  const wire = new ctx.THREE.LineSegments(wf, wmat);
-  wire.position.set(0, 3.5, boss ? -52 : -60);
-  ctx.add(wire);
-  ctx.animate(wire, { spinY: boss ? 0.45 : 0.22, spinZ: 0.12 });
-  const wmat2 = wmat.clone();
-  wmat2.color.setHex(0xff5ad0);
-  wmat2.opacity = boss ? 0.3 : 0.2;
-  const wire2 = new ctx.THREE.LineSegments(new ctx.THREE.WireframeGeometry(new ctx.THREE.IcosahedronGeometry(10, 0)), wmat2);
-  wire2.position.copy(wire.position);
-  ctx.add(wire2);
-  ctx.animate(wire2, { spinY: boss ? -0.3 : -0.16, spinX: 0.1 });
-  const rings = boss ? 8 : 6;
-  for (let i = 0; i < rings; i++) {
-    const u = i / Math.max(1, rings - 1);
-    const r = 6 + u * (boss ? 30 : 24);
-    const color = i % 2 ? 0x5ad4e0 : (boss ? 0xff5ad0 : 0xd94fd0);
-    const ring = K.ring(r - 0.16, r + 0.16, color, { opacity: (boss ? 0.36 : 0.26) * (1 - u * 0.5) });
-    ring.position.set(0, 3 - u * 3.5, -28 - u * 74);
-    ring.rotation.z = (i % 3) * 0.4;
-    ctx.add(ring);
-    ctx.animate(ring, { spinZ: (i % 2 ? 1 : -1) * (boss ? 0.5 : 0.28), pulse: { amp: 0.04, speed: 0.6, phase: i } });
-  }
+  return page;
 }
 
-function addServerField(ctx, boss) {
-  const K = ctx.K;
+// 只随视线转向纸架，不牵动后方的散页。
+function paperRack(ctx) {
+  const rack = new ctx.THREE.Group();
+  rack.userData.ambient = true;
+  ctx.add(rack);
+  ctx.updater(() => {
+    const follow = ctx.mode === 'ex_mid' ? 0.54 : 1;
+    rack.position.x = ctx.camera.position.x * follow;
+    rack.rotation.y = ctx.camera.rotation.y * follow;
+  });
+  return rack;
+}
+
+// 装订后的两版在视野两边展开；无字的散页独立前行，整叠越过镜头再回收。
+function revisionArchive(ctx) {
+  const rack = paperRack(ctx);
   for (const side of [-1, 1]) {
-    for (let i = 0; i < (boss ? 7 : 6); i++) {
-      const s = i * 23 + (side > 0 ? 601 : 0);
-      const z = -22 - i * 14;
-      const g = new ctx.THREE.Group();
-      const h = 7 + K.hash01(s + 3) * 9;
-      const bw = 1.8 + K.hash01(s + 5) * 1.6;
-      const body = K.box(bw, h, 1.8, 0x241636, { kind: 'granite', roughness: 0.7 });
-      body.position.y = h / 2;
-      g.add(body);
-      const strip = neon(ctx, i % 2 ? 0x5ad4e0 : (boss ? 0xff5ad0 : 0xd94fd0), 0.14, h * 0.72, 0.1, boss ? 1.8 : 1.2);
-      strip.position.set(0, h * 0.5, 0.95);
-      g.add(strip);
-      const slots = 3 + (i % 3);
-      for (let k = 0; k < slots; k++) {
-        const slot = neon(ctx, i % 2 ? 0x7ae0ff : 0xff8ae0, bw * 0.7, 0.04, 0.06, 0.8);
-        slot.position.set(0, h * (0.2 + k * 0.18), 0.95);
-        g.add(slot);
-      }
-      const cap = K.sphere(0.2, i % 2 ? 0x7ae0ff : 0xff8ae0, {
-        emissive: i % 2 ? 0x7ae0ff : 0xff8ae0, emissiveIntensity: 2.4, seg: 10, seg2: 8,
-      });
-      cap.position.set(0, h + 0.26, 0);
-      g.add(cap);
-      g.position.set(side * (12 + K.hash01(s + 7) * 6), -6.4, z);
-      g.rotation.y = side * -0.12;
-      ctx.add(g);
+    rack.add(proofPage(ctx, side));
+    const crop = ctx.plateCrop(side < 0 ? 0.01 : 0.77, 0.08, 0.21, 0.64);
+    for (let i = 0; i < 10; i++) {
+      const stack = new ctx.THREE.Group();
+      stack.position.set(side * (10 + 5 * ctx.K.hash01(i + 7)), -0.8 + (i % 3) * 4.8, -24 - i * 15 - side * 3);
+      stack.rotation.set(0.15, -side * 0.48, side * (0.12 + i % 3 * 0.23));
+      const cover = ctx.K.box(7, 16, 0.43, 0x463247, { kind: 'lacquer' });
+      const edge = ctx.K.box(6.6, 15.6, 0.3, 0xad896c, { kind: 'paper' });
+      edge.position.z = 0.37;
+      const art = ctx.K.artPanel(crop, { w: 6.1, h: 15, z: 0.54, opacity: 1 });
+      art.material.transparent = false;
+      art.material.emissiveMap = crop;
+      art.material.emissive.setHex(side < 0 ? 0xffcea6 : 0xade9eb);
+      art.material.emissiveIntensity = 0.85;
+      stack.add(cover, edge, art);
+      ctx.add(stack);
+      ctx.animate(stack, { bob: { amp: 0.17, speed: 0.58, phase: i } });
     }
   }
-}
-
-function addPages(ctx, boss) {
-  const K = ctx.K;
-  const crops = [
-    [0.02, 0.04, 0.48, 0.5], [0.5, 0.08, 0.48, 0.52], [0.08, 0.52, 0.5, 0.44],
-    [0.52, 0.52, 0.46, 0.44],
-  ];
-  const n = boss ? 10 : 7;
-  for (let i = 0; i < n; i++) {
-    const tex = ctx.plateCrop(...crops[i % crops.length]);
-    const side = i % 2 ? 1 : -1;
-    const p = tex ? K.artPanel(tex, {
-      x: side * (5.4 + K.hash01(i * 17) * 6), y: 2 + K.hash01(i * 11) * 11, z: -20 - i * 9,
-      w: 3.4 + K.hash01(i * 23) * 2.4, h: 4.4 + K.hash01(i * 29) * 2.6,
-      rotationY: side * (0.3 + K.hash01(i * 31) * 0.5),
-      rotationZ: (K.hash01(i * 37) - 0.5) * 0.5,
-      opacity: boss ? 0.86 : 0.72, tint: boss ? 0xffd0ff : 0xd8b0e8,
-    }) : null;
-    if (p) {
-      ctx.add(p);
-      ctx.animate(p, { spinY: (i % 2 ? 1 : -1) * (0.14 + i * 0.01), bob: { amp: 0.06, speed: 0.3 + i * 0.02, phase: i } });
-    }
-    const edge = neon(ctx, i % 2 ? 0x5ad4e0 : (boss ? 0xff5ad0 : 0xd94fd0), 0.08, 4.6, 0.08, 1.0);
-    edge.position.set(side * (5.4 + K.hash01(i * 17) * 6), 2 + K.hash01(i * 11) * 11 + 0.4, -20 - i * 9 + 0.2);
-    ctx.add(edge);
-  }
-}
-
-function addOverwrite(ctx, boss) {
-  const K = ctx.K;
-  const eye = K.skyEye({
-    x: 13.5, y: boss ? 16.5 : 15.5, z: boss ? -84 : -96, r: boss ? 5.6 : 4.8,
-    color: 0xd8c0e0, iris: boss ? 0xff5ad0 : 0xd94fd0, pupil: 0x0a0410,
-  });
-  ctx.add(eye);
-  ctx.animate(eye, { pulse: { amp: 0.03, speed: 0.35 } });
-  const halo = K.ring(boss ? 6.2 : 5.3, boss ? 8.2 : 7.0, 0xff5ad0, { opacity: boss ? 0.18 : 0.11 });
-  halo.position.set(13.5, boss ? 16.5 : 15.5, boss ? -84.5 : -96.5);
-  ctx.add(halo);
-  ctx.animate(halo, { spinZ: 0.08 });
-  const wordDefs = boss
-    ? [{ x: -8.5, y: 16.5, t: '覆写', c: '#ffb0ff', h: 3.2 }, { x: 8.5, y: -14.8, t: '404', c: '#7ae0ff', h: 2.6 }]
-    : [{ x: 9.5, y: 16.2, t: '覆写', c: '#e8b0ff', h: 2.6 }];
-  for (let i = 0; i < wordDefs.length; i++) {
-    const d = wordDefs[i];
-    const sp = line(ctx, d.t, { x: d.x, y: d.y, z: -32 - i * 10, h: d.h, fill: d.c, opacity: 0.9 });
-    if (sp) {
-      ctx.add(sp);
-      ctx.animate(sp, { pulse: { amp: boss ? 0.3 : 0.06, speed: boss ? 4.0 : 1.0, phase: i }, bob: { amp: 0.04, speed: 0.3, phase: i } });
-    }
-  }
-  for (let i = 0; i < (boss ? 12 : 7); i++) {
-    const y = (i % 2 ? 1 : -1) * (8.4 + K.hash01(i * 13) * 5.2);
-    const z = -16 - K.hash01(i * 17) * 50;
-    const band = neon(ctx, i % 3 === 0 ? 0xffffff : (i % 2 ? 0x5ad4e0 : 0xff5ad0), 20 + K.hash01(i * 19) * 26, 0.06 + K.hash01(i * 23) * 0.18, 0.1, boss ? 1.8 : 1.1);
-    band.position.set((K.hash01(i * 29) - 0.5) * 8, y, z);
-    ctx.add(band);
-    ctx.animate(band, { pulse: { amp: boss ? 0.6 : 0.25, speed: 2.4 + i * 0.3, phase: i } });
-  }
-}
-
-function addParticles(ctx, boss) {
-  ctx.points({
-    count: boss ? 106 : 88, color: 0x8af0e8, size: 0.18, type: 'binary',
-    xRange: 34, yRange: 32, zNear: -2, zFar: -74, speed: boss ? 5.6 : 4.2, seed: 41,
-  });
-  ctx.points({
-    count: boss ? 38 : 28, color: 0xff8ae0, size: 0.16, type: 'spark',
-    xRange: 30, yRange: 28, zNear: -4, zFar: -64, speed: 2.8, seed: 43,
-  });
-  ctx.points({
-    count: boss ? 26 : 18, color: 0x6a9ec8, size: 0.5, type: 'spark',
-    xRange: 40, yRange: 30, zNear: -26, zFar: -108, speed: 0.8, seed: 47,
-  });
-}
-
-function build(ctx, boss) {
-  const { palette } = ctx;
-  ctx.atmosphere({
-    bg: palette.skyBot,
-    fogColor: mixHex(palette.fog, palette.ink, 0.5),
-    fogDensity: boss ? 0.024 : 0.021,
-    ambient: palette.ambient,
-    ambientIntensity: 0.45,
-    hemiSky: mixHex(palette.accent2, palette.fog, 0.4),
-    hemiGround: palette.ink,
-    hemiIntensity: 0.6,
-    dirColor: boss ? 0xff5ad0 : 0xc06ad0,
-    dirIntensity: boss ? 1.6 : 1.2,
-    shadow: true,
-    shadowSize: 1024,
-  });
-  addDataFloor(ctx, boss);
-  addCorridor(ctx, boss);
-  addGate(ctx, boss);
-  addVortex(ctx, boss);
-  addServerField(ctx, boss);
-  addPages(ctx, boss);
-  addOverwrite(ctx, boss);
-  addParticles(ctx, boss);
-  for (let i = 0; i < 3; i++) {
-    ctx.add(ctx.K.mistSheet({
-      x: (i - 1) * 7, y: -1.5 + i * 0.8, z: -26 - i * 18, w: 70 + i * 10, h: 22,
-      color: mixHex(palette.fog, palette.accent, 0.25 + i * 0.05),
-      opacity: boss ? 0.2 : 0.15, seed: i + 2, speed: 0.03 + i * 0.01,
-    }));
-  }
-  for (let i = 0; i < (boss ? 4 : 3); i++) {
-    const side = i % 2 ? 1 : -1;
-    ctx.add(ctx.K.volumetricBeam({
-      x: side * (10.5 + i * 2.2), y: 11, z: -36 - i * 15,
-      length: 36, radius: 2.4,
-      color: i % 2 ? 0x5ad4e0 : (boss ? 0xff5ad0 : 0xd94fd0),
-      opacity: boss ? 0.075 : 0.05,
-      tilt: side * 0.18, spin: 0.24 + i * 0.06,
-    }));
-  }
-  ctx.setSpeed(boss ? 18 : 13);
-  ctx.setSway(boss ? 0.9 : 0.65, boss ? 0.5 : 0.35);
 }
 
 export function mid(ctx) {
-  build(ctx, false);
+  const { K, palette } = ctx;
+  ctx.atmosphere({
+    bg: palette.skyBot, fogColor: 0x372237, fogDensity: 0.018,
+    ambient: palette.ambient, hemiSky: palette.glow, hemiGround: palette.ink,
+    dirColor: 0xffe8cb, dirIntensity: 1.85,
+  });
+  ctx.scene.environmentIntensity = 0.55;
+  ctx.add(K.waterFloor({ y: -7.8, color: 0x100918, roughness: 0.42, normalScale: 0.19, flow: 0.26 }));
+  revisionArchive(ctx);
+  ctx.add(K.mistSheet({ y: -2, z: -46, w: 96, h: 26, color: 0xa46483, opacity: 0.12, seed: 27 }));
+  ctx.points({ count: 105, color: 0x86c2c9, size: 0.19, type: 'binary', xRange: 48, yRange: 39, zNear: -16, zFar: -77, speed: 2.3, seed: 41 });
+  ctx.points({ count: 42, color: 0xe9ba84, size: 0.32, type: 'paper', xRange: 37, yRange: 28, zNear: -18, zFar: -62, speed: 3.2, seed: 43 });
+}
+
+// 连续纸每节一幅画和三行修订项。齿孔裁穿纸边，整幅印版随滚筒循环，不逐帧重绘。
+function tractorPaper(ctx, side) {
+  const paper = ctx.K.makeCanvas(320, 640);
+  const c = paper.getContext('2d');
+  c.drawImage(ctx.matTexture('washi').image, 0, 0, 320, 640);
+  c.fillStyle = side < 0 ? 'rgba(213,156,146,.74)' : 'rgba(183,198,201,.73)';
+  c.fillRect(0, 0, 320, 640);
+  c.strokeStyle = '#6b4148';
+  c.lineWidth = 3;
+  c.strokeRect(33, 0, 254, 640);
+  c.fillStyle = '#36192e';
+  c.fillRect(46, 27, 228, 329);
+  c.font = 'bold 34px monospace';
+  for (let i = 0; i < 3; i++) {
+    const y = 407 + 72 * i;
+    c.fillStyle = '#46233d';
+    c.fillText(`${i + 1}`, 48, y + 11);
+    c.fillRect(118, y - 8, 144 - 22 * i, 16);
+    c.fillStyle = '#b72a30';
+    c.fillText('−', 81, y + 11);
+    c.fillRect(105, y - 3, 166, 6);
+  }
+  c.globalCompositeOperation = 'destination-out';
+  for (const x of [16, 304]) {
+    for (let y = 20; y < 640; y += 40) {
+      c.beginPath();
+      c.arc(x, y, 10, 0, Math.PI * 2);
+      c.fill();
+    }
+  }
+  for (let x = 0; x < 320; x += 20) c.fillRect(x, 632, 11, 8);
+  const tex = new ctx.THREE.CanvasTexture(paper);
+  tex.colorSpace = ctx.THREE.SRGBColorSpace;
+  return tex;
+}
+
+// 钢笔尖压扁成弧面，开缝通至气孔；笔尖本身是划线的原点。
+function goldNib(ctx) {
+  const { K } = ctx;
+  const pen = new ctx.THREE.Group();
+  const nib = K.lathe([[0.05, 0], [0.27, 0.89], [0.68, 1.77], [1.13, 2.36], [0.73, 3.66]], 0xffdda0, {
+    kind: 'gold', seg: 20, roughness: 0.42, emissive: 0xfbb459, emissiveIntensity: 0.48,
+  });
+  nib.scale.z = 0.28;
+  const slit = K.box(0.085, 1.9, 0.04, 0x18071a, { kind: 'lacquer' });
+  slit.position.set(0, 1, 0.15);
+  slit.rotation.x = 0.1;
+  const vent = K.cylinder(0.22, 0.22, 0.12, 0x170620, { kind: 'lacquer' });
+  vent.rotation.x = Math.PI / 2;
+  vent.position.set(0, 2, 0.29);
+  const handle = K.cylinder(1, 0.67, 7.4, 0x301331, { kind: 'lacquer', roughness: 0.32 });
+  handle.position.y = 7.25;
+  pen.add(nib, slit, vent, handle);
+  for (const y of [3.65, 4.05, 7.7]) {
+    const band = K.cylinder(0.94, 0.94, 0.19, 0xf3ae57, { kind: 'gold', emissive: 0xac6731 });
+    band.position.y = y;
+    pen.add(band);
+  }
+  pen.rotation.z = 0.25;
+  return pen;
+}
+
+function press(ctx, side) {
+  const { K } = ctx;
+  const assembly = new ctx.THREE.Group();
+  assembly.position.set(side * 7.2, 1.9, -23);
+  assembly.rotation.set(0, -side * 0.22, side * 0.055);
+  const texture = tractorPaper(ctx, side);
+  assembly.userData.disposeTextures = [texture];
+  const crop = ctx.plateCrop(side < 0 ? 0.01 : 0.77, 0.12, 0.22, 0.24);
+  const sheets = [];
+  for (let i = 0; i < 5; i++) {
+    const sheet = K.artPanel(texture, { w: 4.4, h: 8.8, z: 0, opacity: 1 });
+    sheet.material.transparent = false;
+    sheet.material.alphaTest = 0.5;
+    sheet.material.emissiveMap = texture;
+    sheet.material.emissive.setHex(0xffc8d6);
+    sheet.material.emissiveIntensity = 0.34;
+    const art = K.artPanel(crop, { y: 1.77, z: 0.035, w: 2.96, h: 4.36, opacity: 1 });
+    art.material.transparent = false;
+    art.material.emissiveMap = crop;
+    art.material.emissive.setHex(0xffa9db);
+    art.material.emissiveIntensity = 4.5;
+    sheet.add(art);
+    assembly.add(sheet);
+    sheets.push(sheet);
+  }
+  const pen = side < 0 ? goldNib(ctx) : null;
+  const strike = pen ? K.box(1, 0.25, 0.08, 0xc72535, { kind: 'lacquer', emissive: 0xdb2024 }) : null;
+  if (pen) assembly.add(pen, strike);
+  const seal = K.giantSeal({ text: side < 0 ? '覆' : '写', size: 3, z: 0.22, color: 0xb41133, glow: 0xffcb8f });
+  seal.material.emissiveMap = seal.material.map;
+  seal.material.transparent = false;
+  seal.rotation.z = -0.21 * side;
+  assembly.add(seal);
+  for (const y of [-6.65, 6.65]) {
+    const roller = K.cylinder(0.37, 0.37, 5.2, 0x301729, { kind: 'lacquer', roughness: 0.4 });
+    roller.rotation.z = Math.PI / 2;
+    roller.position.set(0, y, 0.44);
+    for (const sign of [-1, 1]) {
+      const cap = K.cylinder(0.55, 0.55, 0.32, 0xfbaf60, { kind: 'gold', emissive: 0x995431 });
+      cap.position.y = sign * 2.45;
+      roller.add(cap);
+    }
+    assembly.add(roller);
+  }
+  ctx.updater((dt, t) => {
+    const beat = t * 0.38 + (pen ? 0.22 : 0.61);
+    const phase = beat - Math.floor(beat);
+    const feed = Math.max(0, (phase - 0.68) / 0.32);
+    const scroll = feed * feed * (3 - 2 * feed);
+    for (let i = 0; i < sheets.length; i++) sheets[i].position.y = 8.8 * (i - 1 - scroll) - 1.35;
+    const hit = Math.pow(Math.sin(Math.PI * Math.min(1, phase / 0.68)), 4);
+    seal.position.set(0, (pen ? -3.55 : 0.65) - 8.8 * scroll, 0.18 + 0.86 * (1 - hit));
+    seal.material.emissiveIntensity = 0.25 + hit * 1.2;
+    seal.scale.setScalar(Math.min(1, phase * 14, (1 - scroll) * 4));
+    if (pen) {
+      const sweep = 0.5 - 0.5 * Math.cos(Math.PI * Math.min(1, phase / 0.64));
+      const tip = sweep - scroll;
+      pen.position.set(-1.44 + tip * 2.88, 0.35 + 0.62 * tip, 0.22 + Math.sin(Math.PI * scroll));
+      strike.scale.x = 0.01 + sweep * 2.94;
+      strike.rotation.z = 0.212;
+      strike.position.set(-1.44 + sweep * 1.44, 0.35 + 0.31 * sweep - 8.8 * scroll, 0.125);
+    }
+  });
+  return assembly;
 }
 
 export function boss(ctx) {
-  build(ctx, true);
+  const { K, palette } = ctx;
+  ctx.atmosphere({
+    bg: palette.skyBot, fogColor: 0x481b39, fogDensity: 0.021, ambient: palette.ambient,
+    hemiSky: palette.accent2, hemiGround: palette.ink, dirColor: 0xffb8c2, dirIntensity: 2.5,
+  });
+  ctx.add(K.waterFloor({ y: -9, color: 0x170413, roughness: 0.3, normalScale: 0.16, flow: 0.55 }));
+  const rack = paperRack(ctx);
+  for (const side of [-1, 1]) {
+    rack.add(press(ctx, side));
+    const crops = Array.from({ length: 4 }, (_, j) => ctx.plateCrop(side < 0 ? 0.01 : 0.76, 0.12 + j * 0.042, 0.23, 0.042));
+    for (let i = 0; i < 16; i++) {
+      const torn = new ctx.THREE.Group();
+      torn.position.set(side * (13 + K.rr(i * 5, 0, 7)), K.rr(i * 7 + side, -5, 13), -23 - 9.375 * i);
+      for (const [j, crop] of crops.entries()) {
+        const strip = K.artPanel(crop, { x: side * j * 0.48, y: j * 1.84, z: j * 0.54, w: 6.8, h: 1.65, opacity: 1 });
+        strip.material.transparent = false;
+        strip.material.emissiveMap = crop;
+        strip.material.emissive.setHex(j === 1 ? 0xff586b : 0xcfa7ed);
+        strip.material.emissiveIntensity = j === 1 ? 2.8 : 1.3;
+        torn.add(strip);
+      }
+      torn.rotation.z = side * K.rr(i + 2, 0.08, 0.9);
+      ctx.add(torn);
+      ctx.animate(torn, { spinY: side * 0.32, bob: { amp: 0.45, speed: 0.83, phase: i } });
+    }
+  }
+  ctx.add(K.mistSheet({ y: 1.3, z: -47, w: 94, h: 24, color: 0x883865, opacity: 0.18, seed: 36 }));
+  ctx.points({ count: 170, color: 0xff859e, size: 0.21, type: 'binary', xRange: 45, yRange: 36, zNear: -15, zFar: -85, speed: 4.8, seed: 45 });
 }

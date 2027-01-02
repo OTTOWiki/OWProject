@@ -1,300 +1,303 @@
 /**
- * 构图：中心是暗绿雾中走廊与祭坛纵深，亮光只在两侧塔窗、瓶光与顶部边缘。
+ * 道中：左侧供幡、右侧宝瓶；镜头抬过水上塔林，露出供座底下的毒痕。
+ * 终局：供瓶倒倾，金液化作毒瀑；对岸漆座睁眼。
  */
-function mixHex(a, b, t) {
-  const ar = (a >> 16) & 255; const ag = (a >> 8) & 255; const ab = a & 255;
-  const br = (b >> 16) & 255; const bg = (b >> 8) & 255; const bb = b & 255;
-  return (Math.round(ar + (br - ar) * t) << 16)
-    | (Math.round(ag + (bg - ag) * t) << 8)
-    | Math.round(ab + (bb - ab) * t);
-}
+const GILT = { kind: 'gold', roughness: 0.42, emissive: 0xc1904a, emissiveIntensity: 0.46, seg: 16 };
 
-function glow(ctx, color, w, h, d, intensity = 2.0) {
-  return ctx.K.box(w, h, d, 0x000000, { emissive: color, emissiveIntensity: intensity, kind: 'ceramic', roughness: 0.35 });
-}
-
-function towerTip(ctx, x, y, z, boss) {
-  const K = ctx.K;
-  const tip = K.sphere(0.42, boss ? 0xf0ffb0 : 0xb8e060, {
-    emissive: boss ? 0xf0ffb0 : 0xb8e060,
-    emissiveIntensity: boss ? 3.0 : 1.4, seg: 12, seg2: 8,
-  });
-  tip.position.set(x, y, z);
-  ctx.add(tip);
-  const halo = K.ring(0.5, 1.1, boss ? 0xd0ff80 : 0xa0e030, { opacity: boss ? 0.3 : 0.16 });
-  halo.position.copy(tip.position);
-  ctx.add(halo);
-  ctx.animate(halo, { pulse: { amp: 0.12, speed: 0.8 + 0.1 }, spinZ: 0.06 });
-}
-
-function addSwampFloor(ctx, boss) {
-  const K = ctx.K;
-  const ground = K.ground({ y: -6.5, w: 200, d: 340, color: 0x141c0a, kind: 'asphalt', roughness: 0.92 });
-  ctx.add(ground);
-  const water = K.waterFloor({
-    y: -6.34, size: [180, 340], color: boss ? 0x0c1404 : 0x0a1204,
-    normalScale: boss ? 0.3 : 0.25, roughness: boss ? 0.25 : 0.22, metalness: 0.12, envMapIntensity: 0.45, flow: 0.4,
-  });
-  ctx.add(water);
-  // 毒沼发光脉络（细条，压暗中心亮度）
-  for (let i = 0; i < 8; i++) {
-    const side = i % 2 ? 1 : -1;
-    const vein = glow(ctx, i % 3 ? 0x4a7a14 : 0x8ac020, 0.1, 0.02, 16 + K.hash01(i * 7) * 20, 0.8);
-    vein.position.set(side * (5.5 + K.hash01(i * 11) * 9), -6.24, -14 - i * 12);
-    vein.rotation.y = side * (0.3 + K.hash01(i * 13) * 0.4);
-    ctx.add(vein);
-  }
-}
-
-function addTowers(ctx, boss) {
-  const K = ctx.K;
-  for (const side of [-1, 1]) {
-    const big = K.pagoda({
-      scale: boss ? 2.5 : 2.1, tiers: 4,
-      body: 0x2e4418, roof: 0x1a280c,
-      window: boss ? 0xd8ff90 : 0x9ad030, glow: true,
-    });
-    big.position.set(side * (12.2 + K.hash01(side * 7) * 1.6), -6.5, side < 0 ? -24 : -29);
-    big.rotation.y = side * 0.16;
-    ctx.add(big);
-    const topY = -6.5 + (boss ? 2.5 : 2.1) * 2.7 * 4 * 0.98;
-    towerTip(ctx, big.position.x, topY, big.position.z, boss);
-    const base = K.box(7, 0.5, 7, 0x1c2a0c, { kind: 'stone', roughness: 0.9 });
-    base.position.set(big.position.x, -6.2, big.position.z);
-    ctx.add(base);
-  }
-  for (const side of [-1, 1]) {
-    for (let i = 0; i < (boss ? 5 : 4); i++) {
-      const s = i * 29 + (side > 0 ? 307 : 0);
-      const z = -30 - i * 16;
-      const p = K.pagoda({
-        scale: 1.2 + K.hash01(s + 3) * 1.0,
-        tiers: 2 + (i % 2),
-        body: 0x263816, roof: 0x141f08,
-        window: boss ? 0xc0ff60 : 0x86c028, glow: i % 2 === 0,
-      });
-      p.position.set(side * (12 + K.hash01(s + 7) * 6), -6.5, z);
-      p.rotation.y = side * 0.1;
-      ctx.add(p);
-    }
-  }
-  const inv = boss ? 5 : 3;
-  for (let i = 0; i < inv; i++) {
-    const side = i % 2 ? 1 : -1;
-    const p = K.pagoda({
-      scale: 1.0 + K.hash01(i * 17) * 0.9, tiers: 3, flip: true,
-      body: 0x22300f, roof: 0x121c06,
-      window: boss ? 0xb8ff60 : 0x86c028, glow: boss,
-    });
-    p.position.set(side * (11 + K.hash01(i * 19) * 7), boss ? 18.5 : 17.5, -40 - i * 20);
-    p.rotation.y = side * 0.2;
-    ctx.add(p);
-    ctx.animate(p, { bob: { amp: 0.04, speed: 0.3, phase: i } });
-  }
-}
-
-function addThrone(ctx, boss) {
-  const K = ctx.K;
-  for (let i = 0; i < 5; i++) {
-    const w = 16 - i * 2.2;
-    const step = K.box(w, 0.85, 2.4, 0x1c2a10, { kind: 'stone', roughness: 0.9 });
-    step.position.set(0, -6.1 + i * 0.85, -28 + i * 2.4);
-    ctx.add(step);
-    const trim = glow(ctx, boss ? 0x8ac020 : 0x5a8018, w, 0.05, 0.1, boss ? 0.9 : 0.5);
-    trim.position.set(0, -5.7 + i * 0.85, -26.9 + i * 2.4);
-    ctx.add(trim);
-  }
-  const seat = K.box(5.4, 1.2, 3.6, 0x1a260c, { kind: 'wood', roughness: 0.85 });
-  seat.position.set(0, -1.8, -40);
-  ctx.add(seat);
-  const back = K.box(5.6, 6.4, 0.7, 0x1a260c, { kind: 'wood', roughness: 0.85 });
-  back.position.set(0, 1.6, -42);
-  ctx.add(back);
-  for (let i = 0; i < 3; i++) {
-    const spike = K.cone(0.34, 1.8, 0x2e4418, { seg: 5, kind: 'ceramic' });
-    spike.position.set((i - 1) * 1.4, 5.4, -42);
-    ctx.add(spike);
-  }
-  for (const side of [-1, 1]) {
-    const burner = K.cylinder(0.42, 0.62, 1.3, 0x2a2412, { kind: 'metal', roughness: 0.6, seg: 10 });
-    burner.position.set(side * 5.2, -5.4, -24);
-    ctx.add(burner);
-    const fire = K.sphere(0.3, 0xc0ff70, { emissive: 0xc0ff70, emissiveIntensity: 2.4, seg: 12, seg2: 8 });
-    fire.position.set(side * 5.2, -4.5, -24);
-    ctx.add(fire);
-    const halo = K.ring(0.36, 0.72, 0xb8ff60, { opacity: 0.28 });
-    halo.position.copy(fire.position);
-    ctx.add(halo);
-    ctx.animate(halo, { pulse: { amp: 0.16, speed: 1.3, phase: side }, spinZ: 0.1 });
-  }
-}
-
-function addBottle(ctx, boss) {
-  const K = ctx.K;
-  const g = new ctx.THREE.Group();
-  const bottle = K.bottle({
-    scale: boss ? 3.4 : 3.0,
-    color: boss ? 0x4a6428 : 0x3e5622,
-    rim: boss ? 0xf0ffc0 : 0xcfe8a0,
-    cracked: boss,
-  });
-  // 物理玻璃：把 lathe 瓶身换成 transmission 材质
-  const body = bottle.children[0];
-  if (body && body.material) {
-    const gmat = K.glass(0x5a7a30, {
-      roughness: 0.04, transmission: 0.48, thickness: 0.9, ior: 1.45,
-      envMapIntensity: 1.25, clearcoat: 0.9,
-      attenuationColor: 0x9ad848, attenuationDistance: 1.6,
-      side: ctx.THREE.DoubleSide,
-    });
-    body.material = gmat;
-    body.castShadow = false;
-    body.receiveShadow = false;
-  }
-  const liquid = new ctx.THREE.Mesh(
-    new ctx.THREE.SphereGeometry(2.0, 24, 18),
-    new ctx.THREE.MeshStandardMaterial({
-      color: 0x2a3a10, emissive: 0x9aff40, emissiveIntensity: 0.8,
-      transparent: true, opacity: 0.5, roughness: 0.3, metalness: 0.1,
+// 透光外壳、带液面的内胆分开旋制；瓶口和腰线是两道实心箍。
+function votiveBottle(ctx, altar, broken = false) {
+  const { K } = ctx;
+  const profile = [
+    [0.82, 0], [1.44, 0.45], [1.81, 1.38], [1.86, 2.35], [1.64, 3.12],
+    [1.18, 3.65], [0.55, 4.23], [0.42, 4.78], [0.46, 5.92], [0.84, 6.4],
+  ];
+  const shell = new ctx.THREE.Mesh(
+    new ctx.THREE.LatheGeometry(profile.map(([r, y]) => new ctx.THREE.Vector2(r, y)), 24),
+    K.glass(0x98d3b4, {
+      transmission: 0.64, thickness: 0.24, attenuationColor: 0x89ba84, roughness: 0.13, clearcoat: 0.8,
     }),
   );
-  liquid.position.y = 2.6;
-  liquid.scale.y = 1.25;
-  g.add(liquid);
-  for (let i = 0; i < (boss ? 4 : 2); i++) {
-    const r = K.ring((boss ? 3.6 : 3.2) + i * 0.5, (boss ? 3.75 : 3.32) + i * 0.5, 0xd0ff80, {
-      opacity: boss ? 0.26 - i * 0.04 : 0.15 - i * 0.04,
-    });
-    r.rotation.x = Math.PI / 2;
-    r.position.y = (boss ? 2.2 : 1.8) + i * 2.4;
-    g.add(r);
-    ctx.animate(r, { spinZ: (i % 2 ? 1 : -1) * 0.2, pulse: { amp: 0.04, speed: 0.6, phase: i } });
+  const liquid = broken
+    ? [[0, 2.38], [1.74, 2.38], [1.56, 3.1], [1.12, 3.6], [0.46, 4.2], [0.34, 4.8], [0.38, 6.4]]
+    : [[0, 0.1], [0.76, 0.1], [1.34, 0.54], [1.7, 1.4], [1.74, 2.38], [0, 2.38]];
+  const elixir = K.lathe(liquid, 0x609b53, { kind: 'ceramic', seg: 18, emissive: 0xaaf24f, emissiveIntensity: 0.5 });
+  altar.add(shell, elixir);
+  if (!broken) {
+    const cork = K.cylinder(0.54, 0.37, 0.7, 0x9c3621, { kind: 'lacquer', seg: 12 });
+    cork.position.y = 6.68;
+    altar.add(cork);
   }
-  if (boss) {
-    const leak = K.sphere(2.0, 0xe8ffa0, { emissive: 0xe8ffa0, emissiveIntensity: 2.2, seg: 20, seg2: 14 });
-    leak.position.set(0, 6.4, 0);
-    g.add(leak);
-    const leakHalo = K.ring(2.4, 4.2, 0xd0ff80, { opacity: 0.28 });
-    leakHalo.position.copy(leak.position);
-    g.add(leakHalo);
-    ctx.animate(leakHalo, { pulse: { amp: 0.12, speed: 0.9 }, spinZ: 0.12 });
-    for (const side of [-1, 1]) {
-      const beam = glow(ctx, 0xd0ff80, 1.0, 14, 0.08, 0.8);
-      beam.position.set(side * 4.6, 6, 0.4);
-      beam.rotation.z = side * 0.45;
-      g.add(beam);
-    }
+  for (const [r, y, h] of [[0.91, 6.4, 0.34], [0.58, 5.02, 0.14], [1.9, 2.39, 0.09], [1.06, 0.06, 0.22]]) {
+    const band = K.cylinder(r, r, h, 0xffdd8c, GILT);
+    band.position.y = y;
+    altar.add(band);
   }
-  // 瓶身轮廓光（垂直霓虹边）与背光板，保证毒雾中可读
+  // 瓶肩上的两笔高光顺着收颈向外折，暗部仍可认出器形。
   for (const side of [-1, 1]) {
-    const seam = ctx.K.box(0.1, 8.2, 0.1, 0x000000, {
-      emissive: boss ? 0xe8ffa0 : 0xc0e878, emissiveIntensity: boss ? 2.0 : 1.2, kind: 'metal', roughness: 0.4,
-    });
-    seam.position.set(side * 2.75, 3.6, 0.1);
-    g.add(seam);
+    const stroke = K.tube(profile.slice(1, 9).map(([r, y]) => [side * r * 0.95, y, r * 0.34]),
+      side < 0 ? 0.045 : 0.026, 0xb6d9bf, { kind: 'glass', seg: 14, radial: 4, emissive: 0xbce6b8, emissiveIntensity: 0.48 });
+    altar.add(stroke);
   }
-  const rimLight = ctx.K.ring(2.9, 3.05, 0xd0ff80, { opacity: boss ? 0.4 : 0.26 });
-  rimLight.rotation.x = Math.PI / 2;
-  rimLight.position.y = 6.9;
-  g.add(rimLight);
-  const backGlow = ctx.K.panel(null, {
-    x: 0, y: 4.2, z: -4.2, w: 10, h: 14, color: 0x2a4a10, opacity: boss ? 0.55 : 0.42,
-  });
-  g.add(backGlow);
-  g.position.set(9.2, 2.2, boss ? -30 : -34);
-  g.rotation.z = boss ? 0.26 : 0.12;
-  g.rotation.y = -0.3;
-  ctx.add(g);
-  ctx.animate(g, { bob: { amp: 0.08, speed: 0.25 }, spinY: boss ? 0.12 : 0.07 });
-  const pl = new ctx.THREE.PointLight(0xaaff50, boss ? 70 : 40, 44, 2);
-  pl.position.set(9.2, 6.5, boss ? -30 : -34);
-  ctx.add(pl);
-  if (boss) {
-    ctx.add(K.shardField({
-      x: 9.2, y: 6.5, z: -30, count: 14, spread: 9,
-      color: 0xbfe88a, seed: 6,
-    }));
-  }
+  return elixir;
 }
 
-function addGreenEye(ctx, boss) {
-  const K = ctx.K;
-  const eye = K.skyEye({
-    x: -13, y: boss ? 18 : 16.5, z: boss ? -92 : -102, r: boss ? 6.2 : 5.2,
-    color: 0xc8d8a8, iris: boss ? 0x9aff50 : 0x86c028, pupil: 0x060c04,
+function offering(ctx) {
+  const { K } = ctx;
+  const altar = new ctx.THREE.Group();
+  altar.userData.ambient = true;
+  altar.position.set(7.24, 2.8, -24.6);
+  altar.rotation.y = -0.29;
+  ctx.add(altar);
+  const elixir = votiveBottle(ctx, altar);
+
+  // 贴金背光有缺口；外圈的箔片只沿完好的半边排开。
+  const halo = new ctx.THREE.Group();
+  halo.position.set(0, 3.62, -2.1);
+  altar.add(halo);
+  for (const [r, width, start, arc] of [[3.26, 0.08, 0, Math.PI * 2], [3.57, 0.23, -0.4, 4.28], [3.57, 0.09, 4.2, 0.74]]) {
+    halo.add(new ctx.THREE.Mesh(new ctx.THREE.RingGeometry(r, r + width, 56, 1, start, arc), K.basic(0xd3a35f)));
+  }
+  for (let i = 0; i < 17; i++) {
+    const a = i * Math.PI / 12;
+    const foil = K.box(0.12, i % 3 ? 0.28 : 0.78, 0.07, 0xf6d891, GILT);
+    foil.position.set(-4.14 * Math.sin(a), 4.14 * Math.cos(a), 0);
+    foil.rotation.z = a;
+    halo.add(foil);
+  }
+
+  // 莲瓣从金到锈，正面缺瓣处渗出毒液；每一滴在下方水面激起一圈涟漪。
+  const bowl = K.lathe([[0.45, -1.2], [1.72, -0.95], [2.2, -0.28], [2.28, -0.17]],
+    0xb36f36, { kind: 'rust', seg: 16, roughness: 0.86 });
+  altar.add(bowl);
+  for (let i = 1; i < 12; i++) {
+    const a = i * Math.PI / 6;
+    const corroded = i === 1 || i > 9;
+    const petal = K.sphere(1, corroded ? 0x653a25 : 0xf5be65,
+      { ...(corroded ? { kind: 'rust' } : GILT), seg: 6, seg2: 4, flatShading: true });
+    petal.scale.set(0.46, 1.48, 0.34);
+    petal.rotation.set(1, a, 0, 'YXZ');
+    petal.position.set(1.75 * Math.sin(a), -0.34, 1.75 * Math.cos(a));
+    altar.add(petal);
+  }
+  const acid = { kind: 'glass', seg: 8, emissive: 0xb5f257, emissiveIntensity: 0.8 };
+  for (const [x, h] of [[-0.72, 0.85], [-0.22, 1.95], [0.38, 1.28]]) {
+    const streak = K.cylinder(0.13, 0.04, h, 0xabdb66, acid);
+    streak.position.set(x, -0.25 - h / 2, 2.17);
+    altar.add(streak);
+  }
+  const drop = K.sphere(0.14, 0xccea81, { ...acid, seg2: 5 });
+  drop.scale.y = 1.8;
+  const ripple = K.ring(0.95, 1, 0xbcdc83, { seg: 32 });
+  ripple.rotation.x = -Math.PI / 2;
+  const light = new ctx.THREE.PointLight(0xcaf47d, 14, 6, 2);
+  light.position.set(-1.3, -1, 2.9);
+  altar.add(drop, ripple, light);
+  ctx.updater((dt, t) => {
+    const phase = (t / 3.8) % 1;
+    // 随视角抬升，供座向内飘半步，瓶肩不被画框切断。
+    altar.position.x = 6.85 + 0.39 * Math.cos(t * 0.093);
+    altar.position.y = 2.8 + 0.22 * Math.sin(t * 0.58);
+    halo.rotation.z = 0.23 * Math.sin(t * 0.26);
+    elixir.material.emissiveIntensity = 0.52 + 0.23 * Math.cos(phase * Math.PI * 2);
+    const water = -4.94 - altar.position.y;
+    drop.position.set(-0.22, -2.2 + (water + 2.2) * phase ** 2, 2.17);
+    ripple.position.set(-0.22, water, 2.17);
+    ripple.scale.setScalar(0.35 + 3.5 * phase);
+    ripple.material.opacity = (1 - phase) * 0.7;
   });
-  ctx.add(eye);
-  ctx.animate(eye, { pulse: { amp: 0.03, speed: 0.3 } });
-  const halo = K.ring(boss ? 6.8 : 5.6, boss ? 9 : 7.6, 0x9aff50, { opacity: boss ? 0.16 : 0.1 });
-  halo.position.set(-13, boss ? 18 : 16.5, boss ? -92.5 : -102.5);
-  ctx.add(halo);
-  ctx.animate(halo, { pulse: { amp: 0.06, speed: 0.4 }, spinZ: 0.05 });
 }
 
-function addParticles(ctx, boss) {
-  ctx.points({
-    count: boss ? 56 : 46, color: 0xa0e030, size: 0.22, type: 'bubble',
-    xRange: 34, yRange: 30, zNear: -3, zFar: -70, speed: boss ? 2.4 : 1.8, seed: 31,
-  });
-  ctx.points({
-    count: boss ? 62 : 50, color: 0xc8ff70, size: 0.15, type: 'spark',
-    xRange: 36, yRange: 30, zNear: -4, zFar: -78, speed: boss ? 2.4 : 1.8, seed: 33,
-  });
-  ctx.points({
-    count: boss ? 34 : 22, color: 0x5a8a1c, size: 0.55, type: 'spark',
-    xRange: 42, yRange: 32, zNear: -26, zFar: -112, speed: 0.9, seed: 37,
-  });
-}
-
-function build(ctx, boss) {
-  const { palette } = ctx;
-  ctx.atmosphere({
-    bg: palette.skyBot,
-    fogColor: mixHex(palette.fog, palette.ink, 0.5),
-    fogDensity: boss ? 0.027 : 0.024,
-    ambient: palette.ambient,
-    ambientIntensity: 0.5,
-    hemiSky: mixHex(palette.accent2, palette.fog, 0.4),
-    hemiGround: palette.ink,
-    hemiIntensity: 0.65,
-    dirColor: boss ? 0xd0ff80 : 0xa0e030,
-    dirIntensity: boss ? 2.2 : 1.7,
-    shadow: true,
-    shadowSize: 1024,
-  });
-  addSwampFloor(ctx, boss);
-  addTowers(ctx, boss);
-  addThrone(ctx, boss);
-  addBottle(ctx, boss);
-  addGreenEye(ctx, boss);
-  addParticles(ctx, boss);
-  for (let i = 0; i < 4; i++) {
-    ctx.add(ctx.K.mistSheet({
-      x: (i % 2 ? 1 : -1) * (4 + i * 3), y: -3 + i * 1.4, z: -22 - i * 17,
-      w: 60 + i * 8, h: 18 + i * 3,
-      color: mixHex(palette.fog, palette.accent, 0.32 + i * 0.06),
-      opacity: boss ? 0.26 - i * 0.02 : 0.2 - i * 0.02,
-      seed: i + 3, speed: 0.022 + i * 0.006,
-    }));
+function votiveScroll(ctx) {
+  const { K } = ctx;
+  const scroll = new ctx.THREE.Group();
+  scroll.position.set(-8.4, 9, -28);
+  scroll.userData.ambient = true;
+  scroll.rotation.y = 0.26;
+  const art = ctx.plateCrop(0.006, 0.27, 0.18, 0.66);
+  const silk = K.curtain({ z: 0, w: 3.2, h: 15, color: 0xfbeac4, texture: art });
+  silk.material.emissiveMap = art;
+  silk.material.emissive.setHex(0xffe2a6);
+  silk.material.emissiveIntensity = 2;
+  const seal = K.giantSeal({ x: 0.18, y: -5.6, z: 0.26, size: 1.72, text: '供', color: 0xb53725, glow: 0x9e3622 });
+  seal.rotation.z = -0.1;
+  const rod = K.cylinder(0.12, 0.12, 3.98, 0xebc883, GILT);
+  rod.rotation.z = Math.PI / 2;
+  rod.position.y = -7.5;
+  scroll.add(silk, seal, rod);
+  for (const side of [-1, 1]) {
+    const border = K.box(0.13, 15, 0.24, 0xb64229, { kind: 'lacquer', emissive: 0x7b2e1f });
+    border.position.x = side * 1.6;
+    const tassel = K.cone(0.2, 1.94, 0xc85332, { kind: 'fabric', seg: 6, emissive: 0x79261c });
+    tassel.position.set(side * 1.52, -8.45, 0);
+    scroll.add(border, tassel);
   }
-  for (let i = 0; i < (boss ? 4 : 3); i++) {
-    const side = i % 2 ? 1 : -1;
-    ctx.add(ctx.K.volumetricBeam({
-      x: side * (10 + i * 2.4), y: 12, z: -36 - i * 16,
-      length: 40, radius: 2.1,
-      color: boss ? 0xd0ff80 : 0x9ae030,
-      opacity: boss ? 0.055 : 0.035,
-      tilt: side * 0.24, spin: 0.2 + i * 0.07,
-    }));
-  }
-  ctx.setSpeed(boss ? 15 : 11);
-  ctx.setSway(boss ? 0.75 : 0.55, boss ? 0.4 : 0.3);
+  ctx.add(scroll);
+  ctx.updater((dt, t) => { scroll.rotation.z = -0.07 + 0.04 * Math.sin(t * 0.5); });
 }
 
 export function mid(ctx) {
-  build(ctx, false);
+  const { K, palette } = ctx;
+  ctx.atmosphere({
+    bg: palette.skyBot, fogColor: 0x24363a, fogDensity: 0.021,
+    ambient: palette.ambient, hemiSky: 0x9cbaba, hemiGround: 0x362528,
+    dirColor: 0xffe3bf, dirIntensity: 2.8,
+  });
+  ctx.add(K.waterFloor({ y: -5, color: 0x102326, flow: 0.34, roughness: 0.33 }));
+  for (const [x, z, scale, tiers] of [[-8.6, -35, 1.35, 3], [13, -73, 2.4, 4], [-16, -106, 1.96, 5], [10, -141, 2, 3]]) {
+    const tower = K.pagoda({ x, y: -5, z, scale, tiers, body: 0x443135, roof: 0x181e24, window: 0xcb9156 });
+    tower.rotation.y = x * 0.024;
+    ctx.add(tower);
+  }
+  votiveScroll(ctx);
+  offering(ctx);
+  ctx.add(K.mistSheet({ y: -2.8, z: -35, w: 46, h: 9, color: 0x76a39a, opacity: 0.26, seed: 15 }));
+  ctx.add(K.mistSheet({ x: 7, y: -1.8, z: -20, w: 9, h: 5.2, color: 0xbdd96e, opacity: 0.34, seed: 5 }));
+  ctx.points({ count: 74, color: 0xb2d17d, size: 0.15, type: 'bubble', xRange: 23, yRange: 28, zFar: -47, speed: 1.1, seed: 31 });
+}
+
+function watchfulThrone(ctx) {
+  const { K } = ctx;
+  const throne = new ctx.THREE.Group();
+  throne.userData.ambient = true;
+  throne.position.set(6.1, 0, -21);
+  throne.rotation.y = -0.27;
+  ctx.add(throne);
+  const lacquer = { kind: 'lacquer', roughness: 0.36, emissive: 0x641e1e, emissiveIntensity: 0.58, castShadow: true };
+  const back = K.box(3.96, 6.7, 0.58, 0x972d25, lacquer);
+  back.position.set(0, 4.5, -0.48);
+  const print = ctx.plateCrop(0.65, 0.54, 0.34, 0.45);
+  const panel = K.artPanel(print, { w: 3.5, h: 6.25, y: 4.5, z: -0.16, opacity: 1 });
+  panel.material.emissiveMap = print;
+  panel.material.emissive.setHex(0xff9e6c);
+  panel.material.emissiveIntensity = 2.5;
+  const seat = K.box(4.62, 0.62, 3.35, 0xac3d2c, lacquer);
+  seat.position.set(0, 1, 0.66);
+  throne.add(back, panel, seat);
+  // 枝刺从椅背分叉，向两边张开；低处的漆皮剥落，露出锈蚀的底座。
+  for (let i = -3; i <= 3; i++) {
+    const h = 4.7 - Math.abs(i) * 0.86;
+    const spine = K.cone(0.41, h, 0xf1ad64, { ...GILT, seg: 6 });
+    spine.rotation.z = -i * 0.18;
+    spine.position.set(i * 0.83, 6.96 + h * 0.5, -0.46);
+    throne.add(spine);
+  }
+  for (const side of [-1, 1]) {
+    const rail = K.cylinder(0.13, 0.22, 7.65, 0xe2a262, GILT);
+    rail.position.set(side * 1.94, 4.87, -0.04);
+    const arm = K.box(0.6, 0.42, 2.9, 0xbc492d, lacquer);
+    arm.position.set(side * 1.94, 2.47, 1.08);
+    const leg = K.cylinder(0.24, 0.42, 6.8, 0x853429, { kind: 'rust', seg: 8 });
+    leg.position.set(side * 1.94, -0.92, 2.04);
+    const cap = K.sphere(0.35, 0xecc168, { ...GILT, seg: 10, seg2: 7 });
+    cap.position.set(side * 1.94, 2.85, 2.04);
+    throne.add(rail, arm, leg, cap);
+  }
+  for (let i = 0; i < 4; i++) {
+    const plinth = K.box(6.6 - i * 0.87, 1.31, 5.54 - i * 0.87, 0x603336, { kind: 'granite' });
+    plinth.position.set(0, -3.69 + i * 1.28, 0.4);
+    throne.add(plinth);
+  }
+  const eye = K.eye({ x: 0, y: 5.65, z: 0.06, scale: 0.95, iris: 0xb8ed58, pupil: 0x0b0e08, color: 0xd69040 });
+  const light = new ctx.THREE.PointLight(0xfdd095, 18, 8, 2);
+  light.position.set(-1.6, 6.9, 3.95);
+  throne.add(eye, light);
+  ctx.updater((dt, t) => {
+    throne.position.x = 5.83 + 0.27 * Math.cos(t * 0.13);
+    eye.scale.y = 0.94 - 0.83 * Math.max(0, Math.sin(t * 1.05)) ** 14;
+    eye.rotation.y = -0.12 + 0.14 * Math.sin(t * 0.54);
+  });
+}
+
+// 以瓶口为轴倾倒；毒瀑、水纹、碎裂的金轮与瓶身一起巡航。
+function pouringVessel(ctx) {
+  const { K } = ctx;
+  const spill = new ctx.THREE.Group();
+  spill.userData.ambient = true;
+  spill.position.set(-5.55, 3.3, -20.5);
+  spill.rotation.y = 0.26;
+  ctx.add(spill);
+  const pivot = new ctx.THREE.Group();
+  const bottle = new ctx.THREE.Group();
+  bottle.position.y = -6.4;
+  pivot.rotation.z = Math.PI + 0.2;
+  pivot.add(bottle);
+  spill.add(pivot);
+  const elixir = votiveBottle(ctx, bottle, true);
+  for (const path of [
+    [[-1.3, 2.4, 1.35], [-0.8, 1.8, 1.7], [-0.26, 1.96, 1.86], [0.15, 0.82, 1.66], [0.7, 0.3, 1.07]],
+    [[-0.26, 1.96, 1.86], [0.37, 1.77, 1.82], [1.32, 2.12, 1.39]],
+  ]) {
+    bottle.add(K.tube(path, 0.045, 0xe0e395, { kind: 'glass', emissive: 0xd8e789, seg: 9, radial: 4 }));
+  }
+  for (let i = 0; i < 7; i++) {
+    const arc = new ctx.THREE.Mesh(new ctx.THREE.RingGeometry(2.87, i % 2 ? 3.12 : 2.94, 16, 1, 0, 0.7),
+      K.basic(i % 2 ? 0xb56b45 : 0xd4b679));
+    arc.rotation.z = i * 0.9;
+    arc.position.set(0.23 * Math.cos(i), 4.05 + 0.25 * Math.sin(i), -2.1);
+    spill.add(arc);
+  }
+  const shards = [];
+  for (let i = 0; i < 13; i++) {
+    const shard = K.cone(K.rr(i + 9, 0.08, 0.26), K.rr(i + 3, 0.36, 1.24), 0xbde5b6,
+      { kind: 'glass', seg: 3, emissive: 0x91b38c, emissiveIntensity: 0.32, flatShading: true });
+    shard.position.set((i % 2 ? -1 : 1) * K.rr(i, 0.85, 2.2), 2.28 * Math.sin(i * 7), K.rr(i + 14, -0.6, 0.7));
+    shard.rotation.z = i * 1.9;
+    shards.push(shard);
+    spill.add(shard);
+  }
+  const flow = K.tube([[0, 0, 0], [0.17, -1.1, 0], [0.06, -3, 0], [0.25, -7.3, 0]], 0.18,
+    0x86a943, { kind: 'glass', emissive: 0xa7da59, roughness: 0.16, seg: 18, radial: 8 });
+  spill.add(flow);
+  const ripples = [];
+  for (let i = 0; i < 3; i++) {
+    const ring = K.ring(0.94, 1, 0xcbef87, { seg: 40 });
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.set(0.25, -7.25, 0);
+    spill.add(ring);
+    ripples.push(ring);
+  }
+  const light = new ctx.THREE.PointLight(0xcde57a, 48, 8, 2);
+  light.position.set(0.25, -6.4, 0);
+  spill.add(light, K.mistSheet({ y: -5.9, z: 0.8, w: 9, h: 5.2, color: 0xc1de7a, opacity: 0.51, speed: 0.08, seed: 29 }));
+  ctx.updater((dt, t) => {
+    const surge = Math.sin(t * 1.7);
+    pivot.rotation.z = Math.PI + 0.2 + 0.09 * Math.sin(t * 0.62);
+    flow.scale.x = 1.1 + surge * 0.36;
+    elixir.material.emissiveIntensity = 0.86 + 0.32 * surge;
+    for (const [i, shard] of shards.entries()) {
+      shard.position.y = 2.28 * Math.sin(i * 7 + t * 0.46);
+      shard.rotation.z = i * 1.9 + t * (i % 2 ? -0.59 : 0.43);
+    }
+    for (const [i, ring] of ripples.entries()) {
+      const phase = (t * 0.32 + i / 3) % 1;
+      ring.scale.setScalar(0.42 + 3 * phase);
+      ring.material.opacity = (1 - phase) * 0.74;
+    }
+  });
 }
 
 export function boss(ctx) {
-  build(ctx, true);
+  const { K, palette } = ctx;
+  ctx.atmosphere({
+    bg: palette.skyBot, fogColor: 0x40292e, fogDensity: 0.021,
+    ambient: palette.ambient, hemiSky: 0xc09c86, hemiGround: 0x34152b,
+    dirColor: 0xffd6b4, dirIntensity: 2.5,
+  });
+  ctx.add(K.waterFloor({ y: -4, color: 0x231621, flow: 0.82, normalScale: 0.38, roughness: 0.26 }));
+  for (const [x, y, z, scale, tiers] of [
+    [-10, 21, -45, 1.58, 4], [12, 20, -52, 1.76, 3], [-16, -4, -62, 1.85, 3],
+    [18, -4, -74, 2.14, 4], [-18, 31, -87, 2, 5], [19, 35, -112, 2.6, 4],
+  ]) {
+    const tower = K.pagoda({
+      x, y, z, scale, tiers, flip: y > 0, body: 0x552526, roof: 0x1c161f, window: 0xdda168,
+    });
+    tower.rotation.y = x * 0.029;
+    ctx.add(tower);
+    if (y > 0) ctx.animate(tower, { bob: { amp: 0.12, speed: 0.6, phase: z } });
+  }
+  pouringVessel(ctx);
+  watchfulThrone(ctx);
+  ctx.add(K.mistSheet({ y: -1, z: -33, w: 42, h: 11, color: 0x995452, opacity: 0.29, seed: 22 }));
+  ctx.add(K.mistSheet({ x: -6, y: 5.4, z: -28, w: 13, h: 14, color: 0xa5ba6f, opacity: 0.32, seed: 13 }));
+  ctx.points({ count: 96, color: 0xffb15e, size: 0.16, type: 'spark', xRange: 28, yRange: 28, zFar: -59, speed: 1, seed: 51 });
 }

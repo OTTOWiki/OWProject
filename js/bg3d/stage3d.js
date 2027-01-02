@@ -5,16 +5,16 @@
 import { getThree } from './threeLoader.js';
 import { resolveBgMode, stageForMode } from '../bgModes.js';
 import { SCENES3D } from './scenes/index.js';
-import { STAGE_PALETTES } from './palettes.js';
+import { PRINT_DEFAULTS, STAGE_PALETTES } from './palettes.js';
 import * as geometry from './geometry.js';
 import {
   basic, cropTexture, disposeEnvironment, disposeTextureCache, emissive, environment,
-  glass, hash01, matTexture, plateTexture, rr,
+  glass, hash01, makeCanvas, matTexture, plateTexture, rr,
 } from './materials.js';
 import { makeCameraDirector } from './cameraDirectors.js';
 
 // builder 只拿到构图工具，不能绕过舞台的裁片登记和缓存生命周期。
-const K = Object.freeze({ ...geometry, basic, emissive, glass, hash01, rr });
+const K = Object.freeze({ ...geometry, basic, emissive, glass, hash01, makeCanvas, rr });
 
 const W = 450;
 const H = 600;
@@ -61,6 +61,7 @@ export function paletteForMode(mode) {
   if (!base) throw new Error(`缺少 stage 调色板: ${stage}`);
   const merged = /_boss$/.test(mode) ? { ...base, ...(base.boss || {}) } : base;
   return {
+    print: { ...PRINT_DEFAULTS, ...base.print, ...merged.print },
     skyTop: cssToHex(merged.sky?.[0] || '#07080c'),
     skyBot: cssToHex(merged.sky?.[1] || '#12161c'),
     ink: cssToHex(merged.ink || '#05070a'),
@@ -100,7 +101,7 @@ const FRAG_BLUR = `
 const FRAG_COMPOSITE = `
   uniform sampler2D tScene; uniform sampler2D tBloom;
   uniform vec2 uResolution; uniform float uTime;
-  uniform float uBloom; uniform float uExposure; uniform float uVignette;
+  uniform float uBloom; uniform float uExposure; uniform float uVignette; uniform float uContrast;
   uniform float uGrain; uniform float uCA; uniform float uGrade;
   uniform vec3 uShadow; uniform vec3 uHigh; uniform vec3 uTint;
   varying vec2 vUv;
@@ -129,12 +130,18 @@ const FRAG_COMPOSITE = `
     color = mix(color * uShadow, color * uHigh, smoothstep(0.0, 0.75, l));
     color = mix(color, color * uTint, uGrade);
     // 暗角
-    float vig = smoothstep(0.85, 0.15, length(dir) * 1.25);
-    color *= mix(1.0, vig, uVignette);
-    // 胶片颗粒
+    float falloff = smoothstep(0.15, 0.85, length(dir) * 1.25);
+    color *= 1.0 - falloff * uVignette;
+    // 全幅使用同一条印刷曲线，亮度随景物本身变化。
+    vec3 printColor = linearToSRGB(max(color, 0.0));
+    float peak = max(max(printColor.r, printColor.g), printColor.b);
+    float value = pow(peak, uContrast);
+    float ink = value / (1.0 + 0.55 * value);
+    // 暗部混入纸色，颗粒只改变明度，避免近黑区域产生彩噪。
     float g = hash(uv * uResolution + fract(uTime) * 97.0) - 0.5;
-    color += g * uGrain;
-    gl_FragColor = vec4(linearToSRGB(max(color, 0.0)), 1.0);
+    vec3 pigment = printColor / max(peak, 0.0001);
+    pigment = mix(vec3(0.95, 0.94, 1.0), pigment, 0.62 + 0.12 * smoothstep(0.12, 0.5, ink));
+    gl_FragColor = vec4(pigment * max(0.0, ink + g * uGrain), 1.0);
   }`;
 
 /** 场景过渡合成：旧场景快照 → 新场景，推镜 + 闪光 + 轻微墨迹扰动 */
@@ -278,7 +285,7 @@ export class PlayfieldStage3D {
       // 上下文丢失后 PMREM/IBL 的显存内容已不存在，缓存必须丢弃重建，否则光照全黑
       try {
         disposeEnvironment(this.renderer);
-        this.setMode(this.mode || 's1_mid', { transition: false, rebuild: true });
+        this.setMode(this.mode || 's1_mid', { transition: false, rebuild: true, phase: this._phase });
         this.onContextRestored?.();
       } catch (err) {
         if (!this.onError) throw err;
@@ -345,10 +352,11 @@ export class PlayfieldStage3D {
       uResolution: { value: new THREE.Vector2(this._renderW, this._renderH) },
       uTime: { value: 0 },
       uBloom: { value: 0.62 },
-      uExposure: { value: 1.04 },
-      uVignette: { value: 0.46 },
-      uGrain: { value: 0.011 },
-      uCA: { value: 0.001 },
+      uExposure: { value: PRINT_DEFAULTS.exposure },
+      uContrast: { value: PRINT_DEFAULTS.contrast },
+      uVignette: { value: PRINT_DEFAULTS.vignette },
+      uGrain: { value: PRINT_DEFAULTS.grain },
+      uCA: { value: PRINT_DEFAULTS.aberration },
       uGrade: { value: 0.35 },
       uShadow: { value: new THREE.Vector3(1, 1, 1) },
       uHigh: { value: new THREE.Vector3(1, 1, 1) },
@@ -513,6 +521,8 @@ export class PlayfieldStage3D {
     const director = makeCameraDirector(mode, this.stage);
     this._motion = {
       t: 0,
+      rate: 1,
+      lift: 0,
       dur: director.dur || 28,
       director,
       boss: /_boss$/.test(mode),
@@ -530,7 +540,15 @@ export class PlayfieldStage3D {
   _applyCameraMotion(dt) {
     const m = this._motion;
     if (!m) return 1;
-    m.t += dt;
+    // 只变更镜头时钟。中 Boss 时收稳，突破后贴地加速，最后一章抬头。
+    // 对指数缓动积分，切换节拍不会回跳或重新采样之前走过的路程。
+    const target = this._phase === 'midboss' ? 0.16 : this._phase === 'pursuit' ? 1.32
+      : this._phase === 'approach' ? 1.12 : 1;
+    const lift = this._phase === 'approach' ? 1.6 : this._phase === 'pursuit' ? -0.8 : 0;
+    const blend = -Math.expm1(-dt / 1.4);
+    m.t += target * dt + (m.rate - target) * 1.4 * blend;
+    m.rate += (target - m.rate) * blend;
+    m.lift += (lift - m.lift) * blend;
     const uRaw = m.t / m.dur;
     const out = m.director.sample({
       u: Math.min(1, uRaw),
@@ -541,7 +559,7 @@ export class PlayfieldStage3D {
     });
     // 背景是永续穿越的不可达世界：导演节拍结束后不抵达、不驻留，镜头继续以低速巡航。
     // 视觉上永远「在路上」，不会停在某座门前成为静止端点。
-    const cruise = postArrivalCruise(m.t - m.dur);
+    const cruise = (m.director.cruise ?? postArrivalCruise)(Math.max(0, m.t - m.dur));
     let z = (out.z || 0) - cruise;
     this._travelZ = z;
     let transZ = 0;
@@ -557,9 +575,9 @@ export class PlayfieldStage3D {
     this.camera.fov = (out.fov || 56) + (transZ ? (transZ / 7.0) * 3.0 : 0);
     this.camera.updateProjectionMatrix();
     const lookZ = z + (out.lookZ ?? -18);
-    this.camera.lookAt(out.lookX || 0, out.lookY ?? 1.3, lookZ);
+    this.camera.lookAt(out.lookX || 0, (out.lookY ?? 1.3) + m.lift, lookZ);
     this.camera.rotation.z = out.roll || 0;
-    this._approachGain = (out.gain || 1) + (transZ ? 1.4 * (transZ / 7.0) : 0);
+    this._approachGain = (out.gain || 1) * m.rate + (transZ ? 1.4 * (transZ / 7.0) : 0);
     return this._approachGain;
   }
 
@@ -576,8 +594,9 @@ export class PlayfieldStage3D {
     applyWorldFollow(this.root.children, z, prev);
   }
 
-  setMode(mode, { transition = true, rebuild = false } = {}) {
+  setMode(mode, { transition = true, rebuild = false, phase } = {}) {
     const next = resolveBgMode(mode);
+    this._phase = phase;
     if (this._contextLost) {
       this.mode = next; // 宽限期内仅记录最新目标，恢复时不捕获失效上下文的快照。
       return;
@@ -587,6 +606,7 @@ export class PlayfieldStage3D {
     const captured = canTrans ? this._capturePrev() : false;
     this._clear();
     this._transition = null;
+    this.t = 0;
     this.mode = next;
     this.stage = stageForMode(next);
     this.palette = paletteForMode(next);
@@ -594,7 +614,7 @@ export class PlayfieldStage3D {
     const builder = SCENES3D[next];
     if (typeof builder !== 'function') throw new Error(`missing 3D scene: ${next}`);
     builder(this._makeCtx());
-    // 巡查塔的光束在 ctx.add(tower) 后挂入；field 和重挂父节点的对象也只收集一次。
+    // 巡灯的光束在灯架入场后挂入；field 和重挂父节点的对象也只收集一次。
     this.root.traverse((obj) => {
       const data = obj.userData;
       if (data.water) this.specials.water.push(obj);
@@ -606,7 +626,16 @@ export class PlayfieldStage3D {
     const env = environment(this.renderer, next, this.palette);
     this.scene.environment = env.envMap;
     this.scene.background = env.background;
+    // 可见天光与材质的间接照明分开，远处雾带不吞没前景轮廓。
+    this.scene.backgroundIntensity = this.palette.print.skyIntensity;
     if (this._compositeMat) {
+      const { print } = this.palette;
+      const { uniforms } = this._compositeMat;
+      uniforms.uExposure.value = print.exposure;
+      uniforms.uContrast.value = print.contrast;
+      uniforms.uVignette.value = print.vignette;
+      uniforms.uGrain.value = print.grain;
+      uniforms.uCA.value = print.aberration;
       const accent = new THREE.Color(this.palette.accent);
       const glow = new THREE.Color(this.palette.glow);
       const ink = new THREE.Color(this.palette.ink);
@@ -624,6 +653,9 @@ export class PlayfieldStage3D {
       this.flash(0.5);
     }
     this.sceneReady = true;
+    // 揭幕和连跳都可能直接绘制/抓快照，不等下一次逻辑帧。
+    this._lastRender = -Infinity;
+    this.update(0);
   }
 
   flash(strength = 0.4) {
@@ -675,8 +707,8 @@ export class PlayfieldStage3D {
     for (const m of this.specials.water) {
       const mat = m.material;
       if (mat?.normalMap) {
-        mat.normalMap.offset.x += dt * (m.userData.water?.speed || 0.01);
-        mat.normalMap.offset.y += dt * (m.userData.water?.speed || 0.01) * 0.7;
+        const phase = t * m.userData.water.speed;
+        mat.normalMap.offset.set(phase, phase * 0.7);
       }
     }
     for (const m of this.specials.mist) {
@@ -713,6 +745,8 @@ export class PlayfieldStage3D {
       if (this._transition.t >= this._transition.dur) this._transition = null;
     }
     const t = this.t;
+    // 构图用本帧视锥定位，不能读到上一关的偏航或前一帧的运镜。
+    this._applyCameraMotion(dt);
     for (const item of this.animated) {
       if (item.custom) { item.custom(dt, t); continue; }
       const { o, spec } = item;
@@ -740,7 +774,6 @@ export class PlayfieldStage3D {
     }
     for (const ps of this.pointSets) K.updatePoints(ps, dt * Math.min(1.8, gain), t);
     this._updateSpecials(dt, t);
-    this._applyCameraMotion(dt);
     this._updateWorldFollow();
     if (this._compositeMat) this._compositeMat.uniforms.uTime.value = t;
   }

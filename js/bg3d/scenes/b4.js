@@ -11,354 +11,245 @@ function mixHex(a, b, t) {
     | Math.round(ab + (bb - ab) * t);
 }
 
-/** 发光条：黑漫反射 + 高 emissive（交给 bloom） */
-function glow(ctx, color, w, h, d, intensity = 2.2) {
-  return ctx.K.box(w, h, d, 0x000000, { emissive: color, emissiveIntensity: intensity, kind: 'metal', roughness: 0.4 });
-}
-
-function char(ctx, text, { x = 0, y = 0, z = -20, h = 2.6, fill = '#ffd0c0', opacity = 0.95 } = {}) {
-  return ctx.textSprite(text, {
-    x, y, z, w: h * 2, h, fill, bg: 'rgba(0,0,0,0)', opacity,
-    font: 'bold 170px "Noto Serif CJK SC", "Microsoft YaHei", serif',
-  });
-}
-
-function addBloodFloor(ctx, boss) {
-  const K = ctx.K;
-  const water = K.waterFloor({
-    y: -6.2, size: [280, 360],
-    color: boss ? 0x1c0407 : 0x120306,
-    normalScale: 0.26, roughness: boss ? 0.24 : 0.22, metalness: 0.12, envMapIntensity: 0.45, flow: 0.4,
-  });
-  ctx.add(water);
-  // 血水镜面上漂着的血带（薄发光线，低亮度，不压中心）
-  for (const side of [-1, 1]) {
-    for (let i = 0; i < 3; i++) {
-      const strip = glow(ctx, side < 0 ? 0x8a1420 : 0x6a0e18, 0.10, 0.02, 60 - i * 12, 0.9);
-      strip.position.set(side * (6.4 + i * 1.6), -6.12, -34 - i * 12);
-      strip.rotation.y = side * -0.05;
-      ctx.add(strip);
-    }
-  }
-  for (const side of [-1, 1]) {
-    const bank = K.box(8, 1.2, 240, 0x14070a, { kind: 'asphalt', roughness: 0.95 });
-    bank.position.set(side * 12.6, -6.4, -80);
-    ctx.add(bank);
-    const curb = K.box(0.5, 0.5, 240, 0x2a1014, { kind: 'rust', roughness: 0.7 });
-    curb.position.set(side * 8.5, -5.95, -80);
-    ctx.add(curb);
-    const rim = glow(ctx, boss ? 0xff3a4a : 0xc0263a, 0.12, 0.05, 220, boss ? 1.5 : 1.0);
-    rim.position.set(side * 8.5, -5.68, -80);
-    ctx.add(rim);
-  }
-}
-
-/** 隧道壁：断裂混凝土 + 外露钢筋（两侧，让出中心） */
-function addTunnelWalls(ctx, boss) {
-  const K = ctx.K;
-  for (const side of [-1, 1]) {
-    for (let i = 0; i < (boss ? 6 : 5); i++) {
-      const s = i * 23 + (side > 0 ? 101 : 0);
-      const h = 8 + K.hash01(s + 3) * 8;
-      const z = -20 - i * 17;
-      const g = new ctx.THREE.Group();
-      for (let k = 0; k < 3; k++) {
-        const bw = 2.6 + K.hash01(s + 7 + k) * 2.8;
-        const bh = h * (0.32 + K.hash01(s + 11 + k) * 0.4);
-        const slab = K.box(bw, bh, 1.4, 0x1c0a0e, { kind: 'stone', roughness: 0.92 });
-        slab.position.set((K.hash01(s + 13 + k) - 0.5) * 2.6, h * (0.2 + k * 0.3), (K.hash01(s + 17 + k) - 0.5) * 1.4);
-        slab.rotation.z = (K.hash01(s + 19 + k) - 0.5) * 0.22;
-        slab.rotation.y = (K.hash01(s + 23 + k) - 0.5) * 0.3;
-        g.add(slab);
-      }
-      for (let k = 0; k < 3; k++) {
-        const pts = [];
-        const bx = (K.hash01(s + 29 + k) - 0.5) * 2.2;
-        const by = h * (0.35 + k * 0.18);
-        for (let n = 0; n <= 4; n++) {
-          pts.push([
-            bx + side * n * 0.55,
-            by + Math.sin(n * 1.7 + k) * 0.7 + n * 0.12,
-            (K.hash01(s + 31 + k) - 0.5) * 0.6 + n * 0.22,
-          ]);
-        }
-        g.add(K.tube(pts, 0.055, 0x3a1a18, { kind: 'rust', radial: 5, seg: 16 }));
-      }
-      const lamp = glow(ctx, boss ? 0xff2f45 : 0xa02030, 0.14, h * 0.5, 0.14, boss ? 1.8 : 1.1);
-      lamp.position.set(side * -1.6, h * 0.55, 0.8);
-      g.add(lamp);
-      g.position.set(side * 11.5, -6.2, z);
-      g.rotation.y = side * -0.22;
-      ctx.add(g);
-    }
-  }
-}
-
-function addWheels(ctx, boss) {
-  const K = ctx.K;
-  // 主角巨轮：右侧悬空、慢速滚动（不落地 = 超现实）
-  const hero = K.spokedWheel({
-    x: 13.2, y: boss ? 8.2 : 6.6, z: boss ? -24 : -28,
-    r: 8.6, tube: 0.82, color: 0x6a1c24, spikes: 18, glow: boss ? 0xff2f45 : 0xd02838,
-  });
-  hero.rotation.set(0.16, -0.52, 0.06);
-  ctx.add(hero);
-  ctx.animate(hero, { spinZ: boss ? -1.35 : -0.55, spinY: 0.05 });
-  // 轮下血水里的暗影（暗示悬浮）
-  const shadow = K.ring(3.2, 8.2, 0x5a0a12, { opacity: 0.16 });
-  shadow.rotation.x = -Math.PI / 2;
-  shadow.position.set(12, -6.05, -26);
-  ctx.add(shadow);
-
-  if (boss) {
-    const hero2 = K.spokedWheel({
-      x: -13.2, y: 9.4, z: -26,
-      r: 8.6, tube: 0.82, color: 0x8a2028, spikes: 18, glow: 0xff5a2f,
+/** 墨漆肋拱从水里合拢；每一节独立回收，让轮盘时隐时现。 */
+function addVault(ctx) {
+  const { K } = ctx;
+  for (let i = 0; i < 12; i++) {
+    const arch = ctx.add(new ctx.THREE.Group());
+    arch.position.set(0.6, 1.4, -20 - 12.5 * i);
+    arch.scale.set(0.7, 0.73, 1);
+    arch.rotation.y = Math.sin(i * 2.1) * 0.12;
+    arch.add(K.torus(14, 0.94, 0x56242c, {
+      kind: 'lacquer', radial: 6, tubular: 40, roughness: 0.78, castShadow: true,
+    }));
+    const lip = K.torus(13.55, 0.13, 0x92654b, {
+      kind: 'gold', emissive: 0xa25032, radial: 4, tubular: 40,
     });
-    hero2.rotation.set(-0.2, 0.62, Math.PI + 0.12);
-    ctx.add(hero2);
-    ctx.animate(hero2, { spinZ: 1.35, spinY: -0.05 });
-  } else {
-    const far = K.spokedWheel({ x: -11.5, y: 11.5, z: -52, r: 4.6, tube: 0.4, color: 0x4a1018, spikes: 11, glow: 0x8a1826 });
-    far.rotation.set(0.3, 0.5, Math.PI);
-    ctx.add(far);
-    ctx.animate(far, { spinZ: 0.8 });
-  }
-
-  // 轮群沿隧道壁爬升：贴在两侧壁上，朝向街心，自转
-  const climb = boss ? 6 : 5;
-  for (let i = 0; i < climb; i++) {
-    const side = i % 2 ? 1 : -1;
-    const z = -20 - i * 15;
-    const y = 0.5 + i * 2.1;
-    const w = K.spokedWheel({
-      x: side * (10.6 + (i % 3) * 0.6), y, z,
-      r: 2.4 + K.hash01(i * 17 + 3) * 1.1,
-      tube: 0.18, color: 0x4a121a, spikes: 9,
-      glow: i % 2 ? 0xff5a2f : 0xc0263a,
-    });
-    w.rotation.y = side * (Math.PI / 2 - 0.18);
-    w.rotation.z = side * 0.1;
-    ctx.add(w);
-    ctx.animate(w, { spinZ: (i % 2 ? 1 : -1) * (0.7 + i * 0.08) });
-  }
-}
-
-function addPaperTornado(ctx, boss) {
-  const K = ctx.K;
-  const g = new ctx.THREE.Group();
-  const n = boss ? 26 : 18;
-  for (let i = 0; i < n; i++) {
-    const t = i / n;
-    const a = t * TAU * 2.4;
-    const r = 1.4 + t * 5.2;
-    const note = K.box(0.7, 0.9, 0.03, 0xd8c4a8, { kind: 'paper', roughness: 0.9, emissive: 0x6a4a28, emissiveIntensity: 0.5 });
-    note.position.set(Math.cos(a) * r, t * 13 - 5, Math.sin(a) * r * 0.7);
-    note.rotation.set(K.hash01(i * 7) * TAU, a, (K.hash01(i * 11) - 0.5) * 1.2);
-    g.add(note);
-  }
-  g.position.set(11.5, -2, -44);
-  ctx.add(g);
-  ctx.updater((dt, t) => {
-    g.rotation.y += dt * (boss ? 1.9 : 1.2);
-    g.position.y = -2 + Math.sin(t * 0.4) * 0.7;
-  });
-}
-
-function addThorns(ctx, boss) {
-  const K = ctx.K;
-  for (const side of [-1, 1]) {
-    const g = new ctx.THREE.Group();
-    const nodes = boss ? 3 : 2;
-    for (let v = 0; v < nodes; v++) {
-      const s = v * 37 + (side > 0 ? 211 : 0);
-      const pts = [];
-      const len = 6 + K.hash01(s + 3) * 5;
-      for (let n = 0; n <= 7; n++) {
-        const u = n / 7;
-        pts.push([
-          side * u * len * (0.35 + K.hash01(s + 5) * 0.4) + Math.sin(u * 5.2 + v) * 0.5,
-          0.35 + u * len * (0.6 + K.hash01(s + 7) * 0.5),
-          v * 1.4 + Math.sin(u * 4 + v * 2) * 0.7,
-        ]);
-      }
-      g.add(K.tube(pts, 0.09 + K.hash01(s + 11) * 0.09, 0x24080c, { kind: 'wood', radial: 6, seg: 26 }));
-      for (let k = 1; k < 7; k++) {
-        const u = k / 7;
-        const spike = K.cone(0.07 + K.hash01(s + 13 + k) * 0.09, 0.5 + K.hash01(s + 17 + k) * 0.8, 0x1a060a, { seg: 4, kind: 'rust' });
-        spike.position.set(
-          side * u * len * 0.5 + Math.sin(u * 5.2 + v) * 0.4,
-          0.4 + u * len * 0.8,
-          v * 1.4 + 0.2,
-        );
-        spike.rotation.z = side * -(0.7 + u * 0.5);
-        g.add(spike);
-      }
-      const tip = K.sphere(0.09, 0xc0263a, { emissive: 0xc0263a, emissiveIntensity: 1.6, seg: 8, seg2: 6 });
-      tip.position.set(side * len * 0.45, 0.4 + len * 0.85, v * 1.4);
-      g.add(tip);
-    }
-    g.position.set(side * 7.2, -6.1, -10);
-    g.rotation.y = side * -0.3;
-    ctx.add(g);
-  }
-}
-
-function addBackdrop(ctx, boss) {
-  const K = ctx.K;
-  const rim = K.torus(boss ? 24 : 20, boss ? 1.3 : 1.0, 0x3a0a12, {
-    kind: 'rust', radial: 5, tubular: 64, emissive: 0x5a0c14, emissiveIntensity: 0.7,
-  });
-  rim.position.set(-19, boss ? 19 : 17, boss ? -118 : -128);
-  rim.rotation.z = 0.22;
-  ctx.add(rim);
-  ctx.animate(rim, { spinZ: boss ? 0.06 : 0.035 });
-  const rim2 = K.torus(boss ? 15 : 12, 0.6, 0x22060a, { kind: 'metal', radial: 5, tubular: 48 });
-  rim2.position.copy(rim.position);
-  ctx.add(rim2);
-  ctx.animate(rim2, { spinZ: -0.05 });
-  ctx.add(K.moon({
-    x: 12, y: 13.5, z: -106, r: boss ? 7.6 : 6.4,
-    color: 0xd8b0b0, halo: 0xff3040, haloOpacity: boss ? 0.26 : 0.18,
-  }));
-}
-
-function addBloodLight(ctx, boss) {
-  const K = ctx.K;
-  const beams = boss ? 4 : 2;
-  for (let i = 0; i < beams; i++) {
-    const side = i % 2 ? 1 : -1;
-    const b = K.volumetricBeam({
-      x: side * (11 + (i > 1 ? 3 : 0)), y: 11, z: -34 - i * 16,
-      length: 34, radius: 2.6,
-      color: boss ? 0xff2438 : 0xc0263a,
-      opacity: boss ? 0.07 : 0.04,
-      tilt: side * 0.2, spin: 0.3 + i * 0.1,
-    });
-    ctx.add(b);
-  }
-  if (boss) {
-    // 血光柱：从血水里升起的垂直光柱（近景边缘）
+    lip.position.z = 0.82;
+    arch.add(lip);
     for (const side of [-1, 1]) {
-      for (let i = 0; i < 2; i++) {
-        const pillar = new ctx.THREE.Mesh(
-          new ctx.THREE.CylinderGeometry(0.5 + i * 0.4, 1.1 + i * 0.5, 30, 16, 1, true),
-          new ctx.THREE.MeshBasicMaterial({
-            color: i ? 0xff5a2f : 0xff2438, transparent: true, opacity: 0.05 - i * 0.015,
-            blending: ctx.THREE.AdditiveBlending, depthWrite: false, fog: false, toneMapped: false,
-          }),
-        );
-        pillar.position.set(side * (10.2 + i * 2.2), 6, -36 - i * 9);
-        ctx.add(pillar);
-      }
+      const barb = K.cone(0.62, 3.8, 0x58313b, { kind: 'rust', seg: 5 });
+      barb.position.set(12 * side, 3.8, 0.2);
+      barb.rotation.z = side * 2.25;
+      arch.add(barb);
     }
   }
 }
 
-function addSpikeField(ctx, boss) {
-  if (!boss) return;
-  const K = ctx.K;
-  for (let i = 0; i < 14; i++) {
-    const side = i % 2 ? 1 : -1;
-    const h = 2.2 + K.hash01(i * 17) * 3.8;
-    const sp = K.cone(0.22 + K.hash01(i * 13) * 0.3, h, 0x1a060a, { seg: 5, kind: 'rust' });
-    sp.position.set(side * (7.5 + K.hash01(i * 19) * 5.5), -6.1 + h / 2, -14 - K.hash01(i * 23) * 60);
-    sp.rotation.z = side * (0.18 + K.hash01(i * 29) * 0.3);
-    ctx.add(sp);
-    const tip = K.sphere(0.1, 0xff3040, { emissive: 0xff3040, emissiveIntensity: 2, seg: 6, seg2: 4 });
-    tip.position.copy(sp.position);
-    tip.position.y += h * 0.46;
-    ctx.add(tip);
+/** 轮心、金针和落珠不随赌格旋转。 */
+function makeRoulette(ctx, parent, side = 1, stamp = '赌') {
+  const { K } = ctx;
+  const axle = new ctx.THREE.Group();
+  const wheel = new ctx.THREE.Group();
+  parent.add(axle);
+  axle.add(wheel);
+  axle.rotation.set(-0.1, side * 0.18, 0);
+  const brass = { kind: 'gold', emissive: 0x74492c, roughness: 0.65 };
+  const drum = K.cylinder(10.6, 10.8, 1.5, 0x31161f, {
+    kind: 'lacquer', seg: 64, roughness: 0.64, castShadow: true,
+  });
+  drum.rotation.x = Math.PI / 2;
+  wheel.add(drum);
+  for (const r of [7.1, 9.65, 10.5]) {
+    const rail = K.torus(r, r === 10.5 ? 0.32 : 0.14, 0xb78459, { ...brass, radial: 6, tubular: 64 });
+    rail.position.z = 0.88;
+    wheel.add(rail);
   }
-}
-
-function addAtoms(ctx, boss) {
-  const K = ctx.K;
-  const textColor = boss ? '#ffd0c8' : '#ffb199';
-  const defs = boss
-    ? [{ t: '赌', x: -9.5, y: 12.5, z: -24 }, { t: '创', x: 9.8, y: 14.4, z: -40 }]
-    : [{ t: '创', x: 9.6, y: 12.6, z: -30 }];
-  for (let i = 0; i < defs.length; i++) {
-    const d = defs[i];
-    const sp = char(ctx, d.t, { x: d.x, y: d.y, z: d.z, h: boss ? 3.6 : 3.0, fill: textColor, opacity: 0.9 });
-    if (sp) {
-      ctx.add(sp);
-      ctx.animate(sp, { bob: { amp: 0.05, speed: 0.5, phase: i }, pulse: { amp: 0.05, speed: 0.8, phase: i } });
+  // 朱黑相间的赌格，唯一的青格随轮经过下方金针。
+  for (let i = 0; i < 24; i++) {
+    const a = TAU * i / 24;
+    const cell = new ctx.THREE.Group();
+    cell.rotation.z = a;
+    wheel.add(cell);
+    const tile = K.box(1.91, 2.25, 0.22, !i ? 0x518a80 : i % 2 ? 0xad3039 : 0x151420, {
+      kind: 'lacquer', emissive: !i ? 0x285154 : i % 2 ? 0x6f1f2c : 0x100f16,
+    });
+    tile.position.set(0, 8.37, 0.81);
+    const pip = K.box(0.47, 0.47, 0.08, 0xe6c994, { ...brass, emissive: 0x956c47 });
+    pip.position.set(0, 8.37, 0.95);
+    pip.rotation.z = Math.PI / 4;
+    cell.add(tile, pip);
+    if (i % 3 === 0) {
+      const spoke = K.box(0.5, 6.2, 0.45, 0x704035, { kind: 'wood', emissive: 0x381c22 });
+      spoke.position.set(0, 4, 0.94);
+      cell.add(spoke);
     }
-    const halo = K.ring(1.7, 2.5, boss ? 0xff3040 : 0xc0263a, { opacity: 0.18 });
-    halo.position.set(d.x, d.y, d.z - 0.3);
-    ctx.add(halo);
   }
-  // 雾幕（shader 噪声，避免三角形伪影）
-  ctx.add(K.mistSheet({
-    x: 0, y: -2, z: -30, w: 90, h: 26,
-    color: mixHex(ctx.palette.fog, ctx.palette.ink, 0.4),
-    opacity: boss ? 0.22 : 0.16, seed: 2, speed: 0.025,
-  }));
-  ctx.add(K.mistSheet({
-    x: -8, y: 2, z: -64, w: 110, h: 30,
-    color: mixHex(ctx.palette.fog, ctx.palette.glow, 0.2),
-    opacity: boss ? 0.2 : 0.14, seed: 5, speed: 0.018,
-  }));
+  const hub = K.cylinder(1.7, 2.35, 1.35, 0xb0774c, { ...brass, seg: 28 });
+  hub.rotation.x = Math.PI / 2;
+  hub.position.z = 1.48;
+  const seal = K.giantSeal({ x: 0, y: 0, z: 2.18, size: 2.35, text: stamp, color: 0x992736, glow: 0x60202a });
+  const needle = K.cone(1.1, 3.3, 0xf1c58d, { ...brass, seg: 4, emissive: 0xbc8048 });
+  needle.position.set(-1.4 * side, -10.5, 1.8);
+  needle.rotation.z = -0.13 * side;
+  const ball = K.sphere(0.53, 0xffdb99, { ...brass, emissive: 0xe3b987, seg: 12, seg2: 8 });
+  axle.add(hub, seal, needle, ball);
+  return { axle, wheel, ball };
 }
 
-function addParticles(ctx, boss) {
-  ctx.points({
-    count: boss ? 48 : 34, color: 0xff6a35, size: 0.18, type: 'spark',
-    xRange: 38, yRange: 26, zNear: -2, zFar: -66, speed: boss ? 4.2 : 3.0, seed: 21,
-  });
-  ctx.points({
-    count: boss ? 34 : 26, color: 0xd8c0a8, size: 0.22, type: 'paper',
-    xRange: 38, yRange: 26, zNear: -3, zFar: -72, speed: 2.0, seed: 23,
-  });
-  ctx.points({
-    count: boss ? 26 : 18, color: 0x8a1420, size: 0.6, type: 'spark',
-    xRange: 46, yRange: 30, zNear: -28, zFar: -112, speed: 0.9, seed: 27,
-  });
+/** 推近的是子节点，跟随层只负责巡航，不会从镜头前方消失。 */
+function addRoulette(ctx) {
+  const horizon = new ctx.THREE.Group();
+  horizon.userData.ambient = true;
+  horizon.position.z = -46;
+  ctx.add(horizon);
+  const { axle, wheel, ball } = makeRoulette(ctx, horizon);
+  let elapsed = 0;
+  const roll = (dt) => {
+    elapsed += dt;
+    const push = 1 - Math.exp(-elapsed / 12);
+    // 部分抵消车身横摆，压近时让轮心的印章始终在右边。
+    axle.position.set(13.9 - 6.4 * push + ctx.camera.position.x * 1.12, 12 - 3.3 * push, 21 * push);
+    wheel.rotation.z = -0.63 * elapsed + 0.75 * Math.sin(0.74 * elapsed);
+    const a = 0.35 * Math.sin(1.48 * elapsed) - 0.11;
+    ball.position.set(6.45 * Math.sin(a), -6.45 * Math.cos(a), 1.72);
+  };
+  roll(0);
+  ctx.updater(roll);
 }
 
-function build(ctx, boss) {
-  const { palette, K } = ctx;
-  ctx.atmosphere({
-    bg: palette.skyBot,
-    fogColor: mixHex(palette.fog, palette.ink, 0.62),
-    fogDensity: boss ? 0.019 : 0.017,
-    ambient: palette.ambient,
-    ambientIntensity: 0.42,
-    hemiSky: mixHex(palette.glow, palette.fog, 0.35),
-    hemiGround: palette.ink,
-    hemiIntensity: 0.55,
-    dirColor: boss ? 0xff5a5a : 0xffa080,
-    dirIntensity: boss ? 2.3 : 1.9,
-    shadow: true,
-    shadowSize: 1024,
-  });
-  addBloodFloor(ctx, boss);
-  addBackdrop(ctx, boss);
-  addTunnelWalls(ctx, boss);
-  addThorns(ctx, boss);
-  addWheels(ctx, boss);
-  addPaperTornado(ctx, boss);
-  addSpikeField(ctx, boss);
-  addBloodLight(ctx, boss);
-  addAtoms(ctx, boss);
-  addParticles(ctx, boss);
-  const sign = K.box(9, 3.2, 0.25, 0x1a070b, { kind: 'rust', roughness: 0.8 });
-  sign.position.set(boss ? 0 : -6.5, boss ? 16.5 : 15.5, -46);
-  ctx.add(sign);
-  for (let i = 0; i < 4; i++) {
-    const bar = glow(ctx, i % 2 ? 0xff6a35 : 0xc0263a, 0.18, 2.4, 0.12, 1.6);
-    bar.position.set(sign.position.x + (i - 1.5) * 2.1, sign.position.y, sign.position.z + 0.2);
-    ctx.add(bar);
+function makeCards(ctx, parent, count) {
+  const { K } = ctx;
+  const prints = [ctx.plateCrop(0, 0, 0.23, 0.38), ctx.plateCrop(0.69, 0.49, 0.31, 0.51)];
+  for (let i = 0; i < count; i++) {
+    const card = new ctx.THREE.Group();
+    parent.add(card);
+    card.add(K.box(3.45, 5.3, 0.09, 0xe1c7a2, { kind: 'paper', emissive: 0x806344 }));
+    const print = prints[i % 2];
+    const face = K.artPanel(print, { w: 2.86, h: 4.22, z: 0.056, opacity: 1 });
+    face.material.transparent = false;
+    face.material.emissiveMap = print;
+    face.material.emissive.setHex(0xffdac0);
+    face.material.emissiveIntensity = 1.9;
+    card.add(face);
+    for (const corner of [-1, 0, 1]) {
+      const size = corner ? 0.37 : 1.26;
+      const pip = K.box(size, size, 0.04, i % 2 ? 0xa21f32 : 0x12111a, {
+        kind: 'lacquer', emissive: i % 2 ? 0x891927 : 0x11101a,
+      });
+      pip.rotation.z = Math.PI / 4;
+      pip.position.set(-corner * 1.31, corner * 2.25, 0.09);
+      card.add(pip);
+    }
   }
-  ctx.setSpeed(boss ? 15 : 10);
-  ctx.setSway(boss ? 0.8 : 0.55, boss ? 0.42 : 0.3);
+}
+
+/** 左侧押注的绘卷纸牌顺着轮缘升起；沉入水下与越过拱顶时收起。 */
+function addStakes(ctx) {
+  const fan = new ctx.THREE.Group();
+  fan.userData.ambient = true;
+  fan.position.z = -23;
+  ctx.add(fan);
+  makeCards(ctx, fan, 5);
+  let elapsed = 0;
+  const lift = (dt) => {
+    elapsed += dt;
+    fan.position.x = 0.92 * ctx.camera.position.x + 0.83 * (1 - Math.exp(-elapsed / 10));
+    fan.children.forEach((card, i) => {
+      const p = (elapsed / 18 + i / 5 + 0.09) % 1;
+      card.position.set(-7.45 + Math.sin(p * TAU) * 0.28, -9 + 27 * p, -0.7 * Math.sin(p * TAU));
+      card.rotation.set(-0.3 + p * 0.55, Math.sin(p * TAU + i) * 0.54, 0.6 - p * 1.18);
+      card.scale.setScalar(Math.min(1, p * 10, (1 - p) * 10));
+    });
+  };
+  lift(0);
+  ctx.updater(lift);
 }
 
 export function mid(ctx) {
-  build(ctx, false);
+  const { K, palette } = ctx;
+  ctx.atmosphere({
+    bg: palette.skyBot, fogColor: mixHex(palette.fog, palette.ink, 0.66), fogDensity: 0.023,
+    ambient: palette.ambient, ambientIntensity: 0.62, hemiSky: 0xc78f83, hemiGround: palette.ink,
+    hemiIntensity: 0.75, dirColor: 0xffdcc0, dirIntensity: 2.15,
+  });
+  ctx.add(K.waterFloor({ y: -6.2, color: 0x210f19, normalScale: 0.28, flow: 0.64 }));
+  addVault(ctx);
+  addRoulette(ctx);
+  addStakes(ctx);
+  ctx.add(K.mistSheet({ y: -1, z: -27, w: 53, h: 20, color: 0x57323b, opacity: 0.28, seed: 21 }));
+  ctx.points({ count: 36, color: 0xdc764f, size: 0.15, type: 'spark', speed: 2.2, seed: 21 });
+}
+
+/** 两个赌盘反转成绞轮；下方纸牌在金针处被吃掉，咬合的瞬间甩出金箔。 */
+function addPress(ctx) {
+  const { K } = ctx;
+  const press = new ctx.THREE.Group();
+  press.userData.ambient = true;
+  press.position.z = -38;
+  ctx.add(press);
+  const feeder = new ctx.THREE.Group();
+  press.add(feeder);
+  makeCards(ctx, feeder, 6);
+  const rollers = [-1, 1].map((side, index) => {
+    const { axle, wheel, ball } = makeRoulette(ctx, press, side, index ? '输' : '赌');
+    axle.rotation.y = -side * 0.88;
+    for (let j = 0; j < 16; j++) {
+      const tooth = K.cone(0.95, 2.25, 0xa95035, { kind: 'rust', seg: 4, emissive: 0x662725 });
+      const angle = j * TAU / 16;
+      tooth.position.set(-11.3 * Math.sin(angle), 11.3 * Math.cos(angle), 0);
+      tooth.rotation.z = angle + side * 0.41;
+      wheel.add(tooth);
+    }
+    const sparks = [];
+    for (let j = 0; j < 9; j++) {
+      const fleck = K.box(0.12, K.rr(101 + j, 0.27, 0.86), 0.08, 0xfecb7e, {
+        kind: 'gold', emissive: j % 2 ? 0xfb7940 : 0xffca88,
+      });
+      axle.add(fleck);
+      sparks.push(fleck);
+    }
+    return { axle, wheel, ball, side, sparks };
+  });
+
+  let elapsed = 0;
+  const crush = (dt) => {
+    elapsed += dt;
+    const approach = 1 - Math.exp(-elapsed / 7);
+    const feed = elapsed / 1.9;
+    const bite = Math.pow(0.5 + 0.5 * Math.cos(TAU * feed), 4);
+    const depth = 38 - 9 * approach - 1.1 * bite;
+    // 横摆时仍跟住隧道两岸，印章留在版面外圈。
+    press.position.x = elapsed ? ctx.camera.position.x * (1 + depth * 0.012) : 0;
+    const offset = 13.5 - 3.25 * approach - 0.67 * bite;
+    for (const { axle, wheel, ball, side, sparks } of rollers) {
+      axle.position.set(side * offset, 9.8 - 2.7 * approach + 0.55 * side, 38 - depth);
+      wheel.rotation.z = side * (-1.2 * elapsed + 0.25 * Math.sin(TAU * feed));
+      const a = 0.3 * Math.sin(3.8 * elapsed) - 0.14;
+      ball.position.set(side * 6.45 * Math.sin(a), -6.45 * Math.cos(a), 1.72);
+      sparks.forEach((fleck, j) => {
+        const p = (feed + 1 - 0.018 * j) % 1;
+        const angle = side * (j * 0.34 - 1.28);
+        fleck.position.set(-1.4 * side + Math.sin(angle) * 8 * p, -10.6 - Math.cos(angle) * 9 * p, 2.6 + p * 5);
+        fleck.rotation.z = angle + p * side;
+        fleck.visible = p < 0.43;
+        fleck.scale.setScalar(Math.max(0, 1 - p * 2.3));
+      });
+    }
+    feeder.children.forEach((card, i) => {
+      const side = i % 2 ? 1 : -1;
+      const p = ((feed + Math.floor(i / 2)) % 3) / 3;
+      const size = Math.min(1, 5 * p, 6 * (1 - p));
+      // 从水下涌出，在轮盘前沿翻转，最后压成一道纸缝。
+      card.position.set(side * (9.9 - 3.3 * approach + Math.sin(p * TAU) * 0.38), -10 + p * (10 - 2.7 * approach), 44 - depth);
+      card.rotation.set(-0.8 + 0.9 * p, side * (0.75 - p), side * (0.62 - p * 1.2));
+      card.scale.set(0.77 * Math.min(1, size * 2), 0.77 * size, 0.77);
+    });
+  };
+  crush(0);
+  ctx.updater(crush);
 }
 
 export function boss(ctx) {
-  build(ctx, true);
+  const { K, palette } = ctx;
+  ctx.atmosphere({
+    bg: palette.skyBot, fogColor: mixHex(palette.fog, palette.ink, 0.7), fogDensity: 0.019,
+    ambient: palette.ambient, ambientIntensity: 0.65, hemiSky: 0xff9769, hemiGround: palette.ink,
+    hemiIntensity: 0.85, dirColor: 0xffaf77, dirIntensity: 2.75,
+  });
+  ctx.add(K.waterFloor({ y: -7.8, color: 0x290f1a, normalScale: 0.35, flow: 1.25 }));
+  addVault(ctx);
+  addPress(ctx);
+  ctx.add(K.mistSheet({ y: -1, z: -24, w: 52, h: 19, color: 0x432334, opacity: 0.35, seed: 31 }));
+  ctx.points({ count: 52, color: 0xf8844c, size: 0.17, type: 'spark', speed: 3.7, seed: 30 });
 }

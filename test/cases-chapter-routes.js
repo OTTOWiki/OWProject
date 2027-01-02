@@ -272,3 +272,16 @@ for (const [route, stage, finalId, title, mode, difficulty] of [
     });
   });
 }
+
+test('镜头阶段跟随实际进章，练习直达后半段和 EX 中 Boss 也生效', () => withRouteGame({ mode: 'practice' }, (game) => {
+  const phases = [];
+  game.playBg.setMode = (mode, opts) => phases.push([mode, opts.phase]);
+  for (const [id, phase] of [[19, 'pursuit'], [15, 'mid'], [18, 'midboss'], [20, 'approach'],
+    [21, 'boss'], [23, 'boss'], [190, 'mid'], [191, 'midboss'], [192, 'boss']]) {
+    game.chapterIndex = game.chapterIndexById.get(id);
+    startChapter(game);
+    const [mode, actual] = phases.at(-1);
+    assertEqual(mode, game.chapters[game.chapterIndex].bg);
+    assertEqual(actual, phase, '章节 ' + id);
+  }
+}));
