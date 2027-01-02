@@ -347,6 +347,7 @@
   background: #071014;
 }
 #screen-game.ending-cinematic .letter-banner,
+#screen-game.ending-cinematic .touch-top-bar,
 #screen-game.ending-cinematic .touch-controls,
 #screen-game.ending-cinematic .stage-label,
 #screen-game.ending-cinematic .boss-enemy-marker { display: none !important; }
@@ -513,7 +514,6 @@
 .stat-label small { display: block; font: 400 11px/1.4 var(--font); color: var(--hud-muted); }
 .score-row { padding: 6px 0; background: transparent; border-bottom: 1px solid var(--hud-line-soft); }
 .score-row strong { font-size: 26px; }
-.score-compact { display: none; }
 .resource-row { padding-block: 12px; border-bottom: 1px solid var(--hud-line-soft); }
 .resource-control { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 8px; min-width: 0; }
 .resource-cells { display: flex; gap: 4px; }
@@ -543,24 +543,106 @@
 .details-body { display: grid; gap: 2px; padding-top: 7px; }
 .details-body .stat-row { font-size: 12px; }
 .details-body .stat-row strong { font-size: 13px; }
-.score-detail { display: none; }
-.touch-controls { display: none; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; flex: 0 0 auto; min-width: 0; }
-.touch-btn { appearance: none; min-width: 0; min-height: 44px; padding: 8px 5px; color: #f6f0de; background: #315d64; border: 1px solid #24494e; border-radius: 0; cursor: pointer; font: 600 14px var(--font); touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+.touch-top-bar { display: none; pointer-events: none; }
+.touch-controls { display: none; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; flex: 0 0 auto; min-width: 0; }
+.touch-btn {
+  appearance: none;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-width: 0;
+  min-height: 44px;
+  padding: 8px 6px;
+  overflow: hidden;
+  color: #f6f0de;
+  background: #315d64;
+  border: 1px solid #24494e;
+  border-radius: 0;
+  cursor: pointer;
+  font: 700 14px/1.1 var(--font);
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.touch-btn > span { position: relative; z-index: 1; pointer-events: none; }
+.touch-btn-label { letter-spacing: 0.04em; }
+.touch-btn-meta {
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.88;
+}
+.touch-btn.pause {
+  flex-direction: row;
+  gap: 0.45em;
+  background: #79546a;
+  border-color: #55384a;
+}
+.touch-pause-icon {
+  display: inline-block;
+  width: 0.65em;
+  height: 0.82em;
+  border-left: 0.2em solid currentColor;
+  border-right: 0.2em solid currentColor;
+}
 .touch-btn.slow { background: #3c506e; border-color: #293a53; }
 .touch-btn.bomb { background: #3c7050; border-color: #295137; }
-.touch-btn.pause { background: #79546a; border-color: #55384a; }
+.touch-btn.item::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 4px;
+  width: var(--edit-fill, 0%);
+  background: var(--edit-color);
+  pointer-events: none;
+}
+.touch-btn.item.is-charging .touch-btn-meta { opacity: 0.72; }
+.touch-btn.item.is-ready {
+  border-color: #a1edf3;
+  box-shadow: 0 0 0 1px rgba(121, 207, 208, 0.55), inset 0 0 18px rgba(121, 207, 208, 0.28);
+  animation: itemReadyPulse 1.1s ease-in-out infinite alternate;
+}
+.touch-btn.bomb.is-disabled {
+  opacity: 0.55;
+  filter: saturate(0.35);
+}
+.touch-btn.bomb.is-urgent {
+  opacity: 1;
+  filter: none;
+  border-color: #fca5a5;
+  box-shadow: 0 0 0 2px rgba(248, 113, 113, 0.75), inset 0 0 20px rgba(248, 113, 113, 0.35);
+  animation: bombUrgentPulse 0.32s ease-in-out infinite alternate;
+}
 .touch-btn:active, .touch-btn.active { filter: brightness(1.2); transform: scale(.97); }
+.touch-btn.slow.active {
+  border-color: #b7d2ff;
+  box-shadow: 0 0 0 2px rgba(147, 197, 253, 0.65), inset 0 0 22px rgba(147, 197, 253, 0.32);
+  animation: touchPulse 900ms ease-out infinite;
+}
 .touch-btn:focus-visible, .hud-details summary:focus-visible { outline: 2px solid #f3c486; outline-offset: 2px; }
 @keyframes touchPulse {
-  from { box-shadow: 0 0 0 0 rgba(255, 225, 170, 0.32); }
-  to { box-shadow: 0 0 0 6px rgba(255, 225, 170, 0); }
+  from { box-shadow: 0 0 0 0 rgba(147, 197, 253, 0.52), inset 0 0 22px rgba(147, 197, 253, 0.32); }
+  to { box-shadow: 0 0 0 8px rgba(147, 197, 253, 0), inset 0 0 22px rgba(147, 197, 253, 0.32); }
 }
-.touch-btn.slow.active { animation: touchPulse 900ms ease-out infinite; }
+@keyframes itemReadyPulse {
+  from { box-shadow: 0 0 0 1px rgba(121, 207, 208, 0.45), inset 0 0 14px rgba(121, 207, 208, 0.2); }
+  to { box-shadow: 0 0 0 2px rgba(161, 237, 243, 0.9), inset 0 0 24px rgba(161, 237, 243, 0.4); }
+}
+@keyframes bombUrgentPulse {
+  from { box-shadow: 0 0 0 1px rgba(248, 113, 113, 0.55), inset 0 0 16px rgba(248, 113, 113, 0.25); }
+  to { box-shadow: 0 0 0 3px rgba(252, 165, 165, 0.95), inset 0 0 28px rgba(248, 113, 113, 0.5); }
+}
 @media (prefers-reduced-motion: reduce) {
-  .touch-btn.slow.active { animation: none; }
+  .touch-btn.slow.active,
+  .touch-btn.item.is-ready,
+  .touch-btn.bomb.is-urgent { animation: none; }
 }
 @media (hover: hover) and (pointer: fine) { .touch-btn:hover { filter: brightness(1.1); } }
-@media (pointer: coarse) { .touch-controls { display: grid; } }
 
 /* ===== Debug（Tweakpane 面板 + 角标 HUD；控制台 owDebug()） ===== */
 /* 面板本体由 Tweakpane 生成（#debug-panel）；仅保留版面角标 */

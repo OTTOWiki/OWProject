@@ -127,83 +127,160 @@ test('开局等待期间转竖屏再转回：揭幕后仍需手动继续', async
   }
 });
 
-test('横屏版面、完整不可滚动 HUD、HUD 下方四键与暂停菜单尺寸', async ({ page }) => {
-  await page.goto('/');
-  await waitForGameReady(page);
-  await cleanStorage(page);
-  await startPractice(page);
-
-  // 0.5 viewport meta doubles the CSS layout viewport; measure geometry in CSS px.
-  const viewport = await page.evaluate(() => ({ width: innerWidth, height: innerHeight }));
+async function assertTouchLandscapeLayout(page, { hand = 'left' } = {}) {
+  // 0.5 viewport meta doubles the CSS layout viewport; verify physical hit size via visualViewport.scale.
+  const metrics = await page.evaluate(() => ({
+    width: innerWidth,
+    height: innerHeight,
+    scale: visualViewport ? visualViewport.scale : 1,
+    rightScrollH: document.querySelector('.panel-right').scrollHeight,
+    rightClientH: document.querySelector('.panel-right').clientHeight,
+    scoreScrollH: document.querySelector('.score-panel').scrollHeight,
+    scoreClientH: document.querySelector('.score-panel').clientHeight,
+    screenScrollTop: document.getElementById('screen-game').scrollTop,
+  }));
+  const minCssHeight = 44 / (metrics.scale || 1) - 1;
   const canvas = await page.locator('#playfield').boundingBox();
-  expect(canvas.width / canvas.height).toBeCloseTo(0.75, 2);
-  expect(canvas.height).toBeGreaterThanOrEqual(viewport.height * 0.8);
-
   const panel = await page.locator('.panel-right').boundingBox();
-  const controls = await page.locator('.touch-controls').boundingBox();
-  expect(panel.x).toBeGreaterThanOrEqual(canvas.x + canvas.width - 1);
-  expect(panel.x + panel.width).toBeLessThanOrEqual(viewport.width + 1);
-  expect(controls.y).toBeGreaterThanOrEqual(panel.y + panel.height - 1);
-  expect(controls.y + controls.height).toBeLessThanOrEqual(viewport.height + 1);
+  const controls = await page.locator('#touch-controls').boundingBox();
+  const pause = await page.locator('#btn-pause').boundingBox();
+  const bomb = await page.locator('#btn-bomb').boundingBox();
+  const item = await page.locator('#btn-item').boundingBox();
+  const slow = await page.locator('#btn-slow').boundingBox();
 
-  const panelState = await page.evaluate(() => {
-    const right = document.querySelector('.panel-right');
-    const score = document.querySelector('.score-panel');
-    const screen = document.getElementById('screen-game');
-    return {
-      rightScrollH: right.scrollHeight,
-      rightClientH: right.clientHeight,
-      scoreScrollH: score.scrollHeight,
-      scoreClientH: score.clientHeight,
-      screenScrollTop: screen.scrollTop,
-      screenOverflow: getComputedStyle(screen).overflow,
-    };
-  });
-  expect(panelState.rightScrollH).toBeLessThanOrEqual(panelState.rightClientH + 1);
-  expect(panelState.scoreScrollH).toBeLessThanOrEqual(panelState.scoreClientH + 1);
-  expect(panelState.screenScrollTop).toBe(0);
+  expect(canvas.width / canvas.height).toBeCloseTo(0.75, 2);
+  expect(canvas.height).toBeGreaterThanOrEqual(metrics.height * 0.8);
+  expect(metrics.rightScrollH).toBeLessThanOrEqual(metrics.rightClientH + 1);
+  expect(metrics.scoreScrollH).toBeLessThanOrEqual(metrics.scoreClientH + 1);
+  expect(metrics.screenScrollTop).toBe(0);
+
+  if (hand === 'left') {
+    expect(controls.x + controls.width).toBeLessThanOrEqual(canvas.x + 1);
+    expect(pause.x + pause.width).toBeLessThanOrEqual(canvas.x + 1);
+    expect(panel.x).toBeGreaterThanOrEqual(canvas.x + canvas.width - 1);
+    expect(bomb.x).toBeLessThan(item.x);
+  } else {
+    expect(panel.x + panel.width).toBeLessThanOrEqual(canvas.x + 1);
+    expect(controls.x).toBeGreaterThanOrEqual(canvas.x + canvas.width - 1);
+    expect(pause.x).toBeGreaterThanOrEqual(canvas.x + canvas.width - 1);
+    expect(item.x).toBeLessThan(bomb.x);
+  }
+  expect(pause.y + pause.height).toBeLessThan(controls.y);
+  expect(controls.y + controls.height).toBeLessThanOrEqual(metrics.height + 1);
+  expect(panel.y + panel.height).toBeLessThanOrEqual(metrics.height + 1);
+  expect(panel.x + panel.width).toBeLessThanOrEqual(metrics.width + 1);
+  expect(controls.x + controls.width).toBeLessThanOrEqual(metrics.width + 1);
+  expect(pause.x).toBeGreaterThanOrEqual(-1);
+  expect(pause.y).toBeGreaterThanOrEqual(-1);
+
+  for (const box of [pause, bomb, item, slow]) {
+    expect(box.height).toBeGreaterThanOrEqual(minCssHeight);
+    expect(box.y + box.height).toBeLessThanOrEqual(metrics.height + 1);
+  }
+  expect(slow.y).toBeGreaterThanOrEqual(Math.max(bomb.y + bomb.height, item.y + item.height) - 1);
+
   await expect(page.locator('#ui-details')).toHaveJSProperty('open', true);
-  // #ui-edit 是 Edit 进度条填充，edit=0 时 width:0 按设计不可见（bounding box 为空）；
-  // 可见性应断言进度条容器，填充元素只断言存在，避免与弹幕擦弹时机耦合的 flaky。
-  for (const sel of ['#ui-difficulty', '#ui-score-compact', '#ui-lives', '#ui-bombs',
+  await expect(page.locator('#ui-score-compact')).toHaveCount(0);
+  for (const sel of ['#ui-difficulty', '#ui-score', '#ui-lives', '#ui-bombs',
     '#ui-unstable', '#ui-tendency', '#ui-hiscore', '#ui-player-name', '#ui-chapter', '#ui-bonus']) {
     await expect(page.locator(sel)).toBeVisible();
   }
   await expect(page.locator('.edit-meter')).toBeVisible();
   await expect(page.locator('#ui-edit')).toBeAttached();
+  return { pause, bomb, item, slow, canvas, panel, controls };
+}
 
-  const buttons = page.locator('.touch-controls .touch-btn');
-  await expect(buttons).toHaveCount(4);
-  for (const id of ['btn-slow', 'btn-item', 'btn-bomb', 'btn-pause']) {
-    const box = await page.locator(`#${id}`).boundingBox();
-    expect(box.height).toBeGreaterThanOrEqual(44);
-    expect(box.y + box.height).toBeLessThanOrEqual(viewport.height + 1);
-  }
+for (const vp of [
+  { width: 844, height: 390 },
+  { width: 667, height: 375 },
+  { width: 568, height: 320 },
+]) {
+  test(`横屏三栏布局无溢出、独立暂停与 44dp 物理点击区（${vp.width}×${vp.height}）`, async ({ page }) => {
+    await page.setViewportSize(vp);
+    await page.goto('/');
+    await waitForGameReady(page);
+    await cleanStorage(page);
+    await startPractice(page);
 
-  await page.locator('#btn-pause').click();
-  await expect(page.locator('#game-overlay')).not.toHaveClass(/hidden/);
-  const overlay = await page.evaluate(() => {
-    const panel = document.querySelector('.game-overlay-panel');
-    const r = panel.getBoundingClientRect();
-    return {
-      position: getComputedStyle(document.getElementById('game-overlay')).position,
-      rect: { x: r.x, y: r.y, width: r.width, height: r.height },
-      scrollH: panel.scrollHeight,
-      clientH: panel.clientHeight,
-    };
+    await expect(page.locator('#touch-controls .touch-btn')).toHaveCount(3);
+    await assertTouchLandscapeLayout(page, { hand: 'left' });
+
+    if (vp.width === 844) {
+      await page.locator('#btn-pause').click();
+      await expect(page.locator('#game-overlay')).not.toHaveClass(/hidden/);
+      const overlay = await page.evaluate(() => {
+        const panel = document.querySelector('.game-overlay-panel');
+        const r = panel.getBoundingClientRect();
+        return {
+          position: getComputedStyle(document.getElementById('game-overlay')).position,
+          rect: { x: r.x, y: r.y, width: r.width, height: r.height },
+          scrollH: panel.scrollHeight,
+          clientH: panel.clientHeight,
+        };
+      });
+      expect(['fixed', 'absolute']).toContain(overlay.position);
+      expect(overlay.rect.width).toBeGreaterThanOrEqual(300);
+      expect(overlay.rect.x).toBeGreaterThanOrEqual(-1);
+      expect(overlay.rect.y).toBeGreaterThanOrEqual(-1);
+      expect(overlay.rect.x + overlay.rect.width).toBeLessThanOrEqual(vp.width * 2 + 1);
+      expect(overlay.rect.y + overlay.rect.height).toBeLessThanOrEqual(vp.height * 2 + 1);
+      expect(overlay.scrollH).toBeLessThanOrEqual(overlay.clientH + 1);
+      for (const id of ['resume', 'save-replay', 'settings', 'menu']) {
+        await expect(page.locator(`.game-overlay-actions [data-overlay="${id}"]`)).toBeVisible();
+      }
+    }
   });
-  // 0.5 viewport: the overlay container lives inside the playfield box and is
-  // absolute there (fixed only on genuinely short layouts), so assert the panel
-  // stays inside the layout viewport instead of pinning one position scheme.
-  expect(['fixed', 'absolute']).toContain(overlay.position);
-  expect(overlay.rect.width).toBeGreaterThanOrEqual(300);
-  expect(overlay.rect.x).toBeGreaterThanOrEqual(-1);
-  expect(overlay.rect.y).toBeGreaterThanOrEqual(-1);
-  expect(overlay.rect.x + overlay.rect.width).toBeLessThanOrEqual(viewport.width + 1);
-  expect(overlay.rect.y + overlay.rect.height).toBeLessThanOrEqual(viewport.height + 1);
-  expect(overlay.scrollH).toBeLessThanOrEqual(overlay.clientH + 1);
-  for (const id of ['resume', 'save-replay', 'settings', 'menu']) {
-    await expect(page.locator(`.game-overlay-actions [data-overlay="${id}"]`)).toBeVisible();
+}
+
+test('左右手按键镜像、三档尺寸预设与实时状态反馈', async ({ page }) => {
+  await page.goto('/?bgrender=0');
+  await waitForGameReady(page);
+  await cleanStorage(page);
+  await page.evaluate(() => {
+    localStorage.setItem('gunwei_settings', JSON.stringify({
+      touchHand: 'right',
+      touchSize: 'compact',
+    }));
+  });
+  await startPractice(page);
+  const compact = await assertTouchLandscapeLayout(page, { hand: 'right' });
+
+  const { call, close } = await gameApi(page);
+  try {
+    await call(`function() { this.applySettings({ musicVolume: 1, playerBulletOpacity: 0.3, mobileSpeedLimit: true, touchHand: 'right', touchSize: 'normal', fpsLimit: 60 }); return true; }`);
+    const normal = await assertTouchLandscapeLayout(page, { hand: 'right' });
+    await call(`function() { this.applySettings({ musicVolume: 1, playerBulletOpacity: 0.3, mobileSpeedLimit: true, touchHand: 'right', touchSize: 'large', fpsLimit: 60 }); return true; }`);
+    const large = await assertTouchLandscapeLayout(page, { hand: 'right' });
+    expect(compact.bomb.height).toBeLessThanOrEqual(normal.bomb.height);
+    expect(normal.bomb.height).toBeLessThan(large.bomb.height);
+
+    await call(`function() {
+      this.player.edit = 100;
+      this.player.bombs = 2;
+      this.player.arbitration = 0;
+      this.noBomb = true;
+      return true;
+    }`);
+    await expect(page.locator('#btn-item')).toHaveClass(/is-ready/);
+    await expect(page.locator('#btn-item-meta')).toHaveText('满槽');
+    await expect(page.locator('#btn-bomb')).toHaveClass(/is-disabled/);
+    await expect(page.locator('#btn-bomb')).toHaveAttribute('aria-disabled', 'true');
+    await expect(page.locator('#btn-bomb-meta')).toHaveText('禁用');
+
+    await call(`function() {
+      this.player.arbitration = 5;
+      return true;
+    }`);
+    await expect(page.locator('#btn-bomb')).toHaveClass(/is-urgent/);
+    await expect(page.locator('#btn-bomb')).not.toHaveClass(/is-disabled/);
+    await expect(page.locator('#btn-bomb')).toHaveAttribute('aria-disabled', 'false');
+    await expect(page.locator('#btn-bomb')).toBeEnabled();
+    await call(`function() {
+      this.player.arbitration = 0;
+      return true;
+    }`);
+  } finally {
+    await close();
   }
 });
 

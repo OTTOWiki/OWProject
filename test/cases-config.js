@@ -2,7 +2,7 @@ import {
   LOGICAL_W, LOGICAL_H, BALANCE, DIFFICULTIES, DIFFICULTY_ORDER,
   getDifficulty, calcLetterBonus, letterStageMul, nextExtendThreshold,
   PLAYER_DEFS, DEFAULT_SETTINGS, PLAYER_BULLET_OPACITY_MIN,
-  TOUCH_DRAG_SCALE,
+  TOUCH_DRAG_SCALE, TOUCH_HAND_OPTIONS, TOUCH_SIZE_OPTIONS,
 } from '../js/config.js';
 import {
   VERSION, VERSION_NAME, VERSION_LABEL, GIT_HASH,
@@ -18,9 +18,11 @@ test('逻辑分辨率固定 450×600', () => {
   assertEqual(LOGICAL_H, 600);
 });
 
-test('移动端相对拖拽缩放硬约束为 0.5，且默认开启同速限速', () => {
+test('移动端相对拖拽缩放硬约束为 0.5，默认开启限速且键位预设合法', () => {
   assertEqual(TOUCH_DRAG_SCALE, 0.5);
   assertEqual(DEFAULT_SETTINGS.mobileSpeedLimit, true);
+  assert(TOUCH_HAND_OPTIONS.includes(DEFAULT_SETTINGS.touchHand), 'touchHand 默认值应合法');
+  assert(TOUCH_SIZE_OPTIONS.includes(DEFAULT_SETTINGS.touchSize), 'touchSize 默认值应合法');
 });
 
 test('四个难度齐全且倍率为正', () => {

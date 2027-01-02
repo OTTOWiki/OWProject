@@ -56,6 +56,8 @@ export const FPS_SLIDER_UNLIMITED = 241;
  * 注意：这是触控位移系数，不是页面 viewport 缩放；页面缩放 0.5 见 index.html 的 viewport 硬约束。
  */
 export const TOUCH_DRAG_SCALE = 0.5;
+export const TOUCH_HAND_OPTIONS = Object.freeze(['left', 'right']);
+export const TOUCH_SIZE_OPTIONS = Object.freeze(['compact', 'normal', 'large']);
 
 export const DEFAULT_SETTINGS = {
   /** 音乐音量 0–1（默认 100%） */
@@ -69,6 +71,10 @@ export const DEFAULT_SETTINGS = {
    * 关闭后触屏可瞬时贴到目标，但本局会在录像与排行榜标记「作弊」。
    */
   mobileSpeedLimit: true,
+  /** 移动端触控按键位置：left（默认左手动作区）| right（右手动作区镜像） */
+  touchHand: 'left',
+  /** 移动端触控按键尺寸档位：compact | normal | large */
+  touchSize: 'normal',
   /**
    * 描画帧率上限：0 = 不限制；否则 24–240
    * 逻辑步进始终锁定 60fps。默认 60（高刷屏不再白跑 1.5–2.4× 绘制）；
@@ -457,14 +463,15 @@ export const MANUAL_CHAPTERS = [
 · Esc：暂停。
 
 默认键位 Shot / Bomb / Item 为 Z / X / C，可在 Settings 中自定义。
-· Settings：音乐音量、自机子弹不透明度、单击 Shot 切换发射、移动端相对移动限速、键位绑定。`,
+· Settings：音乐音量、自机子弹不透明度、单击 Shot 切换发射、移动端相对移动限速、移动端按键位置与尺寸、键位绑定。`,
   },
   {
     title: '二、移动端操作',
     body: `· 横屏专用：竖屏会提示旋转设备，不提供竖屏战斗版面。
 · 全屏相对滑动：在按钮与叠加层之外的任意位置滑动，自机产生 0.5 倍相对位移；手指接触屏幕时自动开火，松手停止。
 · 移动限速：默认与桌面移动速度同速（设置可关闭）。关闭后触屏可瞬时跟手，但本局会在录像与排行榜标记「作弊」。
-· 操作条：右侧 HUD 下方的 低速 / Item / Bomb / 暂停 四键；低速按住生效，松开即恢复。
+· 战斗键区：默认位于左侧底部拇指区（Bomb / Item / 低速），低速按住生效，松开即恢复；暂停键独立置于同侧顶角防误触。
+· 个性化预设：在 Settings 中可切换「左手按键 / 右手按键」镜像布局，以及「紧凑 / 标准 / 大号」按键尺寸。
 · 选择：轻点模式/难度/自机切换，选中项再点一次确认；左上角「返回」可回上一层。`,
   },
   {

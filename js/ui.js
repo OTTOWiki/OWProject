@@ -273,12 +273,15 @@ export class UI {
         adjustItem: (item, dir, mods) => {
           if (mode === 'practice' && this.practice.adjust(item.type, dir)) return;
           adjustFocusItem(item, dir, mods, {
-            sfx: nav.sfx, adjustFps: (d, m) => this.settingsForm.adjustFps(d, m),
+            sfx: nav.sfx,
+            adjustFps: (d, m) => this.settingsForm.adjustFps(d, m),
+            adjustChoice: (it, d) => this.settingsForm.adjustChoice(it, d),
           });
         },
         activateItem: (item) => activateFocusItem(item, {
           sfx: nav.sfx,
           toggleFps: () => { this.settingsForm.toggleFpsUnlimited(); this._sfx('ok'); },
+          cycleChoice: (it) => { this.settingsForm.cycleChoice(it); focusItem(it); },
         }),
       }));
     this.screens.history.addEventListener('focusin', ({ target }) => {

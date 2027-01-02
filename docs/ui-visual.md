@@ -87,7 +87,8 @@ UI／底材／倾向条图片全部在启动期作为必需资源预载；任一
 ## 6. 战斗内 HUD / 立绘 / Boss
 
 - `hud.js` 消费真实状态并按变化更新：Lives／Bomb 资源格上限以 `BALANCE.maxLives/maxBombs` 为准，完整数量及超出部分另显；Edit 为真实 0–100；Combo 在版面内显示连击数、倍率、剩余窗口秒数与进度条，HUD 同步主读数；前三面底部绘制 A/B 倾向条。
-- 难度与 Replay／Nomiss／Practice／Stage 标识分开；分数显示滚动缓动 `stepScoreRoll` 仅对局中，暂停时对齐真值，数据层始终用 `game.score`。
+- 难度与 Replay／Nomiss／Practice／Stage 标识分开；全视口直接显示完整整数分数（不缩略），滚动缓动 `stepScoreRoll` 仅对局中，暂停时对齐真值，数据层始终用 `game.score`。
+- 移动端触屏横屏三栏独立分配动作区与 HUD 栏：默认左栏底部为 `Bomb`／`Item`／`低速` 拇指区、顶角独立 `暂停`，竖排标题作为暗色背景衬底；支持在 Settings 切换「左手按键／右手按键」整栏镜像与「紧凑／标准／大号」尺寸预设，按键按 `0.5` 视口换算保持达标物理点击区。`Item` 实时呈现编辑度进度条与满槽高亮，`Bomb` 实时呈现余量／消耗、不可用视觉态（禁用不设原生 `disabled`，避免决死窗丢输入）与决死紧急提示态，`低速` 按住强化高亮。
 - 版面画布无边框、Letter 卡版面内右上叠加、Boss ENEMY 标记贴底、HUD 详情横屏始终展开等布局硬约束见 [architecture.md](./architecture.md)；HUD 内部尺寸可按层级调整，但须实拍检查溢出、裁切与移动操作。
 - 战斗外围使用 `battle-print.avif`，由 `.game-backdrop` CSS 加载，不叠加 SVG 噪声或纹章；每面外围底材见 [level-backgrounds.md](./level-backgrounds.md)。
 - 倾向条底衬 `tendency-plate.avif` 由 `js/gameDraw.js` 绘制，是启动期必需资源；缺图即报错，不做纯色后备。

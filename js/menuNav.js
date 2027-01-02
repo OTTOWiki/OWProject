@@ -358,6 +358,7 @@ export function handleFormListKey(e, {
       moveFocus(wrapIndex(index + dir, items.length));
     } else {
       adjustItem?.(item, dir, e);
+      if (item?.type === 'choice' && item.el.contains(ae) && ae.tagName === 'BUTTON') focusItem(item);
     }
     return true;
   }
@@ -506,6 +507,11 @@ export function adjustFocusItem(item, dir, mods = {}, hooks = {}) {
     hooks.adjustFps?.(dir, mods);
     return true;
   }
+  if (item.type === 'choice') {
+    hooks.adjustChoice?.(item, dir);
+    sfx('ok');
+    return true;
+  }
   if (item.type === 'checkbox') {
     item.el.checked = !item.el.checked;
     item.el.dispatchEvent(new Event('change', { bubbles: true }));
@@ -520,6 +526,11 @@ export function activateFocusItem(item, hooks = {}) {
   const sfx = hooks.sfx || (() => {});
   if (item.type === 'button' || item.type === 'keybind') {
     item.el.click();
+    return;
+  }
+  if (item.type === 'choice') {
+    hooks.cycleChoice?.(item);
+    sfx('ok');
     return;
   }
   if (item.type === 'checkbox') {
