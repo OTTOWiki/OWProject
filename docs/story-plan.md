@@ -9,9 +9,9 @@
 
 ## 1. 本作现状（事实）
 
-- 文本：`dialogue.js` 共 **23 个场景 / 95 行 / 约 2200 字**；结局 3 个（A / B / EX），共享。
-- 触发：只在**章节边界**——章开始前的 `ch.dialogue`、通关后的 `winDialogue`（[chapterFlow.js](../js/chapterFlow.js#L256)），全游戏 20 个 hook 分布在 11 关；道中、Boss 中途、符卡前后没有对话。
-- 演出：姓名（+颜色）、文本（innerHTML）、可选立绘（[assets.js](../js/assets.js#L103)，只有 6 张）；BGM 按章配置，对话内部无 BGM/背景/表情/停顿指令。
+- 文本：对话脚本集中在 [`js/dialogue.js`](../js/dialogue.js)，结局按 A / B / EX 三条共享（规模快照见[静态快照](./archive/evidence/plans-baseline-2026-12-13.md)）。
+- 触发：只在**章节边界**——章开始前的 `ch.dialogue` 与通关后的 `winDialogue`（见 [`chapterFlow.js`](../js/chapterFlow.js)）；道中、Boss 中途、符卡前后没有对话。
+- 演出：姓名（+颜色）、文本（innerHTML）、可选立绘（见 [`portraitFor`](../js/assets.js)）；BGM 按章配置，对话内部无 BGM/背景/表情/停顿指令。
 - 角色：2 个自机共用同一份文本，只用 `me` / `partner` 替换称呼。
 
 ## 2. TH20 现状（事实）

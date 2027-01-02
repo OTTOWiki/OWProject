@@ -1,6 +1,5 @@
 const WATERLINE = -1.5;
 
-// 纸月停在断梁之间，墨版从右上方缓缓错印；水下只留偏离月心的套色线。
 function paperMoon(ctx) {
   const { K } = ctx;
   const sky = new ctx.THREE.Group();
@@ -30,7 +29,6 @@ function paperMoon(ctx) {
   });
 }
 
-// 水下是还没被拆开的另一份鸟居底稿，保留过长的辅助线和错位的复笔。
 function underdrawing(ctx, gate, span, h) {
   const pts = [];
   function stroke(x, y, endX, endY) {
@@ -112,7 +110,6 @@ function tornPrint(ctx, side, x, y, z, stamped) {
     seal.rotation.z = -0.08;
     sheet.add(seal);
   }
-  // 边角被风掀走，透过断口还能看见下一层画稿。
   for (let j = 0; j < 4; j++) {
     const scrap = K.panel(j === 1 ? plate : ctx.matTexture('washi'), {
       x: -side * (3.08 + j * 0.51), y: 3.4 - j * 0.95, z: 0.18 + j * 0.3,
@@ -153,7 +150,6 @@ export function mid(ctx) {
   ctx.points({ count: 85, color: 0xd4bf98, size: 0.18, type: 'paper', xRange: 32, yRange: 24, zFar: -55, speed: 1.8, seed: 3 });
 }
 
-// 朱月沿斜向版缝分成两半，夹在金齿印轮里。水下的两道校印弧始终无法套准。
 function proofMoon(ctx) {
   const { K } = ctx;
   const sky = new ctx.THREE.Group();

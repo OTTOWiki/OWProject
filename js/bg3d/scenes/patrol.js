@@ -24,7 +24,6 @@ function address(ctx, side) {
   return plaque;
 }
 
-/** 雨中引路的两盏灯交替亮起，扫过各自的地址幡；光锥以灯芯为轴摆动。 */
 function marker(ctx, side) {
   const { K, palette } = ctx;
   const stand = new ctx.THREE.Group();
@@ -83,7 +82,6 @@ function marker(ctx, side) {
   });
 }
 
-/** 没有收件人的信还卡在半沉的邮筒里。 */
 function postbox(ctx) {
   const { K } = ctx;
   const box = new ctx.THREE.Group();

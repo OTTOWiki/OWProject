@@ -1,4 +1,3 @@
-/** 融化的糖印与锈蚀的游乐设施；把断口和灯窗放在湿地两侧。 */
 const SUGAR = 0xf2a6c0;
 const MINT = 0x9fe0c8;
 const RUST = 0x8a4a3a;
@@ -15,7 +14,6 @@ function mixHex(a, b, t) {
     | Math.round(ab + (bb - ab) * t);
 }
 
-// 摩天轮中轴和摊位招牌共用同一枚旋糖印。
 function spiralSweet(ctx, radius, glaze, backlight = 0) {
   const { K } = ctx;
   const sweet = new ctx.THREE.Group();
@@ -75,7 +73,6 @@ function sugarWheel(ctx, split = false) {
     stand.add(leg);
   }
 
-  // 糖衣从轮缘缺口向外剥落；错轴时只在上半弧保留。
   const sector = Math.PI / 6;
   const rim = (a, r, z = 0) => [Math.cos(a) * r, Math.sin(a) * r, z];
   const pendulums = [];
@@ -122,7 +119,6 @@ function sugarWheel(ctx, split = false) {
     pendulums.push({ arc, cab, window, i, broken });
   }
   if (split) {
-    // 糖壳悬在上弧断口；下弧连着一根脱出的车轴，拖着两截变形的钢索。
     icing(ctx, wheel, 12.36, 0.37, 0.39, 3.9, SUGAR);
     icing(ctx, wheel, 11.78, 0.46, 0.28, 2.4, CREAM);
     const axle = K.cylinder(1.74, 1.74, 2.3, RUST, { ...iron, seg: 12 });
@@ -133,7 +129,6 @@ function sugarWheel(ctx, split = false) {
         [side * 10.9, -6.3, 0]], 0.17, 0xd08859, { ...iron, seg: 15, radial: 5 }));
     }
   }
-  // 卡齿时吊厢抵消轮转；脱轴后上下两弧错拍摆动，下弧灯窗全灭。
   ctx.updater((dt, t) => {
     if (split) {
       wheel.rotation.z = 0.22 + 0.18 * Math.sin(t * 0.72);
@@ -203,7 +198,6 @@ function snappedCane(ctx) {
   cane.position.set(12.1, 19.8, -59);
   cane.userData.ambient = true;
   ctx.add(cane);
-  // 糖棒弯头还挂在锈管上，脆皮从下往上脱落。
   const turn = (a) => [4.9 * Math.cos(a), 4.9 * Math.sin(a), 0];
   const hook = Array.from({ length: 13 }, (_, j) => turn(j * Math.PI / 12));
   cane.add(K.tube([[5.6, -26, 0], [4.9, -4, 0], ...hook, [-4.9, -1.6, 0]], 0.52, 0xca805a, {
@@ -224,7 +218,6 @@ function snappedCane(ctx) {
   cane.add(line);
 }
 
-// 转马是游乐场剪影：拱颈、口鼻和前后两对折腿，杆断在鞍下。
 function hobbyHorse(ctx, color) {
   const { K } = ctx;
   const horse = new ctx.THREE.Group();
@@ -274,7 +267,6 @@ function fallingCarousel(ctx) {
     AMBER, { kind: 'gold', seg: 14 });
   finial.position.y = 4.62;
   canopy.add(crown, finial);
-  // 绘卷拼成篷檐，缺口露出锈色骨架；灯沿逆向旋转。
   const bulbs = [];
   const skirts = [];
   for (let i = 0; i < 16; i++) {
@@ -330,7 +322,6 @@ function fallingCarousel(ctx) {
   });
 }
 
-// 断掉的篷架扎进浅水，带着成片的旧广告纸和脱落的条纹糖壳。
 function wreckage(ctx, side, z) {
   const { K } = ctx;
   const debris = new ctx.THREE.Group();

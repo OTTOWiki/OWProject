@@ -94,7 +94,6 @@ function chapter_s3_4(g) {
 }
 
 function chapter_s3_5(g) {
-  // 纯横扫激光。
   let laserT = 0;
   let phase = 0;
   installMidWave(g, {

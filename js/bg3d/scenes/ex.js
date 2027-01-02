@@ -1,12 +1,7 @@
-/**
- * 道中：门扇是相邻的两版稿纸。左页划去旧画，右页的光标逐行补写。
- * 终局：编辑器变成覆写机，金笔与朱印在连续进纸的两端交替落下。
- */
 function neon(ctx, color, w, h, d, intensity = 2.2) {
   return ctx.K.box(w, h, d, 0x000000, { emissive: color, emissiveIntensity: intensity, kind: 'metal', roughness: 0.35 });
 }
 
-// 页眉、行号与增删记号套印在纸面上；绘卷和活动的修订行另有深度。
 function proofTexture(ctx, side) {
   const old = side < 0;
   const paper = ctx.K.makeCanvas(320, 960);
@@ -67,7 +62,6 @@ function proofPage(ctx, side) {
   sheet.castShadow = true;
   page.add(sheet);
 
-  // 同一张画切成五行，朱墨涂过后旧版错位抽出，新版从青色选区中露出。
   const rows = [];
   for (let i = 0; i < 5; i++) {
     const y = 5.25 - i * 1.5;
@@ -126,7 +120,6 @@ function paperRack(ctx) {
   return rack;
 }
 
-// 装订后的两版在视野两边展开；无字的散页独立前行，整叠越过镜头再回收。
 function revisionArchive(ctx) {
   const rack = paperRack(ctx);
   for (const side of [-1, 1]) {
@@ -166,7 +159,7 @@ export function mid(ctx) {
   ctx.points({ count: 42, color: 0xe9ba84, size: 0.32, type: 'paper', xRange: 37, yRange: 28, zNear: -18, zFar: -62, speed: 3.2, seed: 43 });
 }
 
-// 连续纸每节一幅画和三行修订项。齿孔裁穿纸边，整幅印版随滚筒循环，不逐帧重绘。
+// 整幅印版随滚筒循环，不逐帧重绘。
 function tractorPaper(ctx, side) {
   const paper = ctx.K.makeCanvas(320, 640);
   const c = paper.getContext('2d');
@@ -202,7 +195,6 @@ function tractorPaper(ctx, side) {
   return tex;
 }
 
-// 钢笔尖压扁成弧面，开缝通至气孔；笔尖本身是划线的原点。
 function goldNib(ctx) {
   const { K } = ctx;
   const pen = new ctx.THREE.Group();

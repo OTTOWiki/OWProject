@@ -10,9 +10,6 @@ SR = 48000
 BITS = 16
 BLOCK_SIZE = 4096
 
-# ---------------------------------------------------------------------------
-# WAV（16-bit PCM，内存）——"由 WAV 转换而来"的中间格式
-# ---------------------------------------------------------------------------
 def _quantize_channel(samples):
     x = np.asarray(samples, dtype=np.float64)
     return np.clip(np.round(x * 32767.0), -32768, 32767).astype(np.int16)
@@ -43,9 +40,6 @@ def wav_to_pcm(wav_bytes):
     return list(struct.unpack('<%dh' % (len(raw) // 2), raw))
 
 
-# ---------------------------------------------------------------------------
-# 极简 FLAC 编码器（STREAMINFO + FIXED 子帧 + Rice 编码，独立声道 16-bit）
-# ---------------------------------------------------------------------------
 class BitWriter:
     __slots__ = ('_acc', '_nbits', '_out')
 
@@ -276,9 +270,7 @@ def encode_flac(channels):
     meta = bytes([0x80]) + len(streaminfo).to_bytes(3, 'big') + streaminfo
     return b'fLaC' + meta + b''.join(frames)
 
-# ---------------------------------------------------------------------------
 # FLAC 解码自检（仅覆盖本脚本生成的子帧类型）
-# ---------------------------------------------------------------------------
 def _decode_subframe(br, block_size):
     if br.read(1) != 0:
         raise AssertionError('bad subframe padding bit')

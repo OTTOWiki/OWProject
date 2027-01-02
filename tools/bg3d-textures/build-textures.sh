@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
-# =============================================================================
 # OWProject — 3D 关卡材质贴图：生成 assets/bg/tex 的 36 张 512×512 AVIF（可复现）
 #
 # 输入：.scratch/tex-src/src/<assetId>/<assetId>_1K-JPG_{Color,NormalGL,Roughness}.jpg
@@ -14,7 +13,6 @@
 # 预算：单文件 ≤80KB，36 文件合计 ≤2.5MB；末尾机械校验，任一不满足即退出非 0
 # 运行：bash tools/bg3d-textures/build-textures.sh
 # 依赖：ImageMagick 7（magick）、avifenc、python3
-# =============================================================================
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"

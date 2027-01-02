@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-# =============================================================================
 # OWProject — 弹幕写实/超写实贴图构建（numpy + PIL → AVIF）
 #
 # 产物（assets/bullets/，AVIF sRGB+alpha，straight alpha）：
@@ -18,7 +17,6 @@
 # 运行：python3 tools/bullet-assets/build-bullets.py
 #       python3 tools/bullet-assets/build-bullets.py --skip-encode  # 只出审查图
 #       python3 tools/bullet-assets/build-bullets.py --only dot,large
-# =============================================================================
 from __future__ import annotations
 
 import argparse
@@ -489,11 +487,11 @@ def build_orb(size, variant='medium', seed=11):
                                  np.exp(-((dy - py) ** 2 / (s0 * 8) ** 2))) *                     np.exp(-(((dx - px) ** 2 + (dy - py) ** 2) / (s0 * 5) ** 2))
     body += stars * 0.45 * P['det'] * (0.35 + 0.65 * z)
 
-    # ---- 7) 表面映出的环境细节（弱，只出现在边缘）----
+    # 表面映出的环境细节（弱，只出现在边缘）
     refl = sample(envA, 0.5 + 0.17 * dx, 0.5 + 0.17 * dy)
     body += 0.10 * refl * fres
 
-    # ---- 8) 高光软压缩 + 明度归一（lead 实测：body 平均 0.55–0.8 才不发暗）----
+    # 高光软压缩 + 明度归一（body 平均 0.55–0.8 才不发暗）
     body = clip01(body)
     body = body / (1.0 + 0.30 * body)      # filmic 肩部：避免中心一片死白
     m = float((body * (r < 0.98)).sum() / max((r < 0.98).sum(), 1))
@@ -504,7 +502,7 @@ def build_orb(size, variant='medium', seed=11):
     grain = (np.random.default_rng(seed + 301).random((n, n)) - 0.5) * 0.010
     body = clip01(body + grain) * (alpha > 0)
 
-    # ---- hi：局部锐高光 / 白热核（screen 叠加，不整弹洗白）----
+    # hi：局部锐高光 / 白热核（screen 叠加，不整弹洗白）
     hi_core = np.exp(-(r / (P['core'] * 0.48)) ** 2) * P['hicore']
     hi = (1.05 * sun_hot + 0.55 * pin + 0.45 * pin2 + 0.80 * sun + 0.55 * softbox ** 1.3 +
           0.55 * rim * rim_light + 0.55 * hi_core +
@@ -548,7 +546,6 @@ def build_rice(w=128, h=256, seed=21):
     qc = np.minimum(q, 1.0)
     z = np.sqrt(clip01(1.0 - qc * qc))
 
-    # ---------- 真实金箔（竖向箔纹）+ 金块碎晶 → 各向异性拉丝 ----------
     leaf = load_img('gold-leaf')
     lf = lum(leaf[260:1160, 200:1100])
     lf = norm01(lf, *np.percentile(lf, [2, 98]).tolist())
@@ -562,7 +559,6 @@ def build_rice(w=128, h=256, seed=21):
     facets = clip01((nug - blur(nug, 1.6)) * 3.0)
     facets = blur_xy(facets, 0.5, 1.6)
 
-    # ---------- 环境反射（真实散景灯光）→ 金属反射细节 ----------
     env = cached('bokeh1024', lambda: bokeh_lum(1024))
     ww = fbm(h, w, seed, 4) - 0.5
     refl = sample(env, 0.5 + 0.40 * np.clip(nx * 1.1, -1, 1) + 0.03 * ww,
@@ -571,7 +567,7 @@ def build_rice(w=128, h=256, seed=21):
     refl = clip01((refl - 0.28) / 0.72)
     refl = blur_xy(refl, 1.3, 3.2)
 
-    # ---------- 基础金属反射：单一大亮瓣（偏左、覆盖中轴）+ 球面明暗 ----------
+    # 基础金属反射：单一大亮瓣（偏左、覆盖中轴）+ 球面明暗
     lobe = np.exp(-(((nx + 0.16) / 0.66) ** 2))
     body = 0.18 + 0.34 * z + 0.40 * lobe * (0.45 + 0.55 * z)
     body += 0.22 * refl * (0.4 + 0.6 * z)
@@ -580,7 +576,6 @@ def build_rice(w=128, h=256, seed=21):
     body *= 1.0 - 0.44 * clip01(nx * 1.2 + 0.05) * np.exp(-((q - 0.80) / 0.20) ** 2)
     body += 0.13 * facets * (0.35 + 0.65 * z)
 
-    # ---------- 一条锐利细长镜面（白热芯）----------
     rot = -0.10
     c3, s3 = math.cos(rot), math.sin(rot)
     length_env = smoothstep(1.02, 0.58, ay)
@@ -593,7 +588,6 @@ def build_rice(w=128, h=256, seed=21):
     body += hilights
     body += 0.20 * blur_xy(hilights, 1.6, 6.0)
 
-    # ---------- 右缘刃口反光（细线，紧贴轮廓）+ 尖端反光 ----------
     rim_light = 0.30 + 0.70 * clip01(0.55 - nx * 0.55 - ny * 0.30)
     rim = np.exp(-((q - 0.958) / 0.045) ** 2)
     body += 0.85 * rim * rim_light
@@ -601,7 +595,6 @@ def build_rice(w=128, h=256, seed=21):
            gauss(nx, ny, 0.0, 0.93, 0.11, 0.035) * 0.9)
     body += tip
 
-    # ---------- 明度归一（0.5–0.78）----------
     sel = q < 0.98
     body = clip01(body)
     m = float((body * sel).sum() / max(sel.sum(), 1))
@@ -610,7 +603,6 @@ def build_rice(w=128, h=256, seed=21):
     grain = (np.random.default_rng(seed + 4).random((h, w)) - 0.5) * 0.008
     body = clip01(body + grain) * (alpha > 0)
 
-    # ---------- hi：白热镜面（细长芯 + 热点 + 刃口 + 尖端）----------
     hot_glints = (gauss(nx, ny, -0.21, -0.40, 0.026, 0.045) * 1.30 +
                   gauss(nx, ny, -0.19, 0.10, 0.022, 0.036) * 1.05 +
                   gauss(nx, ny, -0.23, 0.52, 0.020, 0.032) * 0.90)

@@ -13,14 +13,14 @@
 
 ## 1. 本作节奏模型（事实）
 
-| 层 | 实现 | 现状数值 |
+| 层 | 实现 | 结构特征 |
 |---|---|---|
-| 单敌 | `timer(e,key,interval)` 周期计时器（[`js/stages/_shared.js`](../js/stages/_shared.js)） | `timer(` 出现 388 处，其中 231 处为字面周期，41 个不同值，中位 0.6s；<0.4s 30%、0.4–1s 38%、1–2s 28%、≥2s 4% |
-| 章波次 | `installMidWave` / `installWave` 波次计时器 | 121 处 `installMidWave`；波间隔 0.5–2.5s（中位 0.7s），3–20 波（中位 7.5） |
-| 章时长 | `duration` / `letterTime` | 道中章 22–36s；Boss 章 40–120s（中位 46s） |
-| 难度 | 5 个全局倍率（[`js/config.js`](../js/config.js)） | 开火间隔 1.45/1.0/0.72/0.55；刷怪 1.35/1.0/0.78/0.62；弹数 0.65/1.0/1.25/1.5；弹速 0.78/1.0/1.28/1.55 |
-| 多轨 | Boss 章多条 timer 并行 | 约 3–4 条/章（b6 9 章 36 次、a4 8 章 25 次） |
-| 弹幕纹理 | 实体支持 `spin`/`accel`/`tGravity`/`tHoming` | 舞台内使用：`spin` 0、`accel` 0、`tSpin` 0、`tGravity` 0；`gravity` 34、`homing` 2 |
+| 单敌 | `timer(e,key,interval)` 周期计时器（[`js/stages/_shared.js`](../js/stages/_shared.js)） | 周期多为固定字面值（统计见[静态快照](./archive/evidence/plans-baseline-2026-12-13.md)） |
+| 章波次 | `installMidWave` / `installWave` 波次计时器 | 固定间隔 + 有限波次 |
+| 章时长 | `duration` / `letterTime` | 写在 `js/stages/` 各章定义 |
+| 难度 | 全局倍率（[`DIFFICULTIES`](../js/config.js)） | 统一缩放 `fireInterval` / `spawnMul` / `bulletCount` / `bulletSpeed`，不改节奏形状 |
+| 多轨 | Boss 章多条 `timer` 并行 | 多周期叠加制造密度变化 |
+| 弹幕纹理 | 实体支持 `spin`/`accel`/`gravity`/`homing` 与 `t*` 时限 | 舞台代码主要使用 `gravity`，`spin`/`accel` 基本未接入（见[静态快照](./archive/evidence/plans-baseline-2026-12-13.md)） |
 
 关键性质：同一 timer 每次重置为同一 `interval × _fireMul`，**节拍严格周期**；要非均匀节奏只能手搓计数器（归档 [stage-content-plan.md](./archive/stage-content-plan.md) 已记录这一点）。
 

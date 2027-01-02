@@ -1,6 +1,3 @@
-/**
- * 推销集市：金箔喇叭朝过道喊价，连号入会券从两边挤进画框。
- */
 const GOLD = 0xe3b64d;
 const GOLD_HOT = 0xffdf9a;
 const RED_DEEP = 0x7a1c12;
@@ -74,7 +71,6 @@ function printedPanel(ctx, tex, opts) {
   return p;
 }
 
-/** 扬声筒：朱漆外壳翻折成喇叭口，金箔包边与音栓分开受光。 */
 function salesHorn(ctx, side) {
   const { K } = ctx;
   const horn = new ctx.THREE.Group();
@@ -96,7 +92,6 @@ function salesHorn(ctx, side) {
   return horn;
 }
 
-// 随行的兜售机：从两侧探头，灯光沿入会券逐张追价。
 function hawker(ctx, side, plates) {
   const { K } = ctx;
   const cart = new ctx.THREE.Group();
@@ -129,7 +124,6 @@ function hawker(ctx, side, plates) {
   });
 }
 
-/** 摊前的尖碑、斜撑的金屏风和披下来的绘卷连成一个摊位，一同回收。 */
 function stall(ctx, side, index, crop) {
   const { K } = ctx;
   const g = new ctx.THREE.Group();
@@ -206,7 +200,6 @@ export function mid(ctx) {
   ctx.setSway(0.36, 0.18);
 }
 
-// 圆形红蜡烫印钳：滚轮每转一齿，钳口向下压一版。
 function sealFace(ctx) {
   const paper = ctx.K.makeCanvas(384, 384);
   const c = paper.getContext('2d');

@@ -6,7 +6,6 @@ function mixHex(a, b, t) {
     | Math.round(ab + (bb - ab) * t);
 }
 
-// Boss 战的整段吊桥，绕近岸铰链翻起。
 function bridgeDeck(ctx, side) {
   const { K } = ctx;
   const cold = side < 0;
@@ -34,7 +33,6 @@ function bridgeDeck(ctx, side) {
   return bridge;
 }
 
-// A 岸：把画卷折成扇骨，面纸与冷箔沿扇钉一起开合。
 function scrollFan(ctx, bank, beat = 0.62) {
   const { K } = ctx;
   const fan = new ctx.THREE.Group();
@@ -48,7 +46,6 @@ function scrollFan(ctx, bank, beat = 0.62) {
     const page = K.artPanel(ctx.plateCrop(0.005 + 0.023 * i, 0.18, 0.065, 0.8), {
       w: 3.85, h: 13, y: 15.5, z: 0, opacity: 1, tint: 0x86defa, rotationY: i % 2 ? 0.32 : -0.32,
     });
-    // 外沿比内沿长，收成扇面；每片保留纸纹、画稿与交替折光。
     const vertices = page.geometry.attributes.position.array;
     for (let j = 0; j < vertices.length; j += 3) vertices[j] *= (15.5 + vertices[j + 1]) / 22;
     page.material.transparent = false;
@@ -73,7 +70,6 @@ function scrollFan(ctx, bank, beat = 0.62) {
   return fan;
 }
 
-// B 岸：朱漆活字咬住金箔印轮，落印节奏与对岸收扇相扣。
 function printingWheel(ctx, bank, beat = 0.62, direction = -1) {
   const { K } = ctx;
   const wheel = new ctx.THREE.Group();
@@ -178,7 +174,6 @@ export function mid(ctx) {
   }
 }
 
-// 双桥错相升降。铰链留在近岸，桥尾掀起时露出梁底反面的印金。
 function liftBridge(ctx, bank, side) {
   const { K } = ctx;
   const hinge = new ctx.THREE.Group();
@@ -241,7 +236,6 @@ export function boss(ctx) {
   bank.userData.ambient = true;
   ctx.add(bank);
 
-  // 一枚双面扇钉：上扇向内剪，下扇向外甩。右岸两枚等径印轮反向错齿。
   const upper = scrollFan(ctx, bank, 1.19);
   const lower = scrollFan(ctx, bank, 1.19);
   upper.position.set(-17.5, 8.5, -48);

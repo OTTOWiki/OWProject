@@ -83,7 +83,6 @@ export function mid_rainSparse(g) {
 }
 
 export function mid_crossLanes(g) {
-  // 纯辅压十字落。
   let elapsed = 0;
   let phase = 0;
   installMidWave(g, {

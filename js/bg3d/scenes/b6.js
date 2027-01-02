@@ -1,10 +1,5 @@
-/**
- * 道中：左侧供幡、右侧宝瓶；镜头抬过水上塔林，露出供座底下的毒痕。
- * 终局：供瓶倒倾，金液化作毒瀑；对岸漆座睁眼。
- */
 const GILT = { kind: 'gold', roughness: 0.42, emissive: 0xc1904a, emissiveIntensity: 0.46, seg: 16 };
 
-// 透光外壳、带液面的内胆分开旋制；瓶口和腰线是两道实心箍。
 function votiveBottle(ctx, altar, broken = false) {
   const { K } = ctx;
   const profile = [
@@ -50,7 +45,6 @@ function offering(ctx) {
   ctx.add(altar);
   const elixir = votiveBottle(ctx, altar);
 
-  // 贴金背光有缺口；外圈的箔片只沿完好的半边排开。
   const halo = new ctx.THREE.Group();
   halo.position.set(0, 3.62, -2.1);
   altar.add(halo);
@@ -65,7 +59,6 @@ function offering(ctx) {
     halo.add(foil);
   }
 
-  // 莲瓣从金到锈，正面缺瓣处渗出毒液；每一滴在下方水面激起一圈涟漪。
   const bowl = K.lathe([[0.45, -1.2], [1.72, -0.95], [2.2, -0.28], [2.28, -0.17]],
     0xb36f36, { kind: 'rust', seg: 16, roughness: 0.86 });
   altar.add(bowl);
@@ -173,7 +166,6 @@ function watchfulThrone(ctx) {
   const seat = K.box(4.62, 0.62, 3.35, 0xac3d2c, lacquer);
   seat.position.set(0, 1, 0.66);
   throne.add(back, panel, seat);
-  // 枝刺从椅背分叉，向两边张开；低处的漆皮剥落，露出锈蚀的底座。
   for (let i = -3; i <= 3; i++) {
     const h = 4.7 - Math.abs(i) * 0.86;
     const spine = K.cone(0.41, h, 0xf1ad64, { ...GILT, seg: 6 });
@@ -208,7 +200,6 @@ function watchfulThrone(ctx) {
   });
 }
 
-// 以瓶口为轴倾倒；毒瀑、水纹、碎裂的金轮与瓶身一起巡航。
 function pouringVessel(ctx) {
   const { K } = ctx;
   const spill = new ctx.THREE.Group();

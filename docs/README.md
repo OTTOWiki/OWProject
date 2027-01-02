@@ -42,6 +42,7 @@
 
 [`archive/`](./archive/) 保留已完成或被接替的方案、报告与证据，仅用于追溯决策：`refactor-queue.md`（已完成的改造队列与进度日志）、`background-rebuild-plan.md`、`loading-petals-plan.md`、`items-score-progress-plan.md`、`stage-content-plan.md`、`stage-difficulty-model.md`、`content-volume-outlook.md`、`th20-reference-report.md` / `th20-handling-plan.md`、`perf-optimization.md`、`ui-hud-redesign/`、`evidence/`。归档文档只改状态/链接，不改写历史结论。
 
+- [改进方向计划静态统计快照（2026-12-13）](./archive/evidence/plans-baseline-2026-12-13.md)：`7509c4a` 快照的六份进行中方案定量统计。
 - [main 质量整改计划与验收](./archive/quality-remediation.md)：对应 `d2b0e36` 的 37 组发现、集成取舍与验收边界。
 - [main 全仓代码质量与项目规范审查（2026-12-13）](./archive/quality-audit-2026-12-13.md)：`d2b0e36` 快照的审查结论与验收条件。
 - [全仓质量审计（2026-11-28）](./archive/quality-audit-2026-11-28.md)：已作废，仅留存历史证据。
@@ -54,3 +55,4 @@
 4. 进行中的方案/报告暂放 `docs/` 根，首行写状态、日期与和代码的关系；收尾或被接替后移入 `archive/`，同步本索引与所有引用链接。
 5. 已完成任务的现行行为落到对应领域文档（或代码注释），不要留在方案文档里当规格。
 6. 代码与文档冲突以代码为准，并在本次改动内同步文档。
+7. 非归档文档（含进行中方案）不复写 `js/config.js` 现值、易变静态代码计数或 `#L` 源码行号；定量现状快照放入绑定 commit SHA 的 `docs/archive/evidence/`，或由可重跑脚本产出。

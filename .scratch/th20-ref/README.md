@@ -9,7 +9,7 @@
 - `stage_background/`：STD 背景对象、脚本 VM、相机/雾插值、分层绘制、视锥裁剪、网格扭曲的源码只读副本。
 - `std/`：10 个关卡 STD 文本（`ENTRY:` / `QUAD:` / `INSTANCE:` / `SCRIPT:` 时间轴）。
 - `anm/`：上述 STD 引用的关卡 ANM 文本（贴图清单 + 动画脚本）。
-- `ecl-rhythm-stats.json`：TH20 ECL 节奏静态统计（等待直方图、rank 变体、调制计数），由 `scripts/recovered/ecl/` 与 `.scratch/th20-ecl-shots.json` 汇总。
+- `ecl-rhythm-stats.json`：TH20 ECL 节奏静态统计（等待直方图、rank 变体、调制计数），由上游 Touhou20 仓库的 `scripts/recovered/ecl/`（未入本仓，clone 后不存在）与 `.scratch/th20-ecl-shots.json` 汇总。
 - `gameplay/`：Boss 阶段血量/限时/超时推进（`enemy_opcode_state.cpp`、`enemy_damage.cpp`）与敌方运动指令（`enemy_opcode_movement.cpp`）。
 - `player_entity/`：玩家射击与火力（`firing.cpp`、`power.cpp`）。
 - `boss-fight-stats.json`：各关 Boss/道中 Boss 的阶段数、血量、限时、运动指令数统计（帧→秒按 60Hz）。
@@ -32,3 +32,4 @@
 - 这是另一个游戏（原版 640×480、D3D9 固定管线）的实现，只对照机制，不搬坐标与数值。
 - 上游源码按二进制恢复，验证覆盖因模块而异；CPU 对照 JSON 保留在 `stage_background/` 内，完整报告在上游 `reports/`。
 - 需要更新时从上游重新复制并同步本 README；不要在本目录修改副本。
+- `stage_background/README.md` 与 `stage_background/object_draw_validation.md` 为上游原样副本，其中引用的构建路径、可执行文件、脚本（如 `build_sources.ps1`）及同级目录（`../sprite_renderer/`、`../screen_effect`）仅属于上游 `Oracatt/Touhou20` 环境，本仓 clone 后不存在。

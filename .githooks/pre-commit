@@ -39,14 +39,26 @@ if ! command -v node >/dev/null 2>&1; then
   exit 0
 fi
 
-# lint（ESLint + 注释禁用词）：本地已安装依赖时检查整个项目，失败则拒绝提交（不自动修复，可用 --no-verify 跳过）
+# lint（ESLint + 注释检查 + 文档结构检查）：本地已安装依赖时检查整个项目，失败则拒绝提交（不自动修复，可用 --no-verify 跳过）
 if [ -f node_modules/eslint/bin/eslint.js ]; then
   if ! npm run --silent lint; then
     echo 'pre-commit: lint failed; fix errors or use git commit --no-verify' >&2
     exit 1
   fi
 else
-  echo 'pre-commit: eslint not installed; skip lint (run npm ci)' >&2
+  echo 'pre-commit: eslint not installed; skip eslint (run npm ci)' >&2
+  if [ -f tools/check-comment-words.mjs ]; then
+    if ! node tools/check-comment-words.mjs; then
+      echo 'pre-commit: lint failed; fix errors or use git commit --no-verify' >&2
+      exit 1
+    fi
+  fi
+  if [ -f tools/check-docs.mjs ]; then
+    if ! node tools/check-docs.mjs; then
+      echo 'pre-commit: lint failed; fix errors or use git commit --no-verify' >&2
+      exit 1
+    fi
+  fi
 fi
 
 # git add 会收下整个文件；有未暂存修改或文件不在索引里时，先退出，不升版。

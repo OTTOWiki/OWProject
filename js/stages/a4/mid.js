@@ -86,7 +86,6 @@ export function chapter_a4_midboss(g) {
 }
 
 export function chapter_a4_mid_4(g) {
-  // 纯辅压：激光墙 + 变周期雨
   let laserT = 0;
   let phase = 0;
   let rainT = 0;
@@ -148,7 +147,6 @@ export function chapter_a4_mid_5(g) {
 }
 
 export function chapter_a4_mid_6(g) {
-  // 纯辅压：雨 + 狙激光 + 十字落
   let rainT = 0;
   let laserT = 0;
   let crossT = 0;

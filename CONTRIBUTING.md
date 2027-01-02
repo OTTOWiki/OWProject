@@ -61,6 +61,8 @@ git push -u origin HEAD
 - [ ] 最终集成 PR 已跑全量 E2E
 - [ ] 未改 playfield 逻辑尺寸；出怪/出弹走 spawn API
 - [ ] `npm run lint` 通过
+- [ ] 已对照本 PR 增量 diff 复核新增注释（仅留 why，合并/拆文件后复核新文件；命中注释检查时改写保留 why 而非删除）
+- [ ] 已对照本 PR 增量 diff 复核新增文档（无配置值复写、易变计数、`#L` 行号锚点或未标注仓库外路径）
 - [ ] 有意行为变化已写在 PR 说明；手测要点已附
 - [ ] 按 AGENTS 映射表同步了对应文档（文档规则见 [`docs/README.md`](./docs/README.md)）
 
@@ -69,6 +71,7 @@ git push -u origin HEAD
 - diff 符合「一次一件事」，无无关大扫除。
 - 不违反架构/玩法硬约束（见对应领域文档）。
 - 无静默改手感/得分/流程。
+- 增量 diff 中新增注释仅保留 why（合并或拆文件后不回退为冗余注释/横幅），新增文档不复写易变配置值或引用未标注的仓库外路径。
 - 测试覆盖改动面；仅 CI 绿不够时要求补手测说明。
 - 劣质/糊弄式生成代码：直接 Request changes，要求缩小范围或重写。
 - 文档漂移复核清单见 [`docs/testing.md`](./docs/testing.md)。

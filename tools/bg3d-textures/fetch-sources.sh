@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
-# =============================================================================
 # OWProject — 3D 关卡材质贴图：ambientCG CC0 源下载 + 许可证记录（可复现）
 #
 # 用途：为 assets/bg/tex/<kind>-{albedo,normal,rough}.avif 取得 12 类真实照片
@@ -19,7 +18,6 @@
 #       FORCE=1 bash tools/bg3d-textures/fetch-sources.sh   # 强制重新下载
 # 依赖：curl、unzip、python3、sha256sum
 # 下一步：bash tools/bg3d-textures/build-textures.sh
-# =============================================================================
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
