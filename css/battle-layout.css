@@ -134,9 +134,20 @@
     grid-column: 3;
     grid-row: 1;
     gap: 0;
+    align-items: flex-start;
+    justify-content: flex-start;
   }
   #screen-game[data-touch-hand="right"] .panel-right-wrap {
     grid-column: 1;
+    align-items: flex-end;
+  }
+  /* 叠加层打开时隐藏触控按钮，避免短横屏全屏菜单透底干扰或误触。 */
+  #screen-game.overlay-open .touch-top-bar,
+  #screen-game.overlay-open #btn-pause,
+  #screen-game.overlay-open .touch-controls {
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
   }
 
   #screen-game .title-rail {
@@ -236,13 +247,20 @@
   #screen-game .boss-enemy-marker { margin-top: 4px; }
   #screen-game .boss-enemy-marker > span { font-size: clamp(9px, 1.4dvh, 12px); }
 
+  #screen-game .panel-right {
+    flex: 0 1 auto;
+    width: 100%;
+    max-width: min(100%, clamp(260px, 58dvh, 400px));
+    max-height: 100%;
+  }
   #screen-game .score-panel {
     display: flex;
     flex-direction: column;
-    justify-content: space-between;
-    gap: clamp(2px, 0.8dvh, 10px);
-    height: 100%;
-    padding: clamp(2px, 0.8dvh, 12px) clamp(4px, 0.8vw, 10px);
+    justify-content: flex-start;
+    gap: clamp(3px, 1.1dvh, 12px);
+    height: auto;
+    max-height: 100%;
+    padding: clamp(4px, 1.4dvh, 16px) clamp(4px, 1vw, 12px);
   }
   #screen-game .hud-heading {
     display: grid;
@@ -272,14 +290,13 @@
     font-size: clamp(9px, 1.5dvh, 12px);
   }
   #screen-game .stat-block {
-    gap: clamp(0px, 0.5dvh, 6px);
-    flex: 1 1 auto;
-    justify-content: space-evenly;
+    gap: clamp(1px, 0.7dvh, 8px);
+    flex: 0 1 auto;
     min-height: 0;
   }
   #screen-game .stat-row {
     gap: 6px;
-    padding: clamp(1px, 0.5dvh, 6px) 0;
+    padding: clamp(1px, 0.55dvh, 6px) 0;
     font-size: clamp(10px, 1.9dvh, 16px);
     line-height: 1.22;
   }
@@ -290,7 +307,7 @@
   #screen-game .stat-label { font-size: clamp(11px, 2.2dvh, 20px); }
   #screen-game .stat-label small { display: none; }
   #screen-game .score-row {
-    padding-block: clamp(2px, 0.7dvh, 8px);
+    padding-block: clamp(2px, 0.85dvh, 10px);
     border-bottom-width: 1px;
   }
   #screen-game .score-row > span { font-size: clamp(11px, 2.1dvh, 18px); }
@@ -300,7 +317,7 @@
     white-space: nowrap;
     overflow-wrap: normal;
   }
-  #screen-game .resource-row { padding-block: clamp(2px, 0.7dvh, 8px); }
+  #screen-game .resource-row { padding-block: clamp(2px, 0.85dvh, 10px); }
   #screen-game .resource-control { gap: clamp(4px, 0.8dvh, 8px); }
   #screen-game .resource-cells { gap: clamp(2px, 0.4dvh, 4px); }
   #screen-game .resource-cell {
@@ -313,30 +330,30 @@
   #screen-game .edit-row {
     grid-template-columns: auto auto minmax(0, 1fr);
     gap: clamp(4px, 0.8dvh, 9px);
-    padding-block: clamp(1px, 0.6dvh, 7px);
+    padding-block: clamp(2px, 0.75dvh, 9px);
   }
   #screen-game .edit-row .edit-value { font-size: clamp(11px, 2.1dvh, 18px); }
   #screen-game .edit-meter { height: clamp(6px, 1.2dvh, 12px); }
   #screen-game .status-row strong { font-size: clamp(10px, 1.8dvh, 15px); line-height: 1.2; }
   #screen-game #ui-chapter-tendency { font-size: clamp(9px, 1.4dvh, 12px); }
   #screen-game .hud-details {
-    margin-top: auto;
-    padding-top: clamp(2px, 0.6dvh, 6px);
+    margin-top: clamp(2px, 0.8dvh, 10px);
+    padding-top: clamp(4px, 0.9dvh, 10px);
     flex: 0 0 auto;
   }
   #screen-game .details-body {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: clamp(1px, 0.4dvh, 4px) clamp(8px, 1.2vw, 16px);
+    gap: clamp(2px, 0.45dvh, 5px) clamp(8px, 1.2vw, 14px);
     padding-top: 2px;
   }
   #screen-game .details-body .stat-row {
     padding: 0;
-    font-size: clamp(9px, 1.6dvh, 13px);
+    font-size: clamp(9.5px, 1.75dvh, 13.5px);
     line-height: 1.22;
   }
   #screen-game .details-body .stat-row strong {
-    font-size: clamp(9px, 1.65dvh, 13.5px);
+    font-size: clamp(10px, 1.8dvh, 14px);
     -webkit-text-stroke-width: 1px;
   }
 }

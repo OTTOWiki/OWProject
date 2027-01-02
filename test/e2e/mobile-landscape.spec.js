@@ -168,6 +168,7 @@ async function assertTouchLandscapeLayout(page, { hand = 'left' } = {}) {
   expect(pause.y + pause.height).toBeLessThan(controls.y);
   expect(controls.y + controls.height).toBeLessThanOrEqual(metrics.height + 1);
   expect(panel.y + panel.height).toBeLessThanOrEqual(metrics.height + 1);
+  expect(panel.width).toBeLessThanOrEqual(405);
   expect(panel.x + panel.width).toBeLessThanOrEqual(metrics.width + 1);
   expect(controls.x + controls.width).toBeLessThanOrEqual(metrics.width + 1);
   expect(pause.x).toBeGreaterThanOrEqual(-1);
@@ -190,10 +191,65 @@ async function assertTouchLandscapeLayout(page, { hand = 'left' } = {}) {
   return { pause, bomb, item, slow, canvas, panel, controls };
 }
 
+async function assertPauseOverlayUnobstructed(page, vp) {
+  await page.locator('#btn-pause').click();
+  await expect(page.locator('#game-overlay')).not.toHaveClass(/hidden/);
+  await expect(page.locator('#screen-game')).toHaveClass(/overlay-open/);
+  const overlay = await page.evaluate(() => {
+    const panel = document.querySelector('.game-overlay-panel');
+    const r = panel.getBoundingClientRect();
+    const tc = getComputedStyle(document.getElementById('touch-controls'));
+    const pb = getComputedStyle(document.getElementById('btn-pause'));
+    const buttons = [...document.querySelectorAll('#game-overlay .overlay-btn:not(.hidden)')].map((btn) => {
+      const br = btn.getBoundingClientRect();
+      const cx = br.left + Math.min(40, br.width / 2);
+      const cy = br.top + br.height / 2;
+      const top = document.elementFromPoint(cx, cy);
+      return {
+        action: btn.dataset.overlay,
+        covered: !top || (top !== btn && !btn.contains(top)),
+      };
+    });
+    return {
+      position: getComputedStyle(document.getElementById('game-overlay')).position,
+      rect: { x: r.x, y: r.y, width: r.width, height: r.height },
+      scrollH: panel.scrollHeight,
+      clientH: panel.clientHeight,
+      touchVisibility: tc.visibility,
+      touchPointerEvents: tc.pointerEvents,
+      pauseVisibility: pb.visibility,
+      pausePointerEvents: pb.pointerEvents,
+      buttons,
+    };
+  });
+  expect(['fixed', 'absolute']).toContain(overlay.position);
+  expect(overlay.rect.width).toBeGreaterThanOrEqual(300);
+  expect(overlay.rect.x).toBeGreaterThanOrEqual(-1);
+  expect(overlay.rect.y).toBeGreaterThanOrEqual(-1);
+  expect(overlay.rect.x + overlay.rect.width).toBeLessThanOrEqual(vp.width * 2 + 1);
+  expect(overlay.rect.y + overlay.rect.height).toBeLessThanOrEqual(vp.height * 2 + 1);
+  expect(overlay.scrollH).toBeLessThanOrEqual(overlay.clientH + 1);
+  expect(overlay.touchVisibility).toBe('hidden');
+  expect(overlay.touchPointerEvents).toBe('none');
+  expect(overlay.pauseVisibility).toBe('hidden');
+  expect(overlay.pausePointerEvents).toBe('none');
+  expect(overlay.buttons.length).toBeGreaterThan(0);
+  for (const btn of overlay.buttons) expect(btn.covered).toBe(false);
+  for (const id of ['resume', 'save-replay', 'settings', 'menu']) {
+    await expect(page.locator(`.game-overlay-actions [data-overlay="${id}"]`)).toBeVisible();
+  }
+  await page.locator('#game-overlay [data-overlay="resume"]').click();
+  await expect(page.locator('#game-overlay')).toHaveClass(/hidden/);
+  await expect(page.locator('#screen-game')).not.toHaveClass(/overlay-open/);
+  await expect(page.locator('#btn-pause')).toBeVisible();
+  await expect(page.locator('#touch-controls')).toBeVisible();
+}
+
 for (const vp of [
   { width: 844, height: 390 },
   { width: 667, height: 375 },
   { width: 568, height: 320 },
+  { width: 844, height: 270 },
 ]) {
   test(`横屏三栏布局无溢出、独立暂停与 44dp 物理点击区（${vp.width}×${vp.height}）`, async ({ page }) => {
     await page.setViewportSize(vp);
@@ -203,31 +259,13 @@ for (const vp of [
     await startPractice(page);
 
     await expect(page.locator('#touch-controls .touch-btn')).toHaveCount(3);
-    await assertTouchLandscapeLayout(page, { hand: 'left' });
+    const layout = await assertTouchLandscapeLayout(page, { hand: 'left' });
+    if (vp.height === 270) {
+      expect(layout.panel.width).toBeLessThanOrEqual(330);
+    }
 
     if (vp.width === 844) {
-      await page.locator('#btn-pause').click();
-      await expect(page.locator('#game-overlay')).not.toHaveClass(/hidden/);
-      const overlay = await page.evaluate(() => {
-        const panel = document.querySelector('.game-overlay-panel');
-        const r = panel.getBoundingClientRect();
-        return {
-          position: getComputedStyle(document.getElementById('game-overlay')).position,
-          rect: { x: r.x, y: r.y, width: r.width, height: r.height },
-          scrollH: panel.scrollHeight,
-          clientH: panel.clientHeight,
-        };
-      });
-      expect(['fixed', 'absolute']).toContain(overlay.position);
-      expect(overlay.rect.width).toBeGreaterThanOrEqual(300);
-      expect(overlay.rect.x).toBeGreaterThanOrEqual(-1);
-      expect(overlay.rect.y).toBeGreaterThanOrEqual(-1);
-      expect(overlay.rect.x + overlay.rect.width).toBeLessThanOrEqual(vp.width * 2 + 1);
-      expect(overlay.rect.y + overlay.rect.height).toBeLessThanOrEqual(vp.height * 2 + 1);
-      expect(overlay.scrollH).toBeLessThanOrEqual(overlay.clientH + 1);
-      for (const id of ['resume', 'save-replay', 'settings', 'menu']) {
-        await expect(page.locator(`.game-overlay-actions [data-overlay="${id}"]`)).toBeVisible();
-      }
+      await assertPauseOverlayUnobstructed(page, vp);
     }
   });
 }

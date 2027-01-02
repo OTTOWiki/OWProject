@@ -118,6 +118,7 @@
   justify-content: center;
   padding-top: 0;
   pointer-events: none;
+  z-index: 1;
 }
 .title-rail {
   position: relative;
@@ -213,6 +214,7 @@
   min-height: 0;
   container-type: size;
   padding-bottom: 18px;
+  z-index: 2;
 }
 .playfield-wrap {
   position: relative;
@@ -475,6 +477,7 @@
   gap: 8px;
   min-width: 0;
   min-height: 0;
+  z-index: 1;
 }
 .panel-right {
   flex: 1 1 auto;
