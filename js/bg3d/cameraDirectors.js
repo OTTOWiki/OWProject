@@ -2,11 +2,11 @@
  * - 镜头服务于叙事：告诉玩家「主角正在前往某处」，而不是展示场景在动；
  * - **每关单独设计**：不共用一套模板，变速 / 转向 / 升降 / 横移 / 环绕 / 停顿 / 倾斜（dutch）/ 步进（stutter）
  *   按各关剧情与场景气质自由组合，不一味全塞；
- * - 所有导演都是确定性函数（只依赖章节内时间，不消费玩法随机流）。
+ * - 所有导演都是确定性函数（只依赖镜头时间与章节阶段，不消费玩法随机流）。
  *
  * 契约：`sample({ u, t, boss, stage, palette }) => { x, y, z, lookX, lookY, fov, roll, gain, lookZ }`
- *   - u: 本章进度 0..1（按 director.duration 归一，超过 1 后保持抵达状态）
- *   - t: 本章经过秒数
+ *   - u: 开场进度 0..1（按 director.duration 归一，超过 1 后保持抵达状态）
+ *   - t: 镜头时间（秒）
  *   - z: 相机相对出发点的前进偏移（负数=向场景内）
  *   - x/y: 相机世界坐标；lookX/lookY/lookZ: 视线目标（lookZ 为视线目标相对相机的 z 偏移，默认 -18）
  *   - fov: 垂直视场角；roll: 相机 roll（弧度）；gain: 世界逼近速度倍率（叙事速度）
@@ -26,12 +26,6 @@ function easeInOut(u) {
 function easeOutCubic(u) {
   const x = clamp01(u);
   return 1 - Math.pow(1 - x, 3);
-}
-
-/** 0..1 内平滑（用于软步进） */
-function smooth01(x) {
-  const v = clamp01(x);
-  return v * v * (3 - 2 * v);
 }
 
 /** 中间隆起的钟形（0→1→0），width 为半宽比例 */
@@ -74,22 +68,17 @@ const BASE_Y = 1.4;
 const BASE_LOOK_Y = 1.3;
 
 const DIRECTORS = {
-  // s1 零散草稿：慢出发，沿鸟居回廊逐步加速，到巨月前收住、抬头
+  // 沿水面俯冲穿过断梁，越过第一列鸟居才看见月亮。
   s1_mid: {
-    dur: 22,
+    dur: 22, speed: 5.8, period: 19,
     sample({ u, t }) {
-      // 更早进入赶路段：10s 内应有明显推进里程
-      const p = seg(u, [[0, 0], [0.1, 0.14], [0.4, 0.58], [0.75, 0.93], [1, 1]]);
-      const speed = travelSpeed(u);
+      const dive = easeOutCubic(u * 2);
+      const bend = Math.sin(t * 0.19);
       return {
-        x: Math.sin(t * 0.16) * 0.3 + seg(u, [[0, 0], [1, 1.2]]),
-        y: BASE_Y - 0.26 * easeInOut(u) + Math.sin(t * 0.14) * 0.05,
-        z: -16 * p,
-        lookX: seg(u, [[0, 0], [1, 3.2]]),
-        lookY: BASE_LOOK_Y + 1.1 * easeOutCubic(u),
-        fov: 56 - 3.6 * easeInOut(u),
-        roll: Math.sin(t * 0.1) * 0.004,
-        gain: 0.35 + 1.9 * speed,
+        x: 1.65 * bend, y: 6.4 - 5.6 * dive + 0.65 * Math.sin(t * 0.26),
+        lookX: 2.2 * Math.sin(t * 0.19 + 0.55),
+        lookY: -2.8 + 4.3 * dive + 0.7 * Math.cos(t * 0.26),
+        fov: 64 - 7 * dive, roll: -0.024 * Math.cos(t * 0.19), gain: 1.15,
       };
     },
   },
@@ -112,21 +101,16 @@ const DIRECTORS = {
     },
   },
 
-  // s2 审核圣殿：机位偏高，被「扫描」式步进推进；视线在悬浮巨眼间缓慢巡检
+  // 俯看流冰，分两次从冰脊间升起，巡检方向领先机位。
   s2_mid: {
-    dur: 32,
+    dur: 32, speed: 4.2, period: 16,
     sample({ u, t }) {
-      const p = seg(u, [[0, 0], [0.16, 0.05], [0.4, 0.28], [0.62, 0.34], [0.8, 0.7], [1, 0.92]]);
-      const scan = Math.sin(t * 0.33) * 4.8;
+      const sweep = Math.sin(t * 0.23);
+      const ridge = Math.cos(t * 0.32) * 0.5 + 0.5;
       return {
-        x: Math.sin(t * 0.11) * 0.28,
-        y: 1.62 - 0.4 * easeInOut(u),
-        z: -13 * p,
-        lookX: scan,
-        lookY: 2.1 + 0.5 * Math.sin(t * 0.22),
-        fov: 57 - 3.4 * easeInOut(u) - 1.4 * bell(u, 0.55, 0.18),
-        roll: -0.008 + Math.sin(t * 0.2) * 0.002,
-        gain: 0.28 + 1.1 * easeInOut(u) + 0.5 * bell(u, 0.55, 0.2),
+        x: 2.5 * sweep, y: 0.8 + 4.7 * ridge + 3 * (1 - easeOutCubic(u * 3)),
+        lookX: 3.6 * Math.sin(t * 0.23 + 0.85), lookY: 1.6 - 2.9 * ridge,
+        fov: 57 + 5 * ridge, roll: 0.027 * sweep, gain: 0.58 + 0.35 * ridge,
       };
     },
   },
@@ -149,25 +133,16 @@ const DIRECTORS = {
     },
   },
 
-  // s3 分歧十字路口：抵达路口后左看 A 门、右看 B 门、收回中心；boss 加速冲门
+  // 从岔口上空降到桥面，视线先选岸，机位随后切过中线。
   s3_mid: {
-    dur: 30,
+    dur: 30, speed: 6.4, period: 24,
     sample({ u, t }) {
-      const p = seg(u, [[0, 0], [0.2, 0.12], [0.45, 0.55], [0.62, 0.68], [0.8, 0.84], [1, 0.95]]);
-      const panU = clamp01((u - 0.3) / 0.5);
-      const pan = Math.sin(Math.PI * 2 * panU);
-      const settle = window01(u, 0.82, 1.0, 0.1);
-      const amp = 1 - settle * 0.6;
-      const pause = 0.14 * Math.abs(pan) * amp;
+      const cross = Math.sin(t * 0.21);
+      const high = 1 - easeInOut(u * 3.5);
       return {
-        x: Math.sin(t * 0.13) * 0.25 + pan * 4.2 * amp,
-        y: BASE_Y - 0.2 * easeInOut(u) + 0.12 * Math.abs(pan) * amp,
-        z: -14 * (p - pause),
-        lookX: pan * 7.4 * amp,
-        lookY: BASE_LOOK_Y + 0.7 * Math.abs(pan) * amp + 0.9 * easeOutCubic(u),
-        fov: 56 - 4 * easeInOut(u) - 1.5 * Math.abs(pan) * amp,
-        roll: Math.sin(t * 0.14) * 0.004 + pan * 0.004,
-        gain: 0.32 + 1.4 * travelSpeed(u) * (1 - 0.4 * Math.abs(pan)),
+        x: 4.2 * cross, y: 0.5 + 6 * high + 1.7 * Math.cos(t * 0.32),
+        lookX: 5.6 * Math.sin(t * 0.21 + 0.65), lookY: -1.4 - 3.5 * high + 1.5 * cross,
+        fov: 60 + 4 * high + 2 * cross, roll: -0.055 * Math.cos(t * 0.21), gain: 1.23,
       };
     },
   },
@@ -182,48 +157,36 @@ const DIRECTORS = {
         lookX: 0,
         lookY: BASE_LOOK_Y + 1.8 * easeOutCubic(u),
         fov: 60 - 5.6 * easeInOut(u),
-        roll: Math.sin(t * 23) * 0.006 * travelSpeed(u),
+        roll: Math.sin(t * 0.8) * 0.013 * travelSpeed(u),
         gain: 0.4 + 2.0 * travelSpeed(u),
       };
     },
   },
 
-  // patrol 404 巡查：探照灯式扫视 + 突然转向盯住 404 幢幡 + 雨夜步进推进
+  // 巡灯掠过断路，进入两场拦截后保持低位。
   patrol: {
-    dur: 30,
+    dur: 30, speed: 2.5, period: 30,
     sample({ u, t }) {
-      const p = seg(u, [[0, 0], [0.1, 0], [0.25, 0.16], [0.5, 0.36], [0.58, 0.37], [0.75, 0.62], [1, 0.88]]);
-      const sweep = Math.sin(t * 0.42) * 7.2;
-      const snapR = window01(u, 0.33, 0.44) * 4.0;
-      const snapL = window01(u, 0.66, 0.78) * -5.0;
+      const sweep = Math.sin(t * 0.22);
+      const low = easeOutCubic(u * 2);
       return {
-        x: Math.sin(t * 0.12) * 0.3,
-        y: 1.52 - 0.14 * easeInOut(u) + Math.sin(t * 0.19) * 0.05,
-        z: -12 * p,
-        lookX: sweep + snapR + snapL,
-        lookY: 2.0 + 0.6 * window01(u, 0.33, 0.78) + 0.5 * easeOutCubic(u),
-        fov: 56 - 1.6 * easeInOut(u) + 0.8 * Math.sin(t * 0.6),
-        roll: Math.sin(t * 0.27) * 0.009,
-        gain: 0.3 + 1.2 * easeInOut(u) + 0.5 * Math.abs(snapR) / 4,
+        x: 1.2 * sweep, y: 4.6 - 3.4 * low,
+        lookX: 2.25 * sweep, lookY: -2.4 + 3.9 * low,
+        fov: 62 - 5 * low, roll: 0.016 * sweep, gain: 0.65,
       };
     },
   },
 
-  // a4 金箔集市：像逛市集一样横移、走走停停，视线左右扫过摊位与广告
+  // 沿错开的摊位斜切，抬起机位越过票架，再下探看金屏。
   a4_mid: {
-    dur: 32,
+    dur: 32, speed: 5.2, period: 16,
     sample({ u, t }) {
-      const p = seg(u, [[0, 0], [0.15, 0.06], [0.38, 0.3], [0.46, 0.32], [0.7, 0.62], [0.78, 0.64], [1, 0.92]]);
-      const strafe = -3.6 + 7.2 * easeInOut(u) + Math.sin(t * 0.3) * 0.35;
+      const aisle = Math.sin(t * 0.24);
+      const lift = bell(u, 0.34, 0.3) + 0.45 * (1 - Math.cos(t * 0.28));
       return {
-        x: strafe,
-        y: 1.34 - 0.1 * easeInOut(u) + 0.04 * Math.sin(t * 0.5),
-        z: -14 * p,
-        lookX: -strafe * 0.72,
-        lookY: BASE_LOOK_Y + 0.4,
-        fov: 56 - 3 * easeInOut(u),
-        roll: Math.sin(t * 0.24) * 0.006,
-        gain: 0.32 + 1.3 * travelSpeed(u),
+        x: 2.35 * aisle, y: 1.2 + 3.6 * lift,
+        lookX: -1.4 * aisle, lookY: 1.4 - 1.7 * lift,
+        fov: 58 + 3 * lift, roll: 0.038 * aisle, gain: 1,
       };
     },
   },
@@ -246,21 +209,17 @@ const DIRECTORS = {
     },
   },
 
-  // a5 镜像署名：左右对称的浮岛间缓慢摇移，像在两座神殿之间来回看
+  // 沿镜海划长弧，先贴近空框，再从散页间抬头看另一岸。
   a5_mid: {
-    dur: 32,
+    dur: 32, speed: 5.5, period: 26,
     sample({ u, t }) {
-      const p = seg(u, [[0, 0], [0.2, 0.1], [0.5, 0.45], [0.8, 0.82], [1, 0.95]]);
-      const sway = Math.sin(t * 0.22);
+      const arc = Math.sin(t * 0.17);
+      const rise = (1 - Math.cos(t * 0.31)) * 0.5;
       return {
-        x: sway * 3.4,
-        y: BASE_Y + 0.3 * bell(u, 0.5, 0.4) - 0.1 * easeInOut(u),
-        z: -12 * p,
-        lookX: -sway * 6.4,
-        lookY: BASE_LOOK_Y + 1.2 * bell(u, 0.5, 0.45) + 0.4,
-        fov: 57 - 4 * easeInOut(u),
-        roll: Math.sin(t * 0.22) * 0.006,
-        gain: 0.28 + 1.2 * travelSpeed(u),
+        x: 4.5 * arc, y: 0.25 + 4.7 * rise,
+        lookX: 1.3 * arc + 1.6 * Math.cos(t * 0.17),
+        lookY: -2.1 + 3.2 * easeInOut(u * 3) - 2.6 * rise,
+        fov: 58 + 4 * rise, roll: 0.052 * arc, gain: 1.4,
       };
     },
   },
@@ -283,21 +242,18 @@ const DIRECTORS = {
     },
   },
 
-  // a6 崩坏乐园：像颠簸的游乐园矿车——扬起看摩天轮、俯冲、左右摇晃
+  // 沿轮缘爬坡，视线先越过坡顶，机位随后下坠。
   a6_mid: {
-    dur: 28,
+    dur: 28, speed: 7.4, period: 14,
     sample({ u, t }) {
-      const p = seg(u, [[0, 0], [0.12, 0.06], [0.3, 0.2], [0.52, 0.5], [0.7, 0.68], [1, 0.94]]);
-      const swoop = bell(u, 0.46, 0.3);
+      const angle = t * Math.PI / 7;
+      const crest = 0.5 - 0.5 * Math.cos(angle);
+      const bank = Math.sin(t * 0.29);
       return {
-        x: Math.sin(t * 0.5) * 0.9,
-        y: BASE_Y + 2.3 * swoop - 0.4 * easeInOut(u) + Math.sin(t * 0.8) * 0.06,
-        z: -14 * p,
-        lookX: -Math.sin(t * 0.5) * 2.4,
-        lookY: BASE_LOOK_Y + 2.4 * swoop,
-        fov: 56 - 3 * easeInOut(u) + 1.5 * swoop,
-        roll: Math.sin(t * 0.7) * 0.02,
-        gain: 0.3 + 1.5 * travelSpeed(u) + 0.3 * Math.abs(Math.sin(t * 0.8)),
+        x: 2.6 * bank, y: 0.8 + 7.3 * crest,
+        lookX: 1.6 * bank - 1.5 * Math.cos(t * 0.29),
+        lookY: 1.7 + 2.8 * Math.sin(angle) - 1.8 * crest + easeInOut(u),
+        fov: 61 - 3 * Math.sin(angle), roll: 0.077 * bank, gain: 1.45,
       };
     },
   },
@@ -320,22 +276,16 @@ const DIRECTORS = {
     },
   },
 
-  // b4 血色巨轮隧道：低机位、车身侧倾，随巨轮转动加速/刹车
+  // 贴水入弯，连穿肋拱，弯心侧倾后回正。
   b4_mid: {
-    dur: 22,
+    dur: 22, speed: 10.4, period: 11,
     sample({ u, t }) {
-      // 更快进入隧道赶路段，10s 内已明显推进
-      const p = seg(u, [[0, 0], [0.1, 0.16], [0.42, 0.62], [0.78, 0.95], [1, 1]]);
-      const accel = travelSpeed(u);
+      const bend = Math.sin(t * 0.35);
+      const low = easeOutCubic(u * 3);
       return {
-        x: Math.sin(t * 0.33) * 0.5,
-        y: 1.18 - 0.1 * easeInOut(u) + Math.sin(t * 0.5) * 0.05,
-        z: -20 * p,
-        lookX: Math.sin(t * 0.33) * 1.4,
-        lookY: 0.9 + 0.6 * easeOutCubic(u),
-        fov: 57 - 5.5 * easeInOut(u),
-        roll: Math.sin(t * 0.9) * 0.028,
-        gain: 0.35 + 1.9 * accel,
+        x: 1.85 * bend, y: 2.4 - 3.4 * low + 0.75 * Math.sin(t * 0.57),
+        lookX: 2.25 * bend + 0.95 * Math.cos(t * 0.35), lookY: -2.5 + 2.5 * low,
+        fov: 66 - 4 * low + 2 * Math.cos(t * 0.57), roll: -0.089 * bend, gain: 1.5,
       };
     },
   },
@@ -357,32 +307,26 @@ const DIRECTORS = {
     },
   },
 
-  // b5 霓虹雨巷：沿巷跟踪，在巷口「转角」转头看霓虹，终段仰拍大招牌
+  // 高处入巷，从一侧檐下切到对面，转头比横移稍早。
   b5_mid: {
-    dur: 32,
+    dur: 32, speed: 6.8, period: 16,
     sample({ u, t }) {
-      const p = seg(u, [[0, 0], [0.2, 0.1], [0.45, 0.44], [0.6, 0.6], [0.82, 0.86], [1, 0.96]]);
-      const cornerR = window01(u, 0.3, 0.42) * 5.6;
-      const cornerL = window01(u, 0.6, 0.72) * -6.2;
+      const turn = Math.tanh(1.5 * Math.sin(t * 0.25));
+      const dive = easeInOut(u * 3);
       return {
-        x: 1.1 * Math.sin(t * 0.22) + 0.4,
-        y: BASE_Y + 0.06 * Math.sin(t * 0.4),
-        z: -15 * p,
-        lookX: cornerR + cornerL + Math.sin(t * 0.18) * 1.2,
-        lookY: BASE_LOOK_Y + 0.5 + 0.9 * (window01(u, 0.3, 0.72)),
-        fov: 55 - 2.4 * easeInOut(u),
-        roll: 0.012 + Math.sin(t * 0.2) * 0.004,
-        gain: 0.34 + 1.25 * travelSpeed(u),
+        x: 3.25 * turn, y: 8.5 - 7.8 * dive + 1.6 * Math.sin(t * 0.33),
+        lookX: 3.8 * Math.sin(t * 0.25 + 0.95), lookY: -3.3 + 5.4 * dive,
+        fov: 62 - 4 * dive + 2 * turn, roll: 0.042 * turn, gain: 1.12,
       };
     },
   },
   b5_boss: {
     dur: 24,
     sample({ u, t }) {
-      // 世界第一等大招牌：终段仰头，霓虹故障式 FOV 跳动
+      // 世界第一等大招牌：终段仰头，视野随霓虹轻微收放
       const p = seg(u, [[0, 0], [0.15, 0.1], [0.45, 0.46], [0.7, 0.78], [1, 0.98]]);
       const up = easeInOut((u - 0.5) / 0.5);
-      const flicker = Math.sin(t * 3.1) > 0.92 ? 1.4 : 0;
+      const flicker = 0.55 * Math.max(0, Math.sin(t * 3.1)) ** 8;
       return {
         x: Math.sin(t * 0.3) * 0.8,
         y: BASE_Y - 0.2 * up,
@@ -396,22 +340,16 @@ const DIRECTORS = {
     },
   },
 
-  // b6 毒雾王座：觐见式缓慢升高 + 仰望王座；boss 绕王座缓慢环绕
+  // 从水线穿过供塔，再沿雾柱缓升，俯望莲座。
   b6_mid: {
-    dur: 34,
+    dur: 34, speed: 4.1, period: 34,
     sample({ u, t }) {
-      // 仪式感：推进极缓、机位持续升高、视线抬向王座与宝瓶
-      const p = seg(u, [[0, 0], [0.3, 0.12], [0.6, 0.4], [1, 0.82]]);
       const rise = easeInOut(u);
+      const drift = Math.sin(t * 0.12);
       return {
-        x: Math.sin(t * 0.1) * 0.2,
-        y: 1.15 + 1.15 * rise,
-        z: -12 * p,
-        lookX: 0.4 * Math.sin(t * 0.12),
-        lookY: BASE_LOOK_Y + 3.4 * rise,
-        fov: 56 - 5 * rise,
-        roll: Math.sin(t * 0.09) * 0.003,
-        gain: 0.2 + 0.9 * travelSpeed(u),
+        x: 2.1 * drift, y: -0.7 + 5.8 * rise + 2.8 * Math.sin(t * 0.19),
+        lookX: 2.9 * drift, lookY: -1 + 3.8 * rise + 1.2 * Math.cos(t * 0.19),
+        fov: 61 - 4 * rise + 1.6 * drift, roll: -0.022 * drift, gain: 0.85,
       };
     },
   },
@@ -435,26 +373,17 @@ const DIRECTORS = {
     },
   },
 
-  // ex 键政覆写：数字故障感——步进推进、视线 90° 甩头、roll 抽搐
+  // 进纸时两侧纸架轮流逼近，翻版时镜头跨过装订线。
   ex_mid: {
-    dur: 28,
+    dur: 28, speed: 8.6, period: 8,
     sample({ u, t }) {
-      // 数据故障感：软步进推进 + 连续 tanh 甩头 + 平滑故障包络；
-      // 禁止 Math.sign/二值跳变（否则在 60/120fps 下会视觉“抽搐”）
-      const su = clamp01(u) * 9;
-      const stepEase = (Math.floor(su) + smooth01(su - Math.floor(su))) / 9;
-      const moved = 0.84 * easeInOut(u) + 0.16 * stepEase;
-      const scan = Math.tanh(Math.sin(t * 0.55) * 1.8) * 4.0;
-      const glitch = Math.pow(Math.max(0, Math.sin(t * 1.7 + 0.6)), 8);
+      const feed = Math.tanh(Math.sin(t * 0.39) * 1.65);
+      const flip = Math.sin(t * 0.39 + 0.67);
+      const high = 1 - easeOutCubic(u * 2);
       return {
-        x: Math.sin(t * 0.5) * 0.35,
-        y: BASE_Y - 0.1 * easeInOut(u) + glitch * 0.018,
-        z: -16 * moved,
-        lookX: scan + Math.sin(t * 9) * 0.25 * glitch,
-        lookY: BASE_LOOK_Y + 1.2 * easeOutCubic(u),
-        fov: 57 - 4.5 * easeInOut(u) + glitch * 1.0,
-        roll: Math.sin(t * 0.4) * 0.003 + glitch * 0.012,
-        gain: 0.3 + 1.4 * travelSpeed(u) + glitch * 0.35,
+        x: 3.4 * feed, y: 1.2 + 4.2 * high + 1.6 * flip,
+        lookX: 4.3 * flip, lookY: 1.9 - 5 * high - 1.2 * feed,
+        fov: 61 + 2.5 * Math.cos(t * 0.78), roll: -0.048 * flip, gain: 1.55,
       };
     },
   },
@@ -503,12 +432,19 @@ const DEFAULT_DIRECTOR = {
  */
 export function makeCameraDirector(mode, stage) {
   const d = DIRECTORS[mode] || (stage ? DIRECTORS[stage] : null) || DEFAULT_DIRECTOR;
-  // 导演契约：u 超过 1 后必须保持抵达状态（用 t 做持续轻摆），在模块边界统一 clamp，
-  // 避免各导演各自漏 clamp 造成相机无限前飞。
+  // 道中按路程采样。速度始终为正，开场与续航共用同一条曲线，接点没有刹停。
+  const omega = d.period ? 2 * Math.PI / d.period : 0;
+  const distance = (t) => d.speed * (t + 0.42 * Math.sin(omega * t) / omega);
   return {
     dur: d.dur,
+    cruise: d.speed ? (over) => distance(d.dur + over) - distance(d.dur) : null,
     sample(args = {}) {
-      return d.sample({ ...args, u: clamp01(args.u ?? 0) });
+      const u = clamp01(args.u ?? 0);
+      const t = args.t ?? 0;
+      if (d.speed) return { ...d.sample({ ...args, u, t }), z: -distance(u * d.dur) };
+      // Boss 登场保留推镜，随后放缓横摇与环绕，让弹幕成为主要运动。
+      const panTime = 0.22 * t + 4 * (1 - Math.exp(-t / 6));
+      return d.sample({ ...args, u, t: panTime });
     },
   };
 }

@@ -47,7 +47,7 @@ js/
   dialogue.js
 test/                       # CLI 测试零第三方（npm test）；test/e2e/ = Playwright；e2e-results.js = /test 页展示
 assets/                     # bg portraits sprites ui bullets sfx/*.flac bgm/*.ogg；NOTICE.md = 素材授权说明
-tools/                      # 发布/hooks/格式转换；asset_sources、bg-assets/layer_cache；bullet-assets（生成/预览/校验）；sfx-assets（编排/合成/codec）；bg3d-textures
+tools/                      # 发布/hooks/格式转换；asset_sources、bg-assets/layer_cache；bullet-assets（生成/预览/校验）；sfx-assets（编排/合成/codec）；bg3d-textures、bg3d-capture
 functions/api/              # CF Pages Functions（History 等）
 docs/                       # 文档索引、现行契约、归档（非运行时）
 ```
@@ -80,7 +80,8 @@ docs/                       # 文档索引、现行契约、归档（非运行�
 | `spawnScale.js` | 敌机/敌弹难度缩放 | 关卡编排 |
 | `ui.js` / `settingsForm.js` / `practiceForm.js` | 页面激活、菜单、设置和练习表单；设置的 DOM 元数据同时定义导航与控件 | 碰撞得分 |
 | `sceneCurtain.js` / `selectionMotion.js` | 各自拥有场景幕布/可逆选择动画的采样、取消与资源清理 | 表单和页面业务规则 |
-| `bg3d/stage3d.js` | 版面唯一背景：450×600 WebGL 舞台；镜头导演、HDR 后处理、场景过渡、雾/粒子；构造/后处理/贴图/运行期失败上报，不降级出画 | 章节流程 / 弹幕 |
+| `bg3d/stage3d.js` | 版面唯一背景：450×600 WebGL 舞台；场景独立时钟、镜头导演、HDR 后处理与印刷分级、场景过渡、雾/粒子；构造/后处理/贴图/运行期失败上报，不降级出画 | 章节流程 / 弹幕 |
+| `tools/bg3d-capture/capture.mjs` | 用正式舞台和素材按镜头节拍采集背景截图、像素与绘制指标 | 游戏运行时 / 判断画面审美 |
 | `bg3d/cameraDirectors.js` | 21 mode 的独立镜头导演，确定性、不进玩法随机流 | 渲染管线 / 场景几何 |
 | `bg3d/materials.js` / `bg3d/geometry.js` | 共享纹理/PBR/IBL 生命周期；几何、Billboard 和场景道具直接消费材质；照片贴图未预载即失败 | 章节和场景叙事编排 |
 | `bgModes.js` | stageKey→mode 唯一登记；`PLAYFIELD_BG_TEX`（scene plate）/`STAGE_BACKDROP`（外围底材）路径 | 几何绘制 / 文件路径 |
@@ -121,6 +122,8 @@ docs/                       # 文档索引、现行契约、归档（非运行�
 5. 每面多 mid + midboss + 多 Letter（中立拦截 23–24 例外：仅 2 个 Letter Boss，无道中）；以 `js/stages/` 为准
 
 编号约定：章节 id 共 **1–128**（1–22 主线、23–24 巡查、25–128 A/B），**EX 自 129**；用户任务里的 `#N` 默认指章节 id，issue/PR 引用用链接。
+
+进章时由 `chapterFlow.js` 根据当前关卡的中 Boss 位置和下一章类型确定[镜头阶段](./level-backgrounds.md)，同一背景内的续章保持镜头连续。阶段只影响背景表现。
 
 章节字段：`id, name, stage, stageKey, kind, music, bg, duration?, unstable?, dialogue?, letter?, letterTime?, onClear?('routeCheck'|'routeSelect'), winDialogue?, loseDialogue?, ending?('A'|'B'|'EX'), build(g)`；`kind`: `mid` | `midboss` | `boss`。
 

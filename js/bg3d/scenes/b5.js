@@ -1,321 +1,292 @@
-/**
- * 构图：中心留雨巷纵深（低对比），亮招牌/灯笼放两侧与顶部边缘。
- */
-function mixHex(a, b, t) {
-  const ar = (a >> 16) & 255; const ag = (a >> 8) & 255; const ab = a & 255;
-  const br = (b >> 16) & 255; const bg = (b >> 8) & 255; const bb = b & 255;
-  return (Math.round(ar + (br - ar) * t) << 16)
-    | (Math.round(ag + (bg - ag) * t) << 8)
-    | Math.round(ab + (bb - ab) * t);
-}
+// 同一间铺子的檐、幌、绦结随木架一并回卷。两岸的叫卖错开半拍。
+function shop(ctx, side, i, print, seal) {
+  const { K } = ctx;
+  const warm = side < 0;
+  const dye = warm ? 0xd67754 : 0x6cb1b5;
+  const high = (i % 2 === 0) === warm;
+  const height = high ? 12.6 : 8.3;
+  const house = ctx.add(new ctx.THREE.Group());
+  house.position.set(side * 9, 0, -28 - i * 10);
+  const wall = K.box(6, height + 8, 9.8, 0x392e33, { kind: 'wood' });
+  wall.position.set(side * 5.6, height / 2 - 2.5, -4.8);
+  const roof = K.cylinder(1.2, 7.5, 3.4, 0x222731, { kind: 'stone', seg: 4, castShadow: true });
+  roof.rotation.y = Math.PI / 4;
+  roof.position.set(side * 5.6, height + 3.1, -4.8);
+  const awning = K.box(8.6, 0.48, 10, 0x362931, { kind: 'lacquer' });
+  awning.position.set(side * 4, -0.4, -4.8);
+  awning.rotation.z = side * 0.22;
+  const post = K.box(0.32, height + 6, 0.32, 0x693e33, { kind: 'wood' });
+  post.position.set(side * 2.5, height / 2 - 3, 0.25);
+  const spar = K.box(6.4, 0.23, 0.35, 0x8d5730, { kind: 'wood', emissive: 0xc09868, emissiveIntensity: 0.09 });
+  spar.position.set(side * 0.85, height, 0.6);
+  house.add(wall, roof, awning, post, spar);
 
-function neon(ctx, color, w, h, d, intensity = 2.2) {
-  return ctx.K.box(w, h, d, 0x000000, { emissive: color, emissiveIntensity: intensity, kind: 'metal', roughness: 0.4 });
-}
-
-function char(ctx, text, { x = 0, y = 0, z = -20, h = 2.4, fill = '#ffd0a0', opacity = 0.96 } = {}) {
-  return ctx.textSprite(text, {
-    x, y, z, w: h * 2, h, fill, bg: 'rgba(0,0,0,0)', opacity,
-    font: 'bold 170px "Noto Serif CJK SC", "Microsoft YaHei", serif',
+  const flag = new ctx.THREE.Group();
+  flag.position.set(0, height, 0.64);
+  house.add(flag);
+  const cloth = K.curtain({ z: 0, y: -4.4, w: 3.65, h: 8.8, texture: print, color: 0xffe5cd });
+  cloth.material.emissiveMap = print;
+  cloth.material.emissive.setHex(warm ? 0xff6a43 : 0x8ee4ef);
+  cloth.userData.cloth.phase = i + side;
+  // 只有原印持有纹理释放权；副印共用画面与几何，单独调节亮度。
+  const stamp = i ? new ctx.THREE.Mesh(seal.geometry, seal.material.clone()) : seal;
+  stamp.material.emissiveMap = stamp.material.map;
+  stamp.position.set(0, -3.4, 0.35);
+  const weight = K.box(3.9, 0.17, 0.25, 0x9b7142, { kind: 'gold', emissive: dye, emissiveIntensity: 0.32 });
+  weight.position.y = -8.8;
+  flag.add(cloth, stamp, weight);
+  for (const end of [-1, 1]) {
+    const tassel = K.cylinder(0.08, 0.19, 1.35, dye, { kind: 'fabric', seg: 6, emissive: dye, emissiveIntensity: 0.35 });
+    tassel.position.set(end * 1.55, -9.52, 0);
+    flag.add(tassel);
+  }
+  const lamp = K.sphere(0.74, 0xbc7952, { kind: 'paper', seg: 10, seg2: 8, emissive: 0xeeb47e });
+  lamp.position.set(side * 0.6, -2.6, 0.65);
+  lamp.scale.y = 1.35;
+  house.add(lamp);
+  for (const end of [-1, 1]) {
+    const cap = K.cylinder(0.44, 0.44, 0.2, 0x472821, { kind: 'wood', seg: 8 });
+    cap.position.set(lamp.position.x, -2.6 + end * 0.9, 0.65);
+    house.add(cap);
+  }
+  // 转角时，正对视线的幌子只剩底画；深处的字在近幌飞出画面时接上。
+  ctx.updater((dt, t) => {
+    const eye = ctx.camera.position;
+    const depth = eye.z - house.position.z;
+    house.visible = depth < 82 && depth > -1;
+    if (!house.visible) return;
+    const call = (1 + side * Math.sin(t * 1.45 - i * 0.42)) / 2;
+    flag.rotation.z = -side * (0.04 + 0.075 * call) + 0.035 * Math.sin(t * 2.1 + i);
+    flag.rotation.y = -side * (0.24 + 0.16 * call);
+    const angle = Math.atan2(house.position.x - eye.x, depth) + ctx.camera.rotation.y;
+    const edge = Math.min(1, Math.max(0, (Math.abs(angle) - 0.245) * 23));
+    stamp.visible = edge > 0;
+    stamp.material.opacity = edge;
+    stamp.material.emissiveIntensity = 0.56 + 0.97 * call;
+    cloth.material.emissiveIntensity = 0.36 + edge * (warm ? 8 : 2.3) * (0.6 + call);
+    lamp.material.emissiveIntensity = 0.03 + edge * (0.34 + call * 0.7);
   });
 }
 
-function addWetStreet(ctx, boss) {
-  const K = ctx.K;
-  const ground = K.ground({ y: -6.45, w: 120, d: 320, color: 0x0a0c12, kind: 'asphalt', roughness: 0.95 });
-  ctx.add(ground);
-  const water = K.waterFloor({
-    y: -6.3, size: [64, 320], color: 0x05070e,
-    normalScale: boss ? 0.3 : 0.24, roughness: boss ? 0.24 : 0.22, metalness: 0.12, envMapIntensity: 0.45, flow: 0.4,
-  });
-  ctx.add(water);
-  for (const side of [-1, 1]) {
-    const curb = K.box(0.7, 0.45, 300, 0x181a22, { kind: 'stone', roughness: 0.85 });
-    curb.position.set(side * 7.2, -6.1, -80);
-    ctx.add(curb);
-    const gutter = K.box(0.5, 0.2, 300, 0x0c0e14, { kind: 'asphalt', roughness: 1 });
-    gutter.position.set(side * 6.6, -6.24, -80);
-    ctx.add(gutter);
+function rain(ctx) {
+  const { K } = ctx;
+  // 一束斜雨共用线段缓冲，随水面巡航，不把雨点画成发光弹。
+  const strokes = [];
+  for (let i = 0; i < 440; i++) {
+    const x = K.rr(i * 4, -18, 18);
+    const y = K.rr(i * 4 + 1, -24, 28);
+    const z = K.rr(i * 4 + 2, -40, -14);
+    const h = K.rr(i * 4 + 3, 0.32, 1.2);
+    strokes.push(x, y, z, x + h * 0.21, y + h, z);
   }
-  for (const side of [-1, 1]) {
-    for (let i = 0; i < 4; i++) {
-      const strip = neon(ctx, i % 2 ? 0x54d6d0 : 0xff8a3d, 0.14, 0.03, 46 - i * 6, boss ? 1.5 : 1.0);
-      strip.position.set(side * (4.2 + i * 1.5), -6.22, -22 - i * 14);
-      strip.rotation.y = side * -0.06;
-      ctx.add(strip);
-    }
-  }
-}
-
-function addBuildings(ctx, boss) {
-  const K = ctx.K;
-  const texts = ['中单', '推', '退', '锅', '棍', '电'];
-  for (const side of [-1, 1]) {
-    const count = boss ? 6 : 5;
-    for (let i = 0; i < count; i++) {
-      const s = i * 31 + (side > 0 ? 501 : 0);
-      const z = -22 - i * 13; // 后退：镜头推进到 -15 时仍留 safe margin，避免近景黑面板挡镜
-      const h = 8.5 + K.hash01(s + 3) * 6.5;
-      const bw = 5.2 + K.hash01(s + 5) * 1.6;
-      const g = new ctx.THREE.Group();
-      const body = K.box(bw, h, 7, 0x241c1a, { kind: 'wood', roughness: 0.85 });
-      body.position.y = h / 2;
-      g.add(body);
-      for (const px of [-bw / 2, bw / 2]) {
-        const post = K.box(0.3, h, 0.3, 0x15100e, { kind: 'wood', roughness: 0.8 });
-        post.position.set(px, h / 2, 3.4);
-        g.add(post);
-      }
-      for (let t = 0; t < 2; t++) {
-        const eave = K.box(bw * 1.3, 0.28, 8.4, 0x12161a, { kind: 'stone', roughness: 0.8 });
-        eave.position.set(0, h * (0.52 + t * 0.32), 0.6);
-        eave.rotation.x = -0.05;
-        g.add(eave);
-        const lip = neon(ctx, i % 2 ? 0xff8a3d : 0x54d6d0, bw * 1.26, 0.06, 0.1, boss ? 1.8 : 1.1);
-        lip.position.set(0, h * (0.52 + t * 0.32) + 0.14, 4.85);
-        g.add(lip);
-      }
-      const roof = K.box(bw * 1.12, 0.35, 7.6, 0x0e1216, { kind: 'stone', roughness: 0.85 });
-      roof.position.y = h + 0.1;
-      g.add(roof);
-      const winN = 2 + ((K.hash01(s + 7) * 3) | 0);
-      for (let w = 0; w < winN; w++) {
-        const lit = K.hash01(s + 11 + w * 5);
-        if (lit < 0.25) continue;
-        const warm = lit > 0.65;
-        const win = neon(ctx, warm ? 0xffcf8a : 0xffa050, 0.85, 1.15, 0.08, boss ? 2.7 : (warm ? 2.1 : 1.4));
-        win.position.set((w - (winN - 1) / 2) * 1.45, h * (0.28 + lit * 0.4), 3.62);
-        g.add(win);
-        const spill = K.panel(null, {
-          x: win.position.x, y: win.position.y, z: 3.9,
-          w: 2.2, h: 2.6, color: warm ? 0x6a3a14 : 0x4a2a10, opacity: boss ? 0.3 : 0.2,
-        });
-        g.add(spill);
-      }
-      const ac = K.box(1.2, 0.9, 1.0, 0x1a2230, { kind: 'metal', roughness: 0.7 });
-      ac.position.set(side * -1.2, h * 0.66, 4.1);
-      g.add(ac);
-      // 立式霓虹招牌（内侧，贴墙）
-      const text = texts[(i + (side > 0 ? 2 : 0)) % texts.length];
-      const color = i % 2 ? 0x54d6d0 : 0xff8a3d;
-      const signY = h + 2.4;
-      const board = K.box(1.9, 4.8, 0.24, 0x120c12, { kind: 'stone', roughness: 0.8 });
-      board.position.set(0, signY, 3.7);
-      g.add(board);
-      for (const by of [-2.25, 2.25]) {
-        const trim = neon(ctx, color, 1.8, 0.09, 0.08, boss ? 2.4 : 1.5);
-        trim.position.set(0, signY + by, 3.86);
-        g.add(trim);
-      }
-      for (let k = 0; k < text.length; k++) {
-        const sp = char(ctx, text[k], {
-          x: 0, y: signY + (text.length === 1 ? 0 : 1.2 - k * 2.4), z: 3.95 + 0.01 * k,
-          h: boss ? 2.3 : 2.0,
-          fill: i % 2 ? '#7ff5ec' : '#ffb070', opacity: boss ? 1 : 0.94,
-        });
-        if (sp) {
-          g.add(sp);
-          ctx.animate(sp, { pulse: { amp: boss ? 0.05 : 0.02, speed: 1.1 + k * 0.2, phase: i + k } });
-        }
-      }
-      const halo = K.panel(null, {
-        x: 0, y: signY, z: 3.6, w: 3.6, h: 6.4,
-        color: i % 2 ? 0x1a4a48 : 0x4a2a10, opacity: boss ? 0.36 : 0.24,
-      });
-      g.add(halo);
-      g.position.set(side * (9.2 + i * 0.8), -6.5, z);
-      g.rotation.y = side * -0.09;
-      ctx.add(g);
-    }
-  }
-}
-
-/** 灯笼串 + 电线（横跨巷子，顶部边缘） */
-function addOverhead(ctx, boss) {
-  const K = ctx.K;
-  const strings = boss ? 5 : 4;
-  for (let i = 0; i < strings; i++) {
-    const z = -15 - i * 14;
-    const y = 8.6 + (i % 2 ? 1.1 : 0);
-    ctx.add(K.hangingLights({
-      x: 0, y, z, count: boss ? 6 : 5, span: 21 + (i % 2 ? 2 : 0), sag: 1.1,
-      color: boss ? 0xffc78a : 0xffb15c, lanternScale: boss ? 0.6 : 0.52, seed: i + 3,
-    }));
-    for (const side of [-1, 1]) {
-      const pts = [];
-      for (let n = 0; n <= 6; n++) {
-        const u = n / 6;
-        pts.push([side * (10 - u * 10), y + 1.4 + Math.sin(u * 3.1 + i) * 0.5 - u * 0.9, z + u * 3 - 1.5]);
-      }
-      ctx.add(K.tube(pts, 0.035, 0x0c0e12, { kind: 'fabric', radial: 4, seg: 18 }));
-    }
-  }
-  for (const side of [-1, 1]) {
-    for (let i = 0; i < (boss ? 4 : 3); i++) {
-      const z = -20 - i * 24;
-      const pole = K.cylinder(0.13, 0.2, 16, 0x1c2634, { kind: 'metal', roughness: 0.8, seg: 6 });
-      pole.position.set(side * 8.9, -1.5, z);
-      pole.rotation.z = side * 0.04;
-      ctx.add(pole);
-      for (let a = 0; a < 2; a++) {
-        const arm = K.box(2.6, 0.1, 0.1, 0x141a24, { kind: 'metal', roughness: 0.8 });
-        arm.position.set(side * 8.1, 8.0 - a * 1.0, z);
-        ctx.add(arm);
-      }
-      const lamp = K.sphere(0.2, i % 2 ? 0x54d6d0 : 0xff8a3d, { emissive: i % 2 ? 0x54d6d0 : 0xff8a3d, emissiveIntensity: 2.2, seg: 10, seg2: 8 });
-      lamp.position.set(side * 7.9, 6.7, z);
-      ctx.add(lamp);
-      const halo = K.ring(0.3, 0.62, i % 2 ? 0x54d6d0 : 0xff8a3d, { opacity: 0.2 });
-      halo.position.copy(lamp.position);
-      ctx.add(halo);
-    }
-  }
-}
-
-function addSurreal(ctx, boss) {
-  const K = ctx.K;
-  const defs = boss
-    ? [
-      { t: '推', x: -7.4, y: 14.2, z: -28, c: '#7ff5ec' },
-      { t: '退', x: 7.8, y: 12.8, z: -44, c: '#ffb070' },
-      { t: '锅', x: -7.2, y: 10.4, z: -58, c: '#ffb070' },
-      { t: '棍', x: 7.0, y: 16.8, z: -66, c: '#7ff5ec' },
-    ]
-    : [
-      { t: '推', x: -7.6, y: 13.4, z: -34, c: '#ffb070' },
-      { t: '退', x: 7.6, y: 11.6, z: -52, c: '#7ff5ec' },
-    ];
-  for (let i = 0; i < defs.length; i++) {
-    const d = defs[i];
-    const board = K.box(0.3, 3.6, 2.2, 0x120c12, { kind: 'stone', roughness: 0.75 });
-    board.position.set(d.x, d.y, d.z);
-    ctx.add(board);
-    ctx.animate(board, { spinY: (i % 2 ? 1 : -1) * 0.16, bob: { amp: 0.05, speed: 0.4, phase: i } });
-    const sp = char(ctx, d.t, { x: d.x, y: d.y, z: d.z + 1.2, h: 3.2, fill: d.c, opacity: 0.96 });
-    if (sp) {
-      ctx.add(sp);
-      ctx.animate(sp, { spinY: (i % 2 ? 1 : -1) * 0.16, bob: { amp: 0.05, speed: 0.4, phase: i }, pulse: { amp: 0.05, speed: 0.9, phase: i } });
-    }
-    const halo = K.ring(1.5, 2.2, i % 2 ? 0x54d6d0 : 0xff8a3d, { opacity: 0.18 });
-    halo.position.set(d.x, d.y, d.z - 0.4);
-    ctx.add(halo);
-  }
-  // 积水里的倒立霓虹城：镜像招牌（倒转 sprite + 压扁 + 叠加发光，浮在水面之上）
-  const mirrors = boss
-    ? [
-      { x: -4.4, z: -15, c: '#54d6d0' }, { x: 4.6, z: -18, c: '#ff8a3d' },
-      { x: -4.0, z: -22, c: '#ff8a3d' }, { x: 4.2, z: -26, c: '#54d6d0' },
-      { x: -3.6, z: -31, c: '#54d6d0' },
-    ]
-    : [
-      { x: -4.2, z: -16, c: '#54d6d0' }, { x: 4.4, z: -21, c: '#ff8a3d' },
-      { x: -3.8, z: -27, c: '#54d6d0' },
-    ];
-  for (let i = 0; i < mirrors.length; i++) {
-    const m = mirrors[i];
-    const sp = char(ctx, '都', { x: m.x, y: -5.55, z: m.z, h: 2.4, fill: m.c, opacity: boss ? 0.52 : 0.38 });
-    if (!sp) continue;
-    sp.material.rotation = Math.PI;
-    sp.scale.y *= 0.55;
-    ctx.add(sp);
-    ctx.animate(sp, { pulse: { amp: 0.08, speed: 1.4, phase: i } });
-    const beam = neon(ctx, i % 2 ? 0x54d6d0 : 0xff8a3d, 0.5, 0.02, 3.2, 0.9);
-    beam.position.set(m.x, -5.72, m.z);
-    ctx.add(beam);
-  }
-}
-
-function addBossSign(ctx, boss) {
-  if (!boss) return;
-  const K = ctx.K;
-  const ys = 12.8;
-  const sign = ctx.textSprite('世界第一等', {
-    x: 0, y: ys, z: -27.5, w: 22, h: 4.6, fill: '#ffd8a8', bg: 'rgba(0,0,0,0)',
-    font: 'bold 88px "Noto Serif CJK SC", "Microsoft YaHei", serif', opacity: 0.96,
-  });
-  if (sign) {
-    ctx.add(sign);
-    ctx.animate(sign, { pulse: { amp: 0.025, speed: 0.7 } });
-  }
-  const board = K.box(21, 4.2, 0.3, 0x1c1008, { kind: 'stone', roughness: 0.8 });
-  board.position.set(0, ys, -27.9);
-  ctx.add(board);
-  const trim = neon(ctx, 0xffa050, 21, 0.12, 0.1, 2.6);
-  trim.position.set(0, ys - 2.2, -27.7);
-  ctx.add(trim);
-  for (let i = 0; i < 7; i++) {
-    const side = i % 2 ? 1 : -1;
-    const band = neon(ctx, i % 3 === 0 ? 0xffffff : (i % 2 ? 0x54d6d0 : 0xff8a3d), 10 + K.hash01(i * 13) * 12, 0.07, 0.1, 1.8);
-    band.position.set(side * (4 + K.hash01(i * 17) * 6), 12.5 + K.hash01(i * 19) * 5, -26 - i * 7);
-    ctx.add(band);
-    ctx.animate(band, { pulse: { amp: 0.5, speed: 3.2 + i * 0.4, phase: i } });
-  }
-}
-
-function addParticles(ctx, boss) {
-  ctx.points({
-    count: boss ? 118 : 94, color: 0xa8c8e0, size: 0.17, type: 'rain',
-    xRange: 30, yRange: 30, zNear: -2, zFar: -72, speed: boss ? 8.4 : 6.4, seed: 9,
-  });
-  ctx.points({
-    count: boss ? 28 : 22, color: 0x9fe0e8, size: 0.16, type: 'spark',
-    xRange: 26, yRange: 24, zNear: -4, zFar: -60, speed: 3.4, seed: 12,
-  });
-  ctx.points({
-    count: boss ? 20 : 14, color: 0xffcf8a, size: 0.2, type: 'spark',
-    xRange: 26, yRange: 20, zNear: -6, zFar: -52, speed: 0.8, seed: 17,
-  });
-}
-
-function build(ctx, boss) {
-  const { palette } = ctx;
-  ctx.atmosphere({
-    bg: palette.skyBot,
-    fogColor: mixHex(palette.fog, palette.ink, 0.55),
-    fogDensity: boss ? 0.024 : 0.021,
-    ambient: palette.ambient,
-    ambientIntensity: 0.45,
-    hemiSky: mixHex(palette.accent2, palette.glow, 0.3),
-    hemiGround: palette.ink,
-    hemiIntensity: 0.6,
-    dirColor: boss ? 0xffb080 : 0x8fb0d8,
-    dirIntensity: boss ? 1.5 : 1.1,
-    shadow: true,
-    shadowSize: 1024,
-  });
-  addWetStreet(ctx, boss);
-  addBuildings(ctx, boss);
-  addOverhead(ctx, boss);
-  addSurreal(ctx, boss);
-  addBossSign(ctx, boss);
-  ctx.add(ctx.K.moon({
-    x: -15, y: 17.5, z: -118, r: boss ? 6.2 : 5.4,
-    color: 0xb8c4d8, halo: 0x7aa0c8, haloOpacity: 0.2,
+  const geom = new ctx.THREE.BufferGeometry();
+  const pos = new ctx.THREE.BufferAttribute(new Float32Array(strokes), 3);
+  geom.setAttribute('position', pos);
+  const drops = new ctx.THREE.LineSegments(geom, new ctx.THREE.LineBasicMaterial({
+    color: 0x93a5b5, opacity: 0.105, transparent: true, depthWrite: false,
   }));
-  for (let i = 0; i < 3; i++) {
-    ctx.add(ctx.K.mistSheet({
-      x: (i - 1) * 8, y: -3.4 + i * 0.4, z: -22 - i * 16, w: 40, h: 11,
-      color: mixHex(palette.fog, palette.ink, 0.55),
-      opacity: boss ? 0.13 : 0.1, seed: i + 2, speed: 0.03 + i * 0.008,
-    }));
-  }
-  for (let i = 0; i < (boss ? 4 : 2); i++) {
-    const side = i % 2 ? 1 : -1;
-    ctx.add(ctx.K.volumetricBeam({
-      x: side * (10.5 + (i > 1 ? 2 : 0)), y: 10, z: -30 - i * 15,
-      length: 30, radius: 2.0, color: i % 2 ? 0x54d6d0 : 0xff8a3d,
-      opacity: boss ? 0.07 : 0.045, tilt: side * 0.18, spin: 0.22 + i * 0.08,
-    }));
-  }
-  addParticles(ctx, boss);
-  ctx.setSpeed(boss ? 14 : 10);
-  ctx.setSway(boss ? 0.7 : 0.5, boss ? 0.4 : 0.26);
+  drops.userData.ambient = true;
+  ctx.add(drops);
+  ctx.updater((dt, t) => {
+    for (let i = 0; i < strokes.length; i += 6) {
+      const fall = ((t * 19 + 28 - strokes[i + 1]) % 52) + strokes[i + 1] - 28;
+      for (let j = i; j <= i + 3; j += 3) {
+        pos.array[j] = strokes[j] - fall * 0.21;
+        pos.array[j + 1] = strokes[j + 1] - fall;
+      }
+    }
+    pos.needsUpdate = true;
+  });
 }
 
 export function mid(ctx) {
-  build(ctx, false);
+  const { K, palette } = ctx;
+  ctx.atmosphere({
+    bg: palette.skyBot, fogColor: 0x282633, fogDensity: 0.023,
+    ambient: 0x82748b, ambientIntensity: 0.58, hemiSky: 0xc0c4d8, hemiGround: palette.ink,
+    hemiIntensity: 0.68, dirColor: 0xadc4df, dirIntensity: 1.6,
+  });
+  ctx.add(K.ground({ y: -6.45, color: 0x101421, kind: 'asphalt' }));
+  ctx.add(K.waterFloor({ y: -6.3, color: 0x111927, normalScale: 0.4, flow: 0.85 }));
+  for (const side of [-1, 1]) {
+    const warm = side < 0;
+    const print = ctx.plateCrop(warm ? 0.01 : 0.81, 0.09, 0.18, 0.72);
+    const seal = K.giantSeal({
+      size: 3.35, text: warm ? '推' : '退', color: warm ? 0x9c3427 : 0x215361, glow: 0xffe4bf,
+    });
+    for (let i = 0; i < 15; i++) shop(ctx, side, i, print, seal);
+    // 湿路上的倒影被雨滴截断，亮度跟着两岸的招幌交替。
+    for (let i = 0; i < 22; i++) {
+      const ripple = K.ring(0.86, 1, warm ? 0xdb9060 : 0x71acbc, { seg: 20 });
+      ripple.rotation.x = -Math.PI / 2;
+      ripple.position.set(side * (4.9 + 0.14 * i + K.rr(i + side, -0.9, 0.9)), -6.26, -16 - 0.75 * i);
+      ripple.position.z = -8 - i * 150 / 22;
+      ctx.add(ripple);
+      ctx.updater((dt, t) => {
+        const u = (t * 0.91 + K.hash01(i * 11 + side)) % 1;
+        ripple.scale.set(0.24 + u, 0.2 + u * 0.55, 1);
+        ripple.material.opacity = (1 - u) * (0.3 + side * Math.sin(t * 1.45) * 0.15);
+      });
+    }
+    const tower = K.pagoda({ x: side * 7, y: -7, z: warm ? -70 : -80, scale: warm ? 2.9 : 2.3, tiers: 3, window: 0x584344 });
+    tower.userData.ambient = true;
+    ctx.add(tower);
+  }
+  const cord = K.hangingLights({ y: 14.4, z: -27, span: 26, count: 6, sag: 2.2, lanternScale: 0.84, color: 0xb78555 });
+  ctx.add(cord);
+  ctx.add(K.mistSheet({ y: -2, z: -48, w: 78, h: 20, color: 0x8f8aa2, opacity: 0.12 }));
+  rain(ctx);
+}
+
+// 匾额从木楼之间升起。字印随木胎转动，只亮起当前叫到的一字。
+function marquee(ctx, gate) {
+  const { K } = ctx;
+  const crown = new ctx.THREE.Group();
+  crown.position.y = 13.7;
+  gate.add(crown);
+  const lintel = K.box(25, 4.1, 1.2, 0x54232a, { kind: 'lacquer', castShadow: true });
+  const canopy = K.cylinder(3.4, 7.6, 1.9, 0x332035, { kind: 'stone', seg: 4 });
+  canopy.rotation.y = Math.PI / 4;
+  canopy.scale.set(2.6, 1, 0.56);
+  canopy.position.y = 3;
+  crown.add(lintel, canopy);
+  for (const end of [-1, 1]) {
+    const hem = K.box(26, 0.22, 1.8, 0xdcb374, { kind: 'gold', emissive: 0xe0a363, emissiveIntensity: 0.23 });
+    hem.position.y = end * 2.06;
+    crown.add(hem);
+  }
+  const letters = Array.from('世界第一等', (text, i) => {
+    const tile = new ctx.THREE.Group();
+    tile.position.set((i - 2) * 3.6, 0, 1.22);
+    const back = K.box(3.55, 3.55, 0.48, 0x724333, { kind: 'wood' });
+    const stamp = K.giantSeal({ size: 3.36, z: 0.26, text, color: 0x932d26, glow: 0xffdc97 });
+    stamp.material.emissiveMap = stamp.material.map;
+    tile.add(back, stamp);
+    crown.add(tile);
+    return { tile, stamp };
+  });
+  ctx.updater((dt, t) => {
+    // 旗楼循仰角向上抽升，保留横向视差，不让字印落在交战区。
+    const pitch = ctx.camera.rotation.x;
+    crown.position.x = -14 * ctx.camera.rotation.y;
+    crown.position.y = 13.7 + 33 * pitch;
+    crown.rotation.x = pitch;
+    letters.forEach(({ tile, stamp }, i) => {
+      const beat = ((1 + Math.cos(t * 2.4 - i * 1.05)) / 2) ** 5;
+      tile.rotation.y = (i - 2) * -0.06 + beat * 0.22;
+      tile.position.z = 1.22 + 0.52 * beat;
+      stamp.material.emissiveIntensity = 1.12 + 1.8 * beat;
+    });
+  });
+}
+
+// 两盏肋骨纸灯把整幅巷口压成一台戏；绘卷沿灯身弯折，背后仍是木柱与悬幡。
+function lanternTower(ctx, gate, side) {
+  const { K } = ctx;
+  const warm = side < 0;
+  const print = ctx.plateCrop(warm ? 0 : 0.81, 0.06, 0.19, 0.88);
+  const mast = K.cylinder(0.6, 0.95, 30, 0x66312a, { kind: 'lacquer', seg: 10 });
+  mast.position.set(side * 11.6, 8.5, 0);
+  gate.add(mast);
+  const pennant = K.curtain({ x: side * 9.8, y: 5, z: -4.6, w: 5.1, h: 22, texture: print });
+  pennant.material.emissive.setHex(warm ? 0xff7a4d : 0x94d3e2);
+  pennant.material.emissiveMap = print;
+  pennant.material.emissiveIntensity = warm ? 6 : 1.65;
+  gate.add(pennant);
+
+  const hanging = new ctx.THREE.Group();
+  hanging.position.set(side * 9.7, 11.8, 1.2);
+  gate.add(hanging);
+  const cord = K.cylinder(0.075, 0.075, 11, 0xc48653, { kind: 'fabric', seg: 5 });
+  cord.position.y = 2.2;
+  hanging.add(cord);
+  const light = new ctx.THREE.Group();
+  light.position.y = -6;
+  hanging.add(light);
+  const shell = K.lathe([
+    [0.86, -3.2], [1.8, -2.65], [2.32, -1.45], [2.44, 0], [2.32, 1.45], [1.8, 2.65], [0.86, 3.2],
+  ], 0xffd7be, { kind: 'paper', seg: 24, map: print, emissive: warm ? 0xff6532 : 0x79deec });
+  // 让绘卷裁片两端在灯背相接。
+  shell.rotation.y = Math.PI;
+  shell.material.emissiveMap = print;
+  light.add(shell);
+  for (const end of [-1, 1]) {
+    const rim = K.cylinder(1.15, 1.15, 0.46, 0x532935, { kind: 'lacquer', seg: 16 });
+    rim.position.y = end * 3.18;
+    light.add(rim);
+    for (const [y, r] of [[0.7, 2.4], [1.45, 2.33], [2.2, 2.02], [2.67, 1.8]]) {
+      const rib = K.torus(r, 0.046, 0x60363a, { kind: 'wood', radial: 4, tubular: 24 });
+      rib.position.y = end * y;
+      rib.rotation.x = Math.PI / 2;
+      light.add(rib);
+    }
+  }
+  const disk = K.cylinder(1.32, 1.32, 0.24, 0x492329, { kind: 'lacquer', seg: 24 });
+  disk.rotation.x = Math.PI / 2;
+  disk.position.z = 2.43;
+  const crest = K.giantSeal({ z: 2.57, size: 1.88, text: warm ? '推' : '退', color: 0x802721, glow: 0xffe0aa });
+  crest.material.emissiveMap = crest.material.map;
+  light.add(disk, crest);
+  for (let i = -2; i <= 2; i++) {
+    const braid = K.cylinder(0.045, 0.16, 3.7 - Math.abs(i) * 0.46, 0xa03129, {
+      kind: 'fabric', seg: 6, emissive: 0xce5a36, emissiveIntensity: 0.29,
+    });
+    braid.position.set(i * 0.28, -5.1 + Math.abs(i) * 0.23, 0);
+    braid.rotation.z = i * 0.06;
+    light.add(braid);
+  }
+  ctx.updater((dt, t) => {
+    const call = (1 + side * Math.sin(t * 2.4)) / 2;
+    hanging.rotation.z = -side * (0.045 + 0.066 * call);
+    hanging.position.y = 11.8 + 18 * ctx.camera.rotation.x + side * 0.7;
+    hanging.position.x = side * 9.7 - 19 * ctx.camera.rotation.y;
+    light.rotation.y = -side * 0.34 + 0.08 * Math.sin(t * 1.7);
+    shell.material.emissiveIntensity = (warm ? 17 : 4) * (0.7 + call);
+    crest.material.emissiveIntensity = 0.62 + 0.86 * call;
+  });
 }
 
 export function boss(ctx) {
-  build(ctx, true);
+  const { K } = ctx;
+  ctx.atmosphere({
+    bg: 0x171221, fogColor: 0x342432, fogDensity: 0.019,
+    ambient: 0xab8292, ambientIntensity: 0.6, hemiSky: 0xe7bac1, hemiGround: 0x261723,
+    hemiIntensity: 0.74, dirColor: 0xffbf90, dirIntensity: 2,
+  });
+  ctx.add(K.waterFloor({ y: -6.3, normalScale: 0.45, flow: 1.2, color: 0x211826 }));
+  const gate = new ctx.THREE.Group();
+  gate.position.z = -31;
+  gate.userData.ambient = true;
+  ctx.add(gate);
+  marquee(ctx, gate);
+  for (const side of [-1, 1]) {
+    lanternTower(ctx, gate, side);
+    for (let i = 0; i < 6; i++) {
+      // 塔会越过悬匾。按首层檐角外接半径留足净宽，避免巡航时从灯前切过。
+      const scale = 3.3 + K.hash01(i + side);
+      const clearance = 15 + 3.6 * 0.9 * scale;
+      const tower = K.pagoda({
+        x: side * clearance, y: -7, z: -37 - i * 25,
+        scale, tiers: 3, body: 0x522526, roof: 0x211c29, window: 0xab6542,
+      });
+      tower.rotation.y = side * -0.3;
+      ctx.add(tower);
+    }
+    const lights = K.hangingLights({ x: side * 8, y: 0, z: -9, count: 4, span: 7, sag: 1.35, lanternScale: 0.88, color: 0xb46137 });
+    lights.rotation.y = -side * 0.6;
+    gate.add(lights);
+    for (let i = 0; i < 20; i++) {
+      const glint = K.box(K.rr(21 * i, 0.4, 2.5), 0.018, K.rr(17 * i, 0.1, 0.54), 0x191726, {
+        kind: 'glass', emissive: side < 0 ? 0xe09363 : 0x63aaac,
+      });
+      glint.position.set(side * K.rr(5 * i, 5.9, 8.2), -6.25, 1.5 + 0.59 * i);
+      gate.add(glint);
+      ctx.updater((dt, t) => {
+        glint.material.emissiveIntensity = 0.04 + 0.22 * (1 + side * Math.sin(t * 2.4 + i * 0.9));
+        glint.scale.x = 0.85 + 0.35 * Math.cos(t * 3.2 - i);
+      });
+    }
+  }
+  ctx.add(K.mistSheet({ z: -49, y: 0, w: 70, h: 23, color: 0xaa6861, opacity: 0.13 }));
+  rain(ctx);
 }

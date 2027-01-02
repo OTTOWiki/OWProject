@@ -98,10 +98,11 @@ export class PlayfieldBackground {
   /**
    * 切换场景；失败 → failed + onError（不抛给主循环）。
    * @param {string} mode
-   * @param {{transition?: boolean}} [opts]
+   * @param {{transition?: boolean, phase?: string}} [opts]
    */
   setMode(mode, opts = {}) {
     if (this.failed) return;
+    this._phase = opts.phase;
     this._mode = mode;
     try {
       let bg = this._impl;
@@ -111,7 +112,7 @@ export class PlayfieldBackground {
         bg.onContextLost = () => this._onContextLost(bg);
         bg.onContextRestored = () => this._onContextRestored(bg);
         bg.onError = (error) => { if (this._impl === bg) this._fail(error); };
-        opts = { transition: false };
+        opts = { ...opts, transition: false };
       }
       bg.setMode(mode, opts);
       this._checkReady(bg);
@@ -156,7 +157,7 @@ export class PlayfieldBackground {
     if (!this.failed) return;
     this.failed = false;
     this.error = null;
-    this.setMode(mode, { transition: false });
+    this.setMode(mode, { transition: false, phase: mode === this._mode ? this._phase : undefined });
   }
 
   _onContextLost(bg) {

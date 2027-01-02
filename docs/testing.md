@@ -47,9 +47,11 @@
 | `npm run test:syntax` | `node --check` 覆盖 `js/` `test/` `functions/` `tools/`，并校验相对 import 目标文件存在 |
 | `npm run test:bun` | 强制 `bun test test/run-bun.test.mjs`，仅执行用例；完整提交前校验使用 `npm test` |
 | `npm run test:e2e` | Playwright e2e（`playwright.config.mjs` + `test/e2e/*.spec.js`；devDependencies 为 `@playwright/test` 与 ESLint 工具链，不进浏览器产物） |
+| `node tools/bg3d-capture/capture.mjs` | [背景节拍采样](../tools/bg3d-capture/README.md)，需 HTTP 服务与 Chromium；输出 21 mode × 3 个进度点的 PNG 和亮度、饱和度、绘制调用、三角形指标，并检查灰场均匀性 |
 | 浏览器 | serve 后打开 `/test/`：`test/index.html` → `run.js` + `cases.js`（仅可跨环境的用例；浏览器另测主模块加载）；`test-results/e2e.json`（生成后）由 `test/e2e-results.js` 展示 |
 
 - `test/cases.js` 注册浏览器/CLI 共用逻辑；`test/cases-node.js` 注册 CLI 宿主专属用例（含文件系统、IndexedDB/DOM 替身、存储写入与章节路线/练习回放）。新增用例按宿主边界选择注册，不能在浏览器替换原生 `window/document/localStorage`。
+- `test/cases-bg3d.js` 检查印刷参数完整性和配置隔离；`test/cases-bg-lifecycle.js` 检查换景首帧的镜头、时钟、水面偏移，以及同一场景续章不重启。道中巡航跨越开场节拍后继续检查前进方向与帧间连续性，阶段切换检查中 Boss 减速和击破后恢复。实际章节与镜头阶段的接线由 `test/cases-chapter-routes.js` 检查。替身不验证 GPU 输出，构图与预算须通过 [WebGL 实拍](./level-backgrounds.md#9-验证方法)复核。
 - 注释禁用词：`tools/check-comment-words.mjs` 检查 `js/` `test/` `tools/` `functions/` `css/` 与根级代码文件中的 JS/MJS/CSS 注释及 HTML `<!-- -->` 注释，禁用「用户」「实测」「反馈」；字符串、文档与玩家可见文案不在范围内。
 - CLI 不 import Three；`cases-load.js` 仅浏览器动态 import 主模块，`cases-functions.js` / `cases-syntax.js` 仅 CLI。
 - 关卡行为与导航纯函数用例加入共享入口；资源/画布替身、真实结算/回放、生成工具的临时文件夹具加入 CLI 入口。素材管线的快速夹具：`python -B tools/test_tooling.py -v`，不运行完整素材生成或访问玩家存档。

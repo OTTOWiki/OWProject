@@ -177,7 +177,15 @@ export function startChapter(game) {
   }
   const bgMode = ch.bg || bgModeFor(ch.stageKey, isBoss);
   const doTrans = game._lastBgMode != null && game._lastBgMode !== bgMode;
-  game.playBg.setMode(bgMode, { transition: doTrans });
+  // 按实际进章切镜，提前击破、练习跳章都无需推算中 Boss 持续时间。
+  let phase = ch.kind;
+  if (ch.kind === 'mid') {
+    const midboss = game.chapters.findIndex((c) => c.stageKey === ch.stageKey && c.kind === 'midboss');
+    if (midboss >= 0 && game.chapterIndex > midboss) {
+      phase = game.chapters[game.chapterIndex + 1]?.kind === 'boss' ? 'approach' : 'pursuit';
+    }
+  }
+  game.playBg.setMode(bgMode, { transition: doTrans, phase });
   applyStageBackdrop(bgMode, { boss: isBoss });
   game._lastBgMode = bgMode;
   game.el.stageLabel.textContent = chapterStageLabel(ch);
