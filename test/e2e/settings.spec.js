@@ -113,10 +113,33 @@ test('鼠标焦点切到键盘：滑块只调当前行一次，Tab 和 Space 操
   await expect(opacity).toHaveValue(String(initial + 4));
 });
 
-test('方向键遍历全部设置，限速后进入改键，焦点按钮只激活一次', async ({ page }) => {
+test('移动端按键位置与尺寸预设：切换、持久化与恢复默认', async ({ page }) => {
+  await page.locator('[data-action="settings"]').click();
+  await expect(page.locator('#set-touch-hand [data-value="left"]')).toHaveAttribute('aria-checked', 'true');
+  await expect(page.locator('#set-touch-size [data-value="normal"]')).toHaveAttribute('aria-checked', 'true');
+
+  await page.locator('#set-touch-hand [data-value="right"]').click();
+  await page.locator('#set-touch-size [data-value="large"]').click();
+  const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('gunwei_settings')));
+  expect(stored.touchHand).toBe('right');
+  expect(stored.touchSize).toBe('large');
+
+  await page.reload();
+  await waitForGameReady(page);
+  await page.locator('[data-action="settings"]').click();
+  await expect(page.locator('#set-touch-hand [data-value="right"]')).toHaveAttribute('aria-checked', 'true');
+  await expect(page.locator('#set-touch-size [data-value="large"]')).toHaveAttribute('aria-checked', 'true');
+
+  await page.locator('[data-action="settings-reset"]').click();
+  await expect(page.locator('#set-touch-hand [data-value="left"]')).toHaveAttribute('aria-checked', 'true');
+  await expect(page.locator('#set-touch-size [data-value="normal"]')).toHaveAttribute('aria-checked', 'true');
+});
+
+test('方向键遍历全部设置，含移动端预设与改键，焦点按钮只激活一次', async ({ page }) => {
   await page.locator('[data-action="settings"]').click();
   for (const selector of [
     '#set-music-volume', '#set-bullet-opacity', '#set-fps-limit', '#set-shot-toggle', '#set-mobile-speed-limit',
+    '#set-touch-hand .ptab.selected', '#set-touch-size .ptab.selected',
     '[data-bind="shot"]', '[data-bind="bomb"]', '[data-bind="item"]', '[data-action="settings-reset"]',
     '[data-action="back"]',
   ]) {

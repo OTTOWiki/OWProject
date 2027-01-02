@@ -273,6 +273,25 @@
                 <span class="settings-value" id="set-mobile-speed-limit-val">开启</span>
               </div>
             </label>
+            <div class="settings-row">
+              <span class="settings-label" id="set-touch-hand-label">移动端按键位置</span>
+              <div class="settings-control">
+                <div class="settings-choice" id="set-touch-hand" data-setting="touchHand" role="radiogroup" aria-labelledby="set-touch-hand-label">
+                  <button type="button" class="ptab selected" role="radio" aria-checked="true" data-value="left">左手按键</button>
+                  <button type="button" class="ptab" role="radio" aria-checked="false" data-value="right">右手按键</button>
+                </div>
+              </div>
+            </div>
+            <div class="settings-row">
+              <span class="settings-label" id="set-touch-size-label">移动端按键尺寸</span>
+              <div class="settings-control">
+                <div class="settings-choice" id="set-touch-size" data-setting="touchSize" role="radiogroup" aria-labelledby="set-touch-size-label">
+                  <button type="button" class="ptab" role="radio" aria-checked="false" data-value="compact">紧凑</button>
+                  <button type="button" class="ptab selected" role="radio" aria-checked="true" data-value="normal">标准</button>
+                  <button type="button" class="ptab" role="radio" aria-checked="false" data-value="large">大号</button>
+                </div>
+              </div>
+            </div>
             <p class="settings-note">开启时触屏相对拖动与桌面同速。关闭后触屏直接跟到目标位置；本局会在录像与排行榜标记为“作弊”。</p>
           </div>
           <h3 class="settings-section-title">键位配置 · Key Config</h3>
@@ -357,6 +376,12 @@
 
       <div class="game-layout">
         <aside class="panel-left" id="stage-impression">
+          <div class="touch-top-bar">
+            <button type="button" id="btn-pause" class="touch-btn pause" aria-label="暂停">
+              <span class="touch-pause-icon" aria-hidden="true"></span>
+              <span class="touch-btn-label">暂停</span>
+            </button>
+          </div>
           <div class="title-rail" aria-label="棍維何意味">
             <h1 class="game-title" aria-label="棍維何意味">
               <span class="game-title-glyph game-title-glyph-1">棍</span>
@@ -367,6 +392,20 @@
             </h1>
             <span class="game-subtitle">OTTOWiki Project</span>
             <span class="title-rule" aria-hidden="true"></span>
+          </div>
+          <div class="touch-controls" id="touch-controls" role="group" aria-label="触屏操作">
+            <button type="button" id="btn-bomb" class="touch-btn bomb">
+              <span class="touch-btn-label">Bomb</span>
+              <span class="touch-btn-meta" id="btn-bomb-meta" aria-hidden="true"></span>
+            </button>
+            <button type="button" id="btn-item" class="touch-btn item">
+              <span class="touch-btn-label">Item</span>
+              <span class="touch-btn-meta" id="btn-item-meta" aria-hidden="true">0%</span>
+            </button>
+            <button type="button" id="btn-slow" class="touch-btn slow" aria-pressed="false">
+              <span class="touch-btn-label">低速</span>
+              <span class="touch-btn-meta" aria-hidden="true">按住</span>
+            </button>
           </div>
         </aside>
 
@@ -441,7 +480,7 @@
                 <span id="ui-mode-stage" class="hud-mode hidden">Stage</span>
               </div>
               <div class="stat-block">
-                <div class="stat-row score-row th-sc"><span>Score</span><strong id="ui-score">—</strong><strong id="ui-score-compact" class="score-compact" title="—">—</strong></div>
+                <div class="stat-row score-row th-sc"><span>Score</span><strong id="ui-score">—</strong></div>
                 <div class="stat-row resource-row lives">
                   <span class="stat-label">Lives <small>残机</small></span>
                   <div id="ui-lives" class="resource-control" data-resource="lives">
@@ -472,7 +511,6 @@
               <details id="ui-details" class="hud-details" open>
                 <summary>详情</summary>
                 <div class="details-body">
-                  <div class="stat-row score-detail"><span>Score</span><strong id="ui-score-details">—</strong></div>
                   <div class="stat-row th-hi"><span>HiScore</span><strong id="ui-hiscore">—</strong></div>
                   <div class="stat-row"><span>Player</span><strong id="ui-player-name">—</strong></div>
                   <div class="stat-row"><span>Chapter</span><strong id="ui-chapter">—</strong></div>
@@ -481,12 +519,6 @@
               </details>
             </div>
           </aside>
-          <div class="touch-controls" id="touch-controls" role="group" aria-label="触屏操作">
-            <button type="button" id="btn-slow" class="touch-btn slow" aria-pressed="false">低速</button>
-            <button type="button" id="btn-item" class="touch-btn">Item</button>
-            <button type="button" id="btn-bomb" class="touch-btn bomb">Bomb</button>
-            <button type="button" id="btn-pause" class="touch-btn pause">暂停</button>
-          </div>
         </div>
       </div>
 

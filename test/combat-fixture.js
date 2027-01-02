@@ -30,7 +30,7 @@ function element() {
       contains: (name) => classes.has(name),
       toggle(name, on) { if (on) classes.add(name); else classes.delete(name); },
     },
-    style: { setProperty() {} }, textContent: '', title: '',
+    style: { setProperty() {} }, dataset: {}, textContent: '', title: '',
     setAttribute() {}, removeAttribute() {}, querySelector() { return null; }, querySelectorAll() { return []; },
   };
 }

@@ -1,6 +1,7 @@
 import {
   DEFAULT_KEYS, DEFAULT_SETTINGS, STORAGE_KEYS,
   PLAYER_BULLET_OPACITY_MIN, FPS_LIMIT_MIN, FPS_LIMIT_CAP, FPS_SLIDER_UNLIMITED,
+  TOUCH_HAND_OPTIONS, TOUCH_SIZE_OPTIONS,
 } from './config.js';
 
 /**
@@ -165,6 +166,16 @@ export function sliderToFpsLimit(sliderVal) {
   return Math.max(FPS_LIMIT_MIN, Math.min(FPS_LIMIT_CAP, n));
 }
 
+/** 移动端触控按键位置归一化（非法/缺失回落默认） */
+export function normalizeTouchHand(v) {
+  return TOUCH_HAND_OPTIONS.includes(v) ? v : DEFAULT_SETTINGS.touchHand;
+}
+
+/** 移动端触控按键尺寸归一化（非法/缺失回落默认） */
+export function normalizeTouchSize(v) {
+  return TOUCH_SIZE_OPTIONS.includes(v) ? v : DEFAULT_SETTINGS.touchSize;
+}
+
 export function loadSettings() {
   const parsed = parseStored(STORAGE_KEYS.settings);
   if (parsed == null) return { ...DEFAULT_SETTINGS };
@@ -176,6 +187,8 @@ export function loadSettings() {
     ),
     shotToggle: !!parsed.shotToggle,
     mobileSpeedLimit: parsed.mobileSpeedLimit !== false,
+    touchHand: normalizeTouchHand(parsed.touchHand),
+    touchSize: normalizeTouchSize(parsed.touchSize),
     fpsLimit: normalizeFpsLimit(parsed.fpsLimit),
   };
 }
@@ -189,6 +202,8 @@ export function saveSettings(settings) {
     ),
     shotToggle: !!settings.shotToggle,
     mobileSpeedLimit: settings.mobileSpeedLimit !== false,
+    touchHand: normalizeTouchHand(settings.touchHand),
+    touchSize: normalizeTouchSize(settings.touchSize),
     fpsLimit: normalizeFpsLimit(settings.fpsLimit),
   };
   writeStored(STORAGE_KEYS.settings, JSON.stringify(next));

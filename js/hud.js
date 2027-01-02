@@ -19,9 +19,6 @@ export function formatComboText(combo, timer, perPercent) {
 export function createHudCache() {
   return {
     score: null,
-    scoreCompact: null,
-    scoreDetails: null,
-    scoreTitle: null,
     hiscore: null,
     lives: null,
     bombs: null,
@@ -41,6 +38,12 @@ export function createHudCache() {
     letterRemain: null,
     letterTimer: null,
     letterBonusOpacity: null,
+    bombBtnMeta: null,
+    bombBtnState: null,
+    bombBtnUrgent: null,
+    itemBtnMeta: null,
+    itemBtnReady: null,
+    itemBtnFill: null,
   };
 }
 function finiteInteger(value) {
@@ -93,20 +96,6 @@ function setText(el, value, cacheKey, cache) {
 
 function fullScore(value) {
   return String(finiteInteger(value));
-}
-
-function compactScore(value) {
-  const n = finiteInteger(value);
-  if (n < 1000) return String(n);
-  const units = [[1e12, 'T'], [1e9, 'B'], [1e6, 'M'], [1e3, 'K']];
-  for (const [unit, suffix] of units) {
-    if (n < unit) continue;
-    const scaled = n / unit;
-    const digits = scaled >= 100 ? 0 : scaled >= 10 ? 1 : 2;
-    const shown = Number(scaled.toFixed(digits));
-    return `${shown}${suffix}`;
-  }
-  return String(n);
 }
 
 function tendencyText(value) {
@@ -186,15 +175,7 @@ export function updateGameHud(game) {
   const animating = game.state === 'playing' && !game.paused;
   game._hudScoreTick = ((game._hudScoreTick || 0) + 1) % 2;
   if (!animating || roll.speed === 0 || game._hudScoreTick === 0) {
-    const score = fullScore(shownScore);
-    setText(el.score, score, 'score', cache);
-    setText(el.scoreDetails, score, 'scoreDetails', cache);
-    const compact = compactScore(shownScore);
-    setText(el.scoreCompact, compact, 'scoreCompact', cache);
-    if (cache.scoreTitle !== score) {
-      cache.scoreTitle = score;
-      if (el.scoreCompact) el.scoreCompact.title = score;
-    }
+    setText(el.score, fullScore(shownScore), 'score', cache);
   }
 
   setText(el.hiscore, fullScore(game.hiscore), 'hiscore', cache);
@@ -252,8 +233,51 @@ export function updateGameHud(game) {
     }
   }
 
+  updateTouchActionButtons(el, game, p, pct, full, cache);
   updateModeMarkers(el, game, cache);
   updateLetterHud(game);
+}
+
+function updateTouchActionButtons(el, game, p, pct, full, cache) {
+  const inDeathWindow = (p.arbitration || 0) > 0;
+  if (el.btnBomb) {
+    const bombs = finiteInteger(p.bombs);
+    const cost = Math.max(1, finiteInteger(game.bombCost || 1));
+    // 决死窗内允许突破 no_bomb 异常施放决死 Bomb，不能给按钮加原生 disabled 以免临界帧丢输入。
+    const blocked = !!game.noBomb && !inDeathWindow;
+    const depleted = bombs < cost;
+    const state = blocked ? 'blocked' : (depleted ? 'empty' : 'ready');
+    const urgent = inDeathWindow && !depleted;
+    const meta = blocked ? '禁用' : (cost > 1 ? `×${bombs} (-${cost})` : `×${bombs}`);
+    setText(el.btnBombMeta, meta, 'bombBtnMeta', cache);
+    if (cache.bombBtnState !== state) {
+      cache.bombBtnState = state;
+      el.btnBomb.dataset.state = state;
+      const disabledVis = state !== 'ready';
+      el.btnBomb.classList.toggle('is-disabled', disabledVis);
+      el.btnBomb.setAttribute('aria-disabled', String(disabledVis));
+    }
+    if (cache.bombBtnUrgent !== urgent) {
+      cache.bombBtnUrgent = urgent;
+      el.btnBomb.classList.toggle('is-urgent', urgent);
+    }
+  }
+  if (el.btnItem) {
+    const intPct = Math.floor(pct);
+    const ready = full && !inDeathWindow;
+    const meta = ready ? '满槽' : `${intPct}%`;
+    setText(el.btnItemMeta, meta, 'itemBtnMeta', cache);
+    if (cache.itemBtnReady !== ready) {
+      cache.itemBtnReady = ready;
+      el.btnItem.classList.toggle('is-ready', ready);
+      el.btnItem.classList.toggle('is-charging', !ready);
+    }
+    const fill = `${intPct}%`;
+    if (cache.itemBtnFill !== fill) {
+      cache.itemBtnFill = fill;
+      el.btnItem.style?.setProperty?.('--edit-fill', fill);
+    }
+  }
 }
 
 /**

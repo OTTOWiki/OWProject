@@ -461,8 +461,6 @@ function scoreTextNode() {
 test('#48 HUD 分数文本节流写入，落定/非对局立即对齐真值', () => {
   const el = {
     score: scoreTextNode(),
-    scoreDetails: scoreTextNode(),
-    scoreCompact: scoreTextNode(),
     hiscore: scoreTextNode(),
   };
   const game = {
@@ -489,20 +487,122 @@ test('#48 HUD 分数文本节流写入，落定/非对局立即对齐真值', ()
   };
   const runs = 60;
   for (let i = 0; i < runs; i++) updateGameHud(game);
-  // 60 个逻辑帧 → 最多约 30 次分数块写入（3 个文本节点各 1 次/写入轮）
-  const compactWrites = el.scoreCompact.writes;
-  assert(compactWrites > 0, '滚动期应有写入');
-  assert(compactWrites <= runs / 2 + 1, `30Hz 节流生效，实际 ${compactWrites}/${runs}`);
-  // 跑到落定：显示最终值必须等于真值（不改变最终显示值）
+  // 60 个逻辑帧 → 最多约 30 次分数写入（30Hz 节流）
+  const scoreWrites = el.score.writes;
+  assert(scoreWrites > 0, '滚动期应有写入');
+  assert(scoreWrites <= runs / 2 + 1, `30Hz 节流生效，实际 ${scoreWrites}/${runs}`);
+  // 跑到落定：显示最终值必须等于完整真值
   for (let i = 0; i < 4000; i++) updateGameHud(game);
-  assertEqual(el.scoreCompact.textContent, '1B', 'compact 文本落定到真值');
-  assertEqual(el.scoreCompact.title, '1000000000', 'title 落定到真值');
   assertEqual(el.score.textContent, '1000000000');
   game.state = 'dialogue';
   game.score = 1.2e9;
   updateGameHud(game);
-  assertEqual(el.scoreCompact.textContent, '1.2B', '非对局态立即写最终值');
-  assertEqual(el.score.textContent, '1200000000');
+  assertEqual(el.score.textContent, '1200000000', '非对局态立即写最终完整值');
+});
+
+function mockTouchButton() {
+  const classes = new Set();
+  const attrs = new Map();
+  const styles = new Map();
+  const btn = {
+    dataset: {},
+    writes: 0,
+    classList: {
+      toggle(name, force) {
+        const had = classes.has(name);
+        const next = force === undefined ? !had : !!force;
+        if (next) classes.add(name);
+        else classes.delete(name);
+        if (had !== next) btn.writes += 1;
+        return next;
+      },
+      contains: (name) => classes.has(name),
+    },
+    setAttribute(name, value) {
+      btn.writes += 1;
+      attrs.set(name, value);
+    },
+    getAttribute: (name) => attrs.get(name),
+    style: {
+      setProperty(name, value) {
+        btn.writes += 1;
+        styles.set(name, value);
+      },
+      getPropertyValue: (name) => styles.get(name) || '',
+    },
+  };
+  return btn;
+}
+
+test('触屏按键实时状态与脏缓存：Item 满槽、Bomb 余量/禁用/决死窗紧急态', () => {
+  const el = {
+    score: scoreTextNode(),
+    hiscore: scoreTextNode(),
+    btnBomb: mockTouchButton(),
+    btnBombMeta: scoreTextNode(),
+    btnItem: mockTouchButton(),
+    btnItemMeta: scoreTextNode(),
+  };
+  const game = {
+    player: {
+      lives: 4, bombs: 3, edit: 45, arbitration: 0, def: { name: '饮泉思源' },
+    },
+    el,
+    state: 'playing',
+    paused: false,
+    score: 0,
+    hiscore: 0,
+    bombCost: 1,
+    noBomb: false,
+    chapters: [],
+    chapterIndex: 0,
+    combo: 0,
+    comboTimer: 0,
+    mode: 'story',
+    diff: null,
+    unstableFx: null,
+    letterTimeMax: 0,
+  };
+  updateGameHud(game);
+  assertEqual(el.btnBombMeta.textContent, '×3');
+  assertEqual(el.btnBomb.dataset.state, 'ready');
+  assertEqual(el.btnBomb.getAttribute('aria-disabled'), 'false');
+  assertEqual(el.btnItemMeta.textContent, '45%');
+  assertEqual(el.btnItem.style.getPropertyValue('--edit-fill'), '45%');
+  assert(el.btnItem.classList.contains('is-charging'));
+
+  const stableWrites = el.btnBomb.writes + el.btnBombMeta.writes + el.btnItem.writes + el.btnItemMeta.writes;
+  updateGameHud(game);
+  assertEqual(
+    el.btnBomb.writes + el.btnBombMeta.writes + el.btnItem.writes + el.btnItemMeta.writes,
+    stableWrites,
+    '状态未变化时不重复写入按钮 DOM',
+  );
+
+  game.noBomb = true;
+  game.player.edit = 100;
+  updateGameHud(game);
+  assertEqual(el.btnBombMeta.textContent, '禁用');
+  assertEqual(el.btnBomb.dataset.state, 'blocked');
+  assert(el.btnBomb.classList.contains('is-disabled'));
+  assertEqual(el.btnItemMeta.textContent, '满槽');
+  assert(el.btnItem.classList.contains('is-ready'));
+
+  game.player.arbitration = 0.2;
+  updateGameHud(game);
+  assertEqual(el.btnBomb.dataset.state, 'ready', '决死窗允许突破 noBomb 异常');
+  assert(el.btnBomb.classList.contains('is-urgent'));
+  assert(!el.btnBomb.classList.contains('is-disabled'));
+  assert(!el.btnItem.classList.contains('is-ready'), '审核中禁用 Item 满槽高亮');
+
+  game.bombCost = 2;
+  game.player.bombs = 1;
+  game.player.arbitration = 0;
+  game.noBomb = false;
+  updateGameHud(game);
+  assertEqual(el.btnBombMeta.textContent, '×1 (-2)');
+  assertEqual(el.btnBomb.dataset.state, 'empty');
+  assert(el.btnBomb.classList.contains('is-disabled'));
 });
 
 test('#49 敌机底层光环按 size/color 预渲染，主画布不再每帧建径向渐变', () => {

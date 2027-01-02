@@ -1,7 +1,8 @@
 import { FPS_LIMIT_MIN, FPS_LIMIT_CAP, FPS_SLIDER_UNLIMITED, STORAGE_KEYS } from '../js/config.js';
 import {
   normalizeFpsLimit, fpsLimitToSlider, sliderToFpsLimit,
-  writeStored, onStorageError, saveSettings, saveNomissProgress, loadHiscore,
+  normalizeTouchHand, normalizeTouchSize,
+  writeStored, onStorageError, loadSettings, saveSettings, saveNomissProgress, loadHiscore,
   loadUnlocked, unlockStage, unlockRoute, loadNomissProgress,
 } from '../js/storage.js';
 import { applyEnemyDifficulty, applyEnemyBulletDifficulty } from '../js/spawnScale.js';
@@ -45,6 +46,35 @@ test('normalizeFpsLimit / 滑条 round-trip（0=无限制，有限 24–240）',
   for (const v of [24, 30, 60, 120, 240]) {
     assertEqual(fpsLimitToSlider(sliderToFpsLimit(v)), v);
   }
+});
+
+test('normalizeTouchHand / normalizeTouchSize 与设置持久化回落', () => {
+  assertEqual(normalizeTouchHand('left'), 'left');
+  assertEqual(normalizeTouchHand('right'), 'right');
+  assertEqual(normalizeTouchHand('center'), 'left');
+  assertEqual(normalizeTouchHand(undefined), 'left');
+  assertEqual(normalizeTouchSize('compact'), 'compact');
+  assertEqual(normalizeTouchSize('normal'), 'normal');
+  assertEqual(normalizeTouchSize('large'), 'large');
+  assertEqual(normalizeTouchSize('huge'), 'normal');
+  assertEqual(normalizeTouchSize(null), 'normal');
+
+  withStorage({}, (map) => {
+    map.set(STORAGE_KEYS.settings, JSON.stringify({ musicVolume: 0.5 }));
+    const migrated = loadSettings();
+    assertEqual(migrated.touchHand, 'left', '旧存档缺失时回落左手');
+    assertEqual(migrated.touchSize, 'normal', '旧存档缺失时回落标准尺寸');
+    const saved = saveSettings({ ...migrated, touchHand: 'right', touchSize: 'large' });
+    assertEqual(saved.touchHand, 'right');
+    assertEqual(saved.touchSize, 'large');
+    const reloaded = loadSettings();
+    assertEqual(reloaded.touchHand, 'right');
+    assertEqual(reloaded.touchSize, 'large');
+    map.set(STORAGE_KEYS.settings, JSON.stringify({ touchHand: 'invalid', touchSize: 123 }));
+    const fallback = loadSettings();
+    assertEqual(fallback.touchHand, 'left');
+    assertEqual(fallback.touchSize, 'normal');
+  });
 });
 
 /** 临时替换 localStorage；restore 保证不污染其他用例 */

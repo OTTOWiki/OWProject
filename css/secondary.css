@@ -531,6 +531,12 @@
 #screen-practice .settings-row { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 18px; }
 #screen-practice .settings-row .settings-label { white-space: normal; }
 #screen-practice .settings-control { justify-content: flex-start; }
+#screen-settings .settings-choice {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+#screen-settings .ptab,
 #screen-practice .ptab,
 :is(#screen-settings, #screen-practice, #screen-ranking) .ranking-diff-btn,
 #screen-practice .pc-item,
@@ -548,12 +554,14 @@
   cursor: pointer;
   box-shadow: none;
 }
+#screen-settings .ptab:hover,
 #screen-practice .ptab:hover,
 #screen-practice .pc-item:hover,
 #screen-ranking .ranking-diff-btn:hover {
   color: var(--plain-white);
   border-bottom-color: rgba(255, 255, 255, 0.7);
 }
+#screen-settings .ptab.selected,
 #screen-practice .ptab.selected,
 #screen-practice .pc-item.selected,
 #screen-ranking .ranking-diff-btn.selected {
@@ -561,16 +569,21 @@
   border-bottom-color: transparent;
   color: var(--plain-ink);
 }
+#screen-settings .settings-row:hover .ptab,
+#screen-settings .settings-row.selected .ptab,
 #screen-practice .settings-row:hover .ptab,
 #screen-practice .settings-row.selected .ptab,
 #screen-practice .settings-row:hover .pc-item,
-#screen-practice .settings-row.selected .pc-item { color: #5f5f5f; }
+#screen-practice .settings-row.selected .pc-item { color: #5f5f5f; text-shadow: none; }
+#screen-settings .settings-row:hover .ptab.selected,
+#screen-settings .settings-row.selected .ptab.selected,
 #screen-practice .settings-row:hover .ptab.selected,
 #screen-practice .settings-row.selected .ptab.selected,
 #screen-practice .settings-row:hover .pc-item.selected,
 #screen-practice .settings-row.selected .pc-item.selected {
   background: var(--plain-ink);
   color: var(--plain-white);
+  text-shadow: none;
 }
 #screen-practice .practice-chapter-list {
   width: 100%;
@@ -840,6 +853,11 @@
   #screen-practice .practice-hint { font-size: 12.5px; max-width: 760px; }
   #screen-settings .key-row { font-size: 14px; min-height: 34px; }
   #screen-settings .key-row kbd { font-size: 13px; min-width: 26px; }
+  #screen-settings .ptab {
+    font-size: 16px;
+    min-height: 44px;
+    padding: 6px 12px;
+  }
   #screen-practice .ptab,
   #screen-practice .pc-item,
   #screen-ranking .ranking-diff-btn { font-size: 16px; padding: 5px 9px; }

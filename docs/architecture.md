@@ -9,7 +9,7 @@
 - `LOGICAL_W=450`、`LOGICAL_H=600`（`js/config.js`）；`<canvas id="playfield" width="450" height="600">` **禁止**运行时改 `width`/`height`。
 - 触屏坐标：`client * (canvas.width / rect.width)` → 逻辑坐标；`.playfield-wrap` 恒按 450:600 等比内嵌，画布 CSS 盒与逻辑坐标同比，映射才精确。
 - **移动端视口缩放 0.5 是硬约束**：`index.html` 的 viewport 使用 `initial-scale=0.5, maximum-scale=0.5, user-scalable=no`，不得修改；它与触控位移系数 `TOUCH_DRAG_SCALE=0.5` 是两件事。
-- **移动端仅横屏**：竖屏显示全屏旋转引导 `#rotate-gate`；进行中的对局先暂停，不提供竖屏战斗版面。横屏中央版面优先利用可用宽高，右侧 HUD 固定完整显示、不内部滚动；低速/Item/Bomb/暂停操作条位于 HUD 下方，不占用版面。横屏 ≤1100px 固定两区（版面 + HUD）；仅 `min-width:1101px` 桌面宽屏恢复三栏。0.5 视口使 CSS 尺寸翻倍后，宽屏触屏（`pointer: coarse` + `min-aspect-ratio: 2/1`）保留三栏/左侧标题但启用紧凑 HUD。移动端版面向下预留 24px 给 ENEMY 标记，避免 `.game-layout` 的 overflow 裁掉版面下标。
+- **移动端仅横屏**：竖屏显示全屏旋转引导 `#rotate-gate`；进行中的对局先暂停，不提供竖屏战斗版面。触屏横屏（`orientation: landscape` + `pointer: coarse`）统一三栏：中央为 `450:600` 版面，默认左栏为战斗动作区（底部 `Bomb` / `Item` / `低速` 拇指区，顶角独立 `暂停`，竖排标题作暗色背景衬底），右栏专用于完整、无滚动的 HUD（直接展示完整分数，不缩略）；设置中切换「右手按键」时整栏镜像（左 HUD、右动作区与右上暂停），并镜像上行 `Bomb`/`Item` 使 `Bomb` 位于外侧。按键尺寸与字号按流体高度适配 `0.5` 视口缩放并支持紧凑/标准/大号预设。非触屏窄/短横屏（`pointer: fine`）保持两栏（版面 + 紧凑 HUD），桌面宽屏（`min-width:1101px` + `pointer: fine`）保留大号三栏 HUD。移动端版面向下预留 24px 给 ENEMY 标记，避免 `.game-layout` 的 overflow 裁掉版面下标。
 - 竖屏门禁是持续的运行许可：转场等待或游戏已开始时切入竖屏均冻结逻辑并清理瞬态输入；回到横屏仍保留暂停，需要玩家手动继续。录像保持自身控制逻辑，竖屏冻结、回横屏恢复回放。
 - 版面画布无 CSS 边框，装饰由外围容器承载；Letter 卡是版面内右上角叠加层，不占用版面布局；Boss 标记贴底边。HUD 详情用原生 `details.open`，横屏始终展开，不依赖 `::details-content`。
 - 触屏选择屏（模式/难度/自机）：coarse pointer 下两段式——轻点未选项只切换焦点，再点选中项确认；左上角固定返回键，保证所有难度/模式可触达。
@@ -137,7 +137,7 @@ docs/                       # 文档索引、现行契约、归档（非运行�
 | `gunwei_hiscore` | 高分 |
 | `gunwei_unlocked` | 进度记录（当前只写台账，无 UI 消费；Stage Select 不门禁） |
 | `gunwei_difficulty` | 难度记录（已定义，当前无消费） |
-| `gunwei_settings` | 音量、弹透明度、单击发射、移动端相对移动限速、FPS 上限等 |
+| `gunwei_settings` | 音量、弹透明度、单击发射、移动端相对移动限速、移动端按键位置与尺寸、FPS 上限等 |
 | `gunwei_ranking` | 排行榜（按难度 top10，与录像独立） |
 | `gunwei_ranking_name` | 上次入榜昵称（3 字） |
 | `gunwei_replays_index` | 录像索引（元数据；帧数据在 IndexedDB `owproject-replays`） |

@@ -135,6 +135,7 @@ export function showOverlay(game, { mode, title, body = '', actions, hint, resul
   game.overlayMode = mode;
   game.overlayActionIndex = 0;
   game.el.overlay?.classList.remove('hidden');
+  game.el.screenGame?.classList.add('overlay-open');
   game.el.overlay?.classList.toggle('mode-result', mode === 'result');
   game.el.overlay?.classList.toggle('mode-pause', mode === 'pause');
   if (game.el.overlayTitle) game.el.overlayTitle.textContent = title;
@@ -181,6 +182,7 @@ export function hideOverlay(game) {
   game.overlayMode = null;
   game.paused = false;
   game.el.overlay?.classList.add('hidden');
+  game.el.screenGame?.classList.remove('overlay-open');
 }
 
 async function resumeOverlay(game) {
@@ -285,6 +287,7 @@ export function runOverlayAction(game, action) {
     if (game.overlayMode !== 'pause') return;
     game.overlayMode = null;
     game.el.overlay?.classList.add('hidden');
+    game.el.screenGame?.classList.remove('overlay-open');
     game.paused = true;
     game.ui?.openSettingsFromPause?.(() => {
       game.ui.showGame();

@@ -124,6 +124,10 @@ export class Game {
     const s = settings || loadSettings();
     this.playerBulletOpacity = s.playerBulletOpacity;
     this.mobileSpeedLimit = s.mobileSpeedLimit;
+    if (this.el?.screenGame) {
+      this.el.screenGame.dataset.touchHand = s.touchHand || 'left';
+      this.el.screenGame.dataset.touchSize = s.touchSize || 'normal';
+    }
     if (s.fpsLimit !== this.fpsLimit) {
       this.fpsLimit = s.fpsLimit;
       this._lastDrawT = 0;
@@ -143,14 +147,16 @@ export class Game {
     this.el = {
       screenGame: document.getElementById('screen-game'),
       score: document.getElementById('ui-score'),
-      scoreCompact: document.getElementById('ui-score-compact'),
-      scoreDetails: document.getElementById('ui-score-details'),
       hiscore: document.getElementById('ui-hiscore'),
       lives: document.getElementById('ui-lives'),
       bombs: document.getElementById('ui-bombs'),
       edit: document.getElementById('ui-edit'),
       editValue: document.getElementById('ui-edit-value'),
       editMeter: document.getElementById('ui-edit-meter'),
+      btnBomb: document.getElementById('btn-bomb'),
+      btnBombMeta: document.getElementById('btn-bomb-meta'),
+      btnItem: document.getElementById('btn-item'),
+      btnItemMeta: document.getElementById('btn-item-meta'),
       unstable: document.getElementById('ui-unstable'),
       tendency: document.getElementById('ui-tendency'),
       chapterTendency: document.getElementById('ui-chapter-tendency'),

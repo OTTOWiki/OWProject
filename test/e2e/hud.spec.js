@@ -27,13 +27,15 @@ test('Practice 起始残机 13 在 HUD 中保留完整数值并溢出显示', as
   await expect(page.locator('#ui-mode')).toContainText('Practice');
 });
 
-test('压缩得分保留整数尾零，并提供完整的长分数', async ({ page }) => {
+test('移动端横屏直接展示完整长分数，无缩略分数节点', async ({ page }) => {
   await page.setViewportSize({ width: 844, height: 390 });
   await page.locator('#main-menu-nav [data-action="practice"]').click();
   await page.locator('#screen-practice [data-action="practice-start"]').click();
   await page.locator('#screen-player-select .player-card').first().click();
   await expect(page.locator('#screen-game')).toHaveClass(/active/);
   await expect(page.locator('#screen-game')).toHaveJSProperty('inert', false);
+  await expect(page.locator('#ui-score-compact')).toHaveCount(0);
+  await expect(page.locator('#ui-score-details')).toHaveCount(0);
   const cdp = await page.context().newCDPSession(page);
   try {
     // Inspect the existing game through DevTools; no runtime hook or second Game.
@@ -44,19 +46,16 @@ test('压缩得分保留整数尾零，并提供完整的长分数', async ({ pa
     const instances = await cdp.send('Runtime.queryObjects', {
       prototypeObjectId: prototype.result.objectId, objectGroup: 'hud-score',
     });
-    for (const [score, compact] of [[1000, '1K'], [100000, '100K'], [1000000000, '1B'], [9876543210987, '9.88T']]) {
+    for (const score of [1000, 100000, 1000000000, 9876543210987]) {
       const result = await cdp.send('Runtime.callFunctionOn', {
         objectId: instances.objects.objectId,
         functionDeclaration: 'function(score) { if (this.length !== 1) throw new Error("Expected one live game"); this[0].score = score; }',
         arguments: [{ value: score }],
       });
       expect(result.exceptionDetails).toBeUndefined();
-      await expect(page.locator('#ui-score-compact')).toHaveText(compact);
-      await expect(page.locator('#ui-score-compact')).toHaveAttribute('title', String(score));
       await expect(page.locator('#ui-score')).toHaveText(String(score));
     }
-    await expect(page.locator('#ui-score-details')).toBeVisible();
-    await expect(page.locator('#ui-score-details')).toHaveText('9876543210987');
+    await expect(page.locator('#ui-score')).toBeVisible();
     await expect(page.locator('#ui-player-name')).toBeVisible();
     await expect(page.locator('#ui-chapter')).toBeVisible();
   } finally {
@@ -119,7 +118,7 @@ async function assertLandscapeHudComplete(page, width, height) {
   expect(geometry.panelScrollH).toBeLessThanOrEqual(geometry.panelClientH + 1);
   expect(geometry.screenScrollTop).toBe(0);
 
-  for (const sel of ['#ui-difficulty', '#ui-score-compact', '#ui-lives', '#ui-bombs', '#ui-edit',
+  for (const sel of ['#ui-difficulty', '#ui-score', '#ui-lives', '#ui-bombs', '#ui-edit',
     '#ui-unstable', '#ui-tendency', '#ui-hiscore', '#ui-player-name', '#ui-chapter', '#ui-bonus']) {
     const box = await page.locator(sel).boundingBox();
     expect(box, `${sel} should render`).not.toBeNull();
