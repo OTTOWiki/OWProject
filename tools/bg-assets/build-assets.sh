@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
-# =============================================================================
 # OWProject — 关卡背景素材加工：11 面 scene plate / 11 面 backdrop / 8 材质
 #
 # 输入：.scratch/bg-assets/sources/ 的 10 张 PD/CC0 博物馆源图
@@ -16,7 +15,6 @@
 # 运行：bash tools/bg-assets/build-assets.sh
 #       （全量、可重跑；约 3-6 分钟；不依赖网络）
 # 依赖：ImageMagick 7（magick）、avifenc、python3（清单、缓存与门禁统计）
-# =============================================================================
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"

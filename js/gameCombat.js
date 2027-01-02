@@ -15,6 +15,7 @@ import { updateGameHud } from './hud.js';
 import { evaluateChapterEnd, chapterEndSnapFromGame } from './chapterEnd.js';
 import { consumeCombatEdges } from './combatEdges.js';
 
+// 打击反馈纯视觉，不影响判定/回放。
 /** 停帧：max 语义 + cap，不叠加（Boss 连中只保留最长一次） */
 export function addHitStop(game, dur) {
   game._hitStop = Math.min(BALANCE.feedback.hitStopCap, Math.max(game._hitStop || 0, dur));

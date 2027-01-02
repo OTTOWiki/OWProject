@@ -157,8 +157,6 @@ function createCanvas(w, h) {
   return { c, g };
 }
 
-/* ========== 合成 ========== */
-
 /**
  * 灰度层 → tint 后的离屏层（保留明暗：multiply；再用 alpha 复位轮廓）。
  * @returns {HTMLCanvasElement}

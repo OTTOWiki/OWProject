@@ -251,7 +251,7 @@ test('#46 激光绘制擦弹仍按「中心距」口径（不复用撞线段距�
     player: p, enemies: [], playerBullets: [], enemyBullets: [laser], _colEvents: [],
   });
   assertClose(laser._dist2, 300 * 300, 1e-9, '激光存中心距²');
-  laser._grazeNear = false; // 走精算分支（碰撞近邻快捷路径也会返回 true，与改前一致）
+  laser._grazeNear = false; // 走精算分支（碰撞近邻快捷路径也会返回 true）
   assertEqual(isEnemyInGrazeRange(laser, p), false, '中心距 300 > 33+200，不应亮紫光');
 });
 

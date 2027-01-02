@@ -12,20 +12,20 @@ Boss 的血量与限时是症状，不是根因。根因是三者互锁：**玩�
 
 ### 1.1 玩家输出
 
-- 2 个角色，[`PLAYER_DEFS`](../js/config.js#L309) 只有配色/名字，[`spawnPlayerShot`](../js/patterns.js#L169) 对两者是同一套逻辑。
-- 一套射击：高速 5 发 / 低速 3 发直射 + 2 发自动追踪子机，0.05s 一轮，伤害 3.3 / 1.6（[`BALANCE`](../js/config.js#L92)）。
-- `playerAtkMul` 恒为 1；`atkMul` 只来自随机 trend ±5–8%；道具只处理 score / scoreL（[gameCombat.js](../js/gameCombat.js#L447)），power / life / bomb 未实现。
-- 推论：关内 DPS 是常数，子机自动追踪 ⇒ 输出不依赖瞄准与站位。
+- 2 个角色，[`PLAYER_DEFS`](../js/config.js) 主要区分配色与名称，[`spawnPlayerShot`](../js/patterns.js) 对两者共用同一套发射逻辑。
+- 主射击由高速/低速直射与自动追踪子机组成，具体发数、冷却与伤害以 [`BALANCE`](../js/config.js) 为准。
+- `playerAtkMul` 恒为 1；`atkMul` 只来自随机 trend；道具只处理 `score` / `scoreL`（见 [`collectItem`](../js/gameCombat.js)），power / life / bomb 掉落增益未接入火力成长。
+- 推论：关内 DPS 基本固定，子机自动追踪 ⇒ 输出不依赖瞄准与站位。
 
 ### 1.2 Boss 游走
 
-- 68 个 boss 章节：**45 个有移动、23 个静止**；45 个的移动都是 `en.x = 中心 + sin(age×k)×振幅`（振幅 60–110），y 固定在 100 附近。
+- 多数 boss 章节使用正弦横摆公式（`center + sin(age * k) * amp`，y 基本固定），其余保持静止（具体统计见[静态快照](./archive/evidence/plans-baseline-2026-12-13.md)）。
 - 没有插值、加速度、目标点、瞬移；移动是公式，不是可编排的运动。
 - TH20：运动指令 400–439 覆盖位置、速度/角度、加速度、角速度、带时长插值、相对移动、追目标与镜像变体（[`enemy_opcode_movement.cpp`](../.scratch/th20-ref/gameplay/enemy_opcode_movement.cpp)）；每个 boss 阶段平均 5–6 条（st01 30 条、st07 113 条，见 stats）。
 
 ### 1.3 数值（阈值见 stats）
 
-- 本作：每 Letter 血池 2800–7200（中位约 4000，道中 boss 900–1900），`letterTime` 40–120s（中位 46），超时 = **章节失败**（[chapterEnd.js](../js/chapterEnd.js#L61)）。
+- 本作：各 Letter 血池与 `letterTime` 写在 `js/stages/`（快照范围见[静态快照](./archive/evidence/plans-baseline-2026-12-13.md)），超时 = **章节失败**（见 [`evaluateChapterEnd`](../js/chapterEnd.js)）。
 - TH20：阶段血量 2000–9000（另有 12000–23200 的阶段），每阶段 35–120s（道中 8–23s）；超时 = **切下一阶段**（[`enemy_damage.cpp`](../.scratch/th20-ref/gameplay/enemy_damage.cpp)），HUD 显示剩余时间与最快记录。
 
 ## 2. 为什么差（互锁）

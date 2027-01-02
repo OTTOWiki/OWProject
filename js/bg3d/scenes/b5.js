@@ -1,4 +1,3 @@
-// 同一间铺子的檐、幌、绦结随木架一并回卷。两岸的叫卖错开半拍。
 function shop(ctx, side, i, print, seal) {
   const { K } = ctx;
   const warm = side < 0;
@@ -49,7 +48,6 @@ function shop(ctx, side, i, print, seal) {
     cap.position.set(lamp.position.x, -2.6 + end * 0.9, 0.65);
     house.add(cap);
   }
-  // 转角时，正对视线的幌子只剩底画；深处的字在近幌飞出画面时接上。
   ctx.updater((dt, t) => {
     const eye = ctx.camera.position;
     const depth = eye.z - house.position.z;
@@ -115,7 +113,6 @@ export function mid(ctx) {
       size: 3.35, text: warm ? '推' : '退', color: warm ? 0x9c3427 : 0x215361, glow: 0xffe4bf,
     });
     for (let i = 0; i < 15; i++) shop(ctx, side, i, print, seal);
-    // 湿路上的倒影被雨滴截断，亮度跟着两岸的招幌交替。
     for (let i = 0; i < 22; i++) {
       const ripple = K.ring(0.86, 1, warm ? 0xdb9060 : 0x71acbc, { seg: 20 });
       ripple.rotation.x = -Math.PI / 2;
@@ -138,7 +135,6 @@ export function mid(ctx) {
   rain(ctx);
 }
 
-// 匾额从木楼之间升起。字印随木胎转动，只亮起当前叫到的一字。
 function marquee(ctx, gate) {
   const { K } = ctx;
   const crown = new ctx.THREE.Group();
@@ -180,7 +176,6 @@ function marquee(ctx, gate) {
   });
 }
 
-// 两盏肋骨纸灯把整幅巷口压成一台戏；绘卷沿灯身弯折，背后仍是木柱与悬幡。
 function lanternTower(ctx, gate, side) {
   const { K } = ctx;
   const warm = side < 0;

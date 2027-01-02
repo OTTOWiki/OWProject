@@ -14,7 +14,7 @@
 | 项 | 行为 |
 |----|------|
 | 安装 | 先 `npm ci` 安装 ESLint 等 devDependencies；再 `npm run hooks:install` → 设置 `core.hooksPath=.githooks`（本地 git 配置，每个工作副本跑一次） |
-| 普通 commit | 依赖已安装时先跑 `npm run lint` 全项目检查，失败则拒绝提交（未装 ESLint 时打印提示并跳过）；通过后校验 `js/version.js` 必须已入索引且无未暂存差异，再将 `VERSION` +1 并入同一次提交；否则拒绝且不改文件 |
+| 普通 commit | 依赖已安装时先跑 `npm run lint` 全项目检查（未装 ESLint 时打印提示并仅运行零依赖的注释检查与文档结构检查），失败则拒绝提交；通过后校验 `js/version.js` 必须已入索引且无未暂存差异，再将 `VERSION` +1 并入同一次提交；否则拒绝且不改文件 |
 | 跳过 | `git commit --no-verify` |
 | 不 +1 | `amend` / `rebase` / `merge` / `cherry-pick` / `revert` 过程中 |
 | amend 识别 | pre-commit 读父进程命令行（`/proc` 或 `ps`）识别；两者都不可用时按普通提交 +1 |
@@ -41,7 +41,7 @@
 
 | 命令 | 作用 |
 |------|------|
-| `npm run lint` | ESLint 10（flat config：`eslint.config.js`）检查 JS/MJS，再执行注释禁用词检查；任何一项失败即非零退出 |
+| `npm run lint` | ESLint 10（flat config：`eslint.config.js`）检查 JS/MJS，再执行注释检查（`tools/check-comment-words.mjs`）与文档结构检查（`tools/check-docs.mjs`）；任何一项失败即非零退出 |
 | `npm test` | `test/run-tests.mjs`：先执行 Node 语法/相对导入扫描，再优先 Bun 用例；无 Bun 时使用 Node 用例 |
 | `npm run test:unit` | Node 单测/冒烟（`test/run-node.mjs` 加载共用用例与仅 Node 用例，经 `test/assert.js` 桥接 `node:test`） |
 | `npm run test:syntax` | `node --check` 覆盖 `js/` `test/` `functions/` `tools/`，并校验相对 import 目标文件存在 |
@@ -52,7 +52,8 @@
 
 - `test/cases.js` 注册浏览器/CLI 共用逻辑；`test/cases-node.js` 注册 CLI 宿主专属用例（含文件系统、IndexedDB/DOM 替身、存储写入与章节路线/练习回放）。新增用例按宿主边界选择注册，不能在浏览器替换原生 `window/document/localStorage`。
 - `test/cases-bg3d.js` 检查印刷参数完整性和配置隔离；`test/cases-bg-lifecycle.js` 检查换景首帧的镜头、时钟、水面偏移，以及同一场景续章不重启。道中巡航跨越开场节拍后继续检查前进方向与帧间连续性，阶段切换检查中 Boss 减速和击破后恢复。实际章节与镜头阶段的接线由 `test/cases-chapter-routes.js` 检查。替身不验证 GPU 输出，构图与预算须通过 [WebGL 实拍](./level-backgrounds.md#9-验证方法)复核。
-- 注释禁用词：`tools/check-comment-words.mjs` 检查 `js/` `test/` `tools/` `functions/` `css/` 与根级代码文件中的 JS/MJS/CSS 注释及 HTML `<!-- -->` 注释，禁用「用户」「实测」「反馈」；字符串、文档与玩家可见文案不在范围内。
+- 代码注释检查：`tools/check-comment-words.mjs`（零依赖词法扫描）检查 `js/` `test/` `tools/` `functions/` `css/` 与根级代码文件中的 `.js/.mjs/.css/.html/.py/.sh` 注释，拦截精确会话/历史痕迹词（`用户要求`/`用户调整`/`用户反馈`/`用户回报`/`试玩反馈`/`按反馈`/`实测`/`旧版`/`改前`/`PR-编号`）以及代码/脚本中的装饰性分区横幅；保留正当工程术语（如用户手势、打击反馈）。字符串、模板文本、正则、docstring 与玩家可见文案不在范围内；命中且含有效 why 时须改写措辞保留 why，禁止为过检删除 why。
+- 文档结构检查：`tools/check-docs.mjs`（零依赖）检查根级 `*.md`、`docs/`、`tools/`、`assets/` 与 `.scratch/README.md`、`.scratch/th20-ref/README.md` 的相对链接存在性（`docs/archive/` 仅核对 `.md` 链接）；非归档文档禁止 `#L` 源码行号锚点；除 `local-environment.md` 与 `archive/` 外禁止仓库外机器路径与设备专属表述（见 [docs/README.md](./README.md) 信息红线）。
 - CLI 不 import Three；`cases-load.js` 仅浏览器动态 import 主模块，`cases-functions.js` / `cases-syntax.js` 仅 CLI。
 - 关卡行为与导航纯函数用例加入共享入口；资源/画布替身、真实结算/回放、生成工具的临时文件夹具加入 CLI 入口。素材管线的快速夹具：`python -B tools/test_tooling.py -v`，不运行完整素材生成或访问玩家存档。
 - E2E：`playwright.config.mjs` 单 worker、隔离 Chromium `--mute-audio`、webServer `npx --yes serve . -l 3000`（复用已有 3000 端口）、JSON reporter 写 `test-results/e2e.json`；spec：`test/e2e/` 下 boot / smoke / menu / game / hud / touch / mobile-landscape / replay / settings / ranking-nomiss / chapter-routes / loading-petals（公共助手 `helpers.js`、`gameApi.js`）。
@@ -94,8 +95,9 @@
 
 1. 目录树与模块职责：新路径是否补、死路径是否删（[architecture.md](./architecture.md) 模块表）；根 `README.md` 只在项目简介/运行/授权变化时更新。
 2. 状态机 / `Game.mode` / 难度 / 菜单是否与 `index.html` + `js` 一致（[architecture.md](./architecture.md)、`js/startMode.js`、`js/ui.js`）。
-3. 数值与流程是否仍写死了已变更的常量：应写「见 `js/config.js`」或改成现值（[gameplay.md](./gameplay.md)、[architecture.md](./architecture.md)）。
+3. 数值与流程是否仍写死了常量：删掉复写现值，改为引用 `js/config.js` 键名（[gameplay.md](./gameplay.md)、[architecture.md](./architecture.md)）。
 4. `AGENTS.md` 的「变更路径 → 最小验证 / 文档动作」映射表是否仍准确（路径、验证命令、对应文档指针）。
 5. 贡献红线/流程若有变，同步 [`CONTRIBUTING.md`](../CONTRIBUTING.md)；测试入口/CI 变化检查本文件。
 6. 有漂移则就地改文档，不另开「以后再写」的 TODO；不相关的长篇历史说明直接删，保持文档可扫读。
 7. 文档只写当前状态：不写修改过程、历史对比、Agent 痕迹；文档维护规则见 [docs/README.md](./README.md)。
+8. 增量 diff 新增注释是否只保留 why（不含复述代码、装饰性分区横幅、模块清单或纯场景物件旁白；分支合并或拆文件后须复核新文件）。

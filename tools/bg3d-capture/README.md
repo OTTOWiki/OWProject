@@ -7,7 +7,7 @@ node tools/bg3d-capture/capture.mjs .local-evidence/baseline
 node tools/bg3d-capture/capture.mjs .local-evidence/check s1_mid s1_boss
 ```
 
-第一个参数是输出目录，随后是可选 mode；省略 mode 则遍历全部登记项。每次写入同名 PNG 和本次运行的 `metrics.json`，不同构建使用不同目录。`BG_URL` 可指定另一游戏根地址（含末尾 `/`）。默认使用游戏的 Three 镜像；在隔离环境可用 `BG_THREE_DIR` 指向与 `threeLoader.js` 对应的 Three r185 `build/` 目录，Playwright 以其中的 `three.module.js` 和 `three.core.js` 响应首个镜像请求，不验证外网可达性。
+输出目录 `.local-evidence/*` 未入库（clone 后不存在，运行脚本生成）。第一个参数是输出目录，随后是可选 mode；省略 mode 则遍历全部登记项。每次写入同名 PNG 和本次运行的 `metrics.json`，不同构建使用不同目录。`BG_URL` 可指定另一游戏根地址（含末尾 `/`）。默认使用游戏的 Three 镜像；在隔离环境可用 `BG_THREE_DIR` 指向与 `threeLoader.js` 对应版本的 Three `build/` 目录，Playwright 以其中的 `three.module.js` 和 `three.core.js` 响应首个镜像请求，不验证外网可达性。
 
 脚本用独立页面预载正式素材并实例化 `PlayfieldStage3D`，无 HUD、无转场，每个 mode 从零开始，以 1/60 秒步长推进，分别在导演进度 0、0.5、1 绘制完整后处理帧。截图为 450×600 PNG。每帧记录：
 

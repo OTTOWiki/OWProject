@@ -1,4 +1,3 @@
-/** 3D 舞台：照片 PBR、绘卷表面、程序化水面法线、环境光与共享纹理。 */
 import { THREE } from './threeLoader.js';
 import { loadImage, loadedImage, plateImage, getMaterialImage, getTintedMaterial } from './assets.js';
 import { PLAYFIELD_BG_TEX } from '../bgModes.js';

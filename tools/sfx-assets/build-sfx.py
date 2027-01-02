@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-# =============================================================================
 # OWProject — 界面与战斗音效（assets/sfx/*.flac，48 kHz 立体声 16-bit）
 #
 # 实现：Python + numpy/scipy（音频/科学计算依赖，仅生成期；见 requirements.txt）。
@@ -15,7 +14,6 @@
 # 运行：python3 tools/sfx-assets/build-sfx.py
 #       python3 tools/sfx-assets/build-sfx.py --only select,pause
 #       python3 tools/sfx-assets/build-sfx.py --analyze   # 只看感知描述子
-# =============================================================================
 from __future__ import annotations
 
 import argparse

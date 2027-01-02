@@ -3,7 +3,6 @@ import { loadPracticeBest, loadPracticePrefs, savePracticePrefs } from './storag
 import { practiceChapterGroups } from './stages/index.js';
 import { wrapIndex } from './menuNav.js';
 
-/** 练习偏好、动态章节与最佳记录共用当前选择。 */
 export class PracticeForm {
   constructor(audio) {
     this.audio = audio;
@@ -79,7 +78,6 @@ export class PracticeForm {
     return true;
   }
 
-  /** 恢复上次选择（难度/关卡/章节）；无存档或数据失效回落默认 */
   _restorePracticePrefs() {
     this.diffId = 'normal';
     this.stageKey = this._stageKeys[0] ?? null;
@@ -94,7 +92,6 @@ export class PracticeForm {
     }
   }
 
-  /** 只渲染当前关卡的章节列表（短列表，无需整表滚动） */
   _rebuildPracticeChapters() {
     const list = document.getElementById('practice-chapter-list');
     if (!list) return;
@@ -174,7 +171,6 @@ export class PracticeForm {
     this._refreshPracticeBests();
   }
 
-  /** 刷新练习章节列表里的各章最佳（当前难度） */
   _refreshPracticeBests() {
     const bests = loadPracticeBest();
     document.querySelectorAll('#practice-chapter-list .pc-item').forEach((b) => {

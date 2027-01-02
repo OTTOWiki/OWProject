@@ -10,12 +10,12 @@
 
 ## 1. 本作现状（事实）
 
-- 单一出口 [`addScore`](../js/gameCombat.js#L459)：`raw = n × scoreMul`（趋势/实时），`v = raw × diffScoreMul（0.5/1/1.5/2）× (1 + combo×1%)`；`baseScore` 只记 `raw`。
-- 来源：击破 3000 / 20000 / 500000、擦弹 200、道具 1500 / 8000、消弹 100、Letter 800000 × 关卡系数 × 剩余时间比（[config.js](../js/config.js#L149)）。
-- 结算：完美章 ×1.05，再乘 Unstable 补偿倍率（[chapterFlow.js](../js/chapterFlow.js#L343)）。
-- 连击：每击杀 +1%，3 秒窗口；Boss 章击杀少，连击基本失效。
-- 分数同时是资源：Extend 按 `baseScore` 阈值 800k / 2M / 4M / 7M（之后每 4M），`baseScore` 不含难度倍率。
-- 道具只有 score / scoreL / life / bomb 四种，power 未实现；收道具没有位置或时机决策。
+- 单一出口 [`addScore`](../js/gameCombat.js)：`raw = n × scoreMul`（趋势/实时），`v = raw × diffScoreMul × (1 + combo × BALANCE.combo.perPercent)`；`baseScore` 只记 `raw`（具体倍率见 [`DIFFICULTIES`](../js/config.js) 与 [`BALANCE.combo`](../js/config.js)）。
+- 来源：击破、擦弹、道具、消弹与 Letter 奖励常数见 [`BALANCE.score`](../js/config.js)（历史取值快照见[静态快照](./archive/evidence/plans-baseline-2026-12-13.md)）。
+- 结算：完美章乘 [`BALANCE.chapterPerfectMul`](../js/config.js)，再乘 Unstable 补偿倍率（见 [`finishChapter`](../js/chapterFlow.js)）。
+- 连击：每击杀叠加，窗口由 `BALANCE.combo.window` 定义；Boss 章击杀少，连击基本失效。
+- 分数同时是资源：Extend 按 `baseScore` 阈值发放（见 [`BALANCE.resource`](../js/config.js)），`baseScore` 不含难度倍率。
+- 道具只有 `score` / `scoreL` / `life` / `bomb` 四种，power 未实现；收道具没有位置或时机决策。
 - Letter 奖励只在完美（无 miss/无 bomb）时结算：要么 0，要么接近满额。
 
 ## 2. TH20 现状（事实）

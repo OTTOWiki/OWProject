@@ -1,4 +1,3 @@
-/** 版面 3D 几何、画幅、灯光、动态特效与组合景物。 */
 import { THREE } from './threeLoader.js';
 import { makeTextTexture } from './textTexture.js';
 import {

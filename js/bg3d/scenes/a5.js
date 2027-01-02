@@ -1,6 +1,3 @@
-/**
- * 道中：双镜各映一幅署名卷，失印的一面只剩剥痕。Boss：巨印落下，另一面镜子震碎。
- */
 const BLUE = 0x6f9fd8;
 
 function mixHex(a, b, t) {
@@ -11,7 +8,6 @@ function mixHex(a, b, t) {
     | Math.round(ab + (bb - ab) * t);
 }
 
-/** 画心与水中倒幅共用一张裁片。卷边略拱，倒幅沿水线横向错版。 */
 function mirrorPrint(ctx, frame, side) {
   const crop = side < 0 ? ctx.plateCrop(0.815, 0.12, 0.18, 0.84) : ctx.plateCrop(0.006, 0.12, 0.18, 0.84);
   const tint = side < 0 ? 0xbedfff : 0xffdbc0;
@@ -43,7 +39,6 @@ function mirrorPrint(ctx, frame, side) {
   }
 }
 
-/** 同一块刻版：冷镜只剩阴影，暖镜承接朱印。 */
 function nameBlock(ctx, frame, empty, size) {
   const seal = ctx.K.giantSeal({
     x: empty ? 0.25 : -0.25, y: 3, z: 0.5, size, text: empty ? '' : '名',
@@ -56,7 +51,6 @@ function nameBlock(ctx, frame, empty, size) {
   return seal;
 }
 
-/** 铜镜托住画轴；左卷只存印框和一角红纸，右卷的真印悬离纸面。 */
 function hangingMirror(ctx, pair, side) {
   const { K } = ctx;
   const empty = side < 0;
@@ -174,7 +168,6 @@ export function mid(ctx) {
   const pair = mirrorSea(ctx, false);
   for (const side of [-1, 1]) hangingMirror(ctx, pair, side);
   stolenScraps(ctx, pair);
-  // 剥落的卷边沿两岸浮出镜海，先平铺水面，再斜立成卷。
   for (const side of [-1, 1]) {
     const ink = side < 0 ? BLUE : 0xd57965;
     const crop = ctx.plateCrop(side < 0 ? 0.81 : 0.01, 0.09, 0.18, 0.86);
@@ -198,7 +191,6 @@ export function mid(ctx) {
   }
 }
 
-/** 镜心崩解后，每片仍取原来的 UV；裂瓣保留一截金属镜缘。 */
 function brokenMirror(ctx, pair) {
   const { K } = ctx;
   const mirror = new ctx.THREE.Group();
@@ -248,7 +240,6 @@ function brokenMirror(ctx, pair) {
   };
 }
 
-/** 断金围出失窃印的压痕；金箔从印底向外崩开。 */
 function giltImprint(ctx, frame) {
   const { K } = ctx;
   const plate = K.box(8, 8, 0.5, 0x531322, { kind: 'lacquer', roughness: 0.43 });

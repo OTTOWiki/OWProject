@@ -36,7 +36,6 @@ function addVault(ctx) {
   }
 }
 
-/** 轮心、金针和落珠不随赌格旋转。 */
 function makeRoulette(ctx, parent, side = 1, stamp = '赌') {
   const { K } = ctx;
   const axle = new ctx.THREE.Group();
@@ -55,7 +54,6 @@ function makeRoulette(ctx, parent, side = 1, stamp = '赌') {
     rail.position.z = 0.88;
     wheel.add(rail);
   }
-  // 朱黑相间的赌格，唯一的青格随轮经过下方金针。
   for (let i = 0; i < 24; i++) {
     const a = TAU * i / 24;
     const cell = new ctx.THREE.Group();
@@ -134,7 +132,6 @@ function makeCards(ctx, parent, count) {
   }
 }
 
-/** 左侧押注的绘卷纸牌顺着轮缘升起；沉入水下与越过拱顶时收起。 */
 function addStakes(ctx) {
   const fan = new ctx.THREE.Group();
   fan.userData.ambient = true;
@@ -171,7 +168,6 @@ export function mid(ctx) {
   ctx.points({ count: 36, color: 0xdc764f, size: 0.15, type: 'spark', speed: 2.2, seed: 21 });
 }
 
-/** 两个赌盘反转成绞轮；下方纸牌在金针处被吃掉，咬合的瞬间甩出金箔。 */
 function addPress(ctx) {
   const { K } = ctx;
   const press = new ctx.THREE.Group();
@@ -230,7 +226,6 @@ function addPress(ctx) {
       const side = i % 2 ? 1 : -1;
       const p = ((feed + Math.floor(i / 2)) % 3) / 3;
       const size = Math.min(1, 5 * p, 6 * (1 - p));
-      // 从水下涌出，在轮盘前沿翻转，最后压成一道纸缝。
       card.position.set(side * (9.9 - 3.3 * approach + Math.sin(p * TAU) * 0.38), -10 + p * (10 - 2.7 * approach), 44 - depth);
       card.rotation.set(-0.8 + 0.9 * p, side * (0.75 - p), side * (0.62 - p * 1.2));
       card.scale.set(0.77 * Math.min(1, size * 2), 0.77 * size, 0.77);

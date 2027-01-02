@@ -9,7 +9,7 @@ from sfx_codec import SR
 
 # 相对响度锚点：K 加权短时 RMS（BS.1770 权重）而非 400 ms 门限的 integrated LUFS。
 # 40–800 ms 一次性音效的 integrated 值不稳定，故以短时 RMS 做相对电平校准。
-# 校准依据：BGM 实测约 -14.1 LUFS，经 musicGain×master（-11.6 dB）后在总线约 -25.7；
+# 校准依据：BGM 约 -14.1 LUFS，经 musicGain×master（-11.6 dB）后在总线约 -25.7；
 # 界面音效置于其下 9–15 dB（确认/取消约 -21.5/-22.5，选择约 -28.5，暂停约 -23.0）。
 TARGET_LUFS = {
     'confirm': -19.5,
@@ -34,7 +34,7 @@ STEREO_WIDTH = {
 TRUE_PEAK_CEILING_DBTP = -1.2
 
 # 模态表：(f/f0, 幅度, 相对 T60 系数, 非谐性 stretch)
-# T60 系数把旧版"分音衰减更快（bright_decay）"显式化为每个模态的衰减时间；
+# T60 系数即每个模态的衰减时间；
 # 这是物理模态合成（struck body）的离散前向模型，参见
 # "Rigid-Body Sound Synthesis with Differentiable Modal Resonators"
 # (ICASSP 2023, https://arxiv.org/abs/2210.15306)。
@@ -60,9 +60,6 @@ CELESTA_MODES = [
 
 
 
-# ---------------------------------------------------------------------------
-# 基础 DSP
-# ---------------------------------------------------------------------------
 def _n(seconds):
     return max(1, int(round(seconds * SR)))
 
@@ -283,9 +280,7 @@ def _fade_edges(samples, fade_in=0.002, fade_out=0.004):
     return samples
 
 
-# ---------------------------------------------------------------------------
 # ITU-R BS.1770 K 加权响度（48 kHz 系数；短音不启用 400 ms 门限）
-# ---------------------------------------------------------------------------
 # BS.1770-4 48 kHz K 加权系数（scipy.signal.lfilter 实现）
 _K_STAGE1_B = np.array([1.53512485958697, -2.69169618940638, 1.19839281085285])
 _K_STAGE1_A = np.array([1.0, -1.69065929318241, 0.73248077421585])
@@ -332,9 +327,6 @@ def _normalize(samples, target_lufs):
 
 
 
-# ---------------------------------------------------------------------------
-# 感知描述子 / 后处理塑形 / 分析-合成优化（numpy + scipy）
-# ---------------------------------------------------------------------------
 def _stft_power(x):
     f, t, z = sp_signal.stft(_as_array(x), fs=SR, window='hann',
                              nperseg=2048, noverlap=1792, boundary=None, padded=False)
@@ -604,9 +596,6 @@ def _optimize_shaping(name, dry):
                                options={'maxfev': 200, 'xtol': 0.005, 'ftol': 1e-4})
     return _params_from_vector(result.x), float(result.fun)
 
-# ---------------------------------------------------------------------------
-# 四个音效
-# ---------------------------------------------------------------------------
 def synth_confirm():
     """上行大三度+五度琶音（C5→G5→C6），物理模态钟（每模态独立 T60）+
     力度映射；高次模态衰减更快 → 亮度回落 = 完成感。

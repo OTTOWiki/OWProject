@@ -1,4 +1,3 @@
-// 金线眼睑包着一只俯视的眼；虹膜和朱印共用侧向巡检节拍。
 function magistrate({ K }) {
   const eye = K.skyEye({ y: 18.6, z: -41, r: 5.3, color: 0xb2c6c2, iris: 0xb95c37, pupil: 0x100a0b });
   const [white, iris, pupil] = eye.children;
@@ -74,7 +73,6 @@ export function mid(ctx) {
   ctx.scene.environmentIntensity = 0.56;
   ctx.add(K.waterFloor({ y: -5.4, color: 0x091c29, roughness: 0.58, normalScale: 0.12, flow: 0.12 }));
 
-  // 天幕随巡检方向转过，冻原独立穿行；卷轴的批印留在两翼。
   const court = new ctx.THREE.Group();
   court.userData.ambient = true;
   ctx.add(court);
@@ -125,7 +123,6 @@ export function mid(ctx) {
   ctx.setSpeed(8.5);
 }
 
-// 两道锁链交叠，奇偶链环分别呈正面和侧面。
 function shackle(ctx) {
   const chain = new ctx.THREE.Group();
   const link = ctx.K.torus(0.43, 0.135, 0xc3dbeb, {

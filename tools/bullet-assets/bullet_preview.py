@@ -32,7 +32,6 @@ PALETTE = [
 ]
 
 
-# ----- premultiplied resize（模拟 canvas drawImage 的 alpha 处理） -----
 def resize_rgba(rgba, w, h, resample=None):
     """straight RGBA → premultiplied resize → straight（预乘只发生一次）。
 
@@ -54,9 +53,7 @@ def resize_rgba(rgba, w, h, resample=None):
     return out
 
 
-# =============================================================================
 # 审查图：按 js/draw/bulletArt.js 的合成链路模拟（canvas 2D 语义）
-# =============================================================================
 def tinted_layer(rgba, w, h, color):
     """tintedLayer()：drawImage + multiply 纯色 + destination-in alpha。"""
     layer = resize_rgba(rgba, w, h)

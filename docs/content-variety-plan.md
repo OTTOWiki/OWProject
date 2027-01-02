@@ -5,28 +5,27 @@
 
 ## 0. 判定
 
-- 问题不是绝对数量，是**维度与复用**：14 种具名怪铺在 202 章上，敌弹只有 6 种视觉形状、行为修饰接近 0；玩家每关见到的是同一组行为换参数。
+- 问题不是绝对数量，是**维度与复用**：少数具名怪铺在全部章节上，敌弹只有有限视觉形状、行为修饰接近 0；玩家每关见到的是同一组行为换参数。
 - 方向：把种类当**词汇表**（族 + 维度 + 组合）来建，而不是按关卡堆一次性特例；新种类必须复用总体风格的基底语法（[level-art-plan.md](./level-art-plan.md) §5.1）。
 
 ## 1. 现状（事实）
 
-| 项 | 数值 |
+定量静态统计见[静态快照](./archive/evidence/plans-baseline-2026-12-13.md)，现行实现以 `js/stages/` 与 [`js/patterns.js`](../js/patterns.js) 为准。
+
+| 项 | 结构特征 |
 |---|---|
-| 具名敌机 kind | **14**（alice、van、menbailiang、rival、yimeige、duren、gundian、lastgod、dazong、icebin、patrol、mid1–3） |
-| 章节对象 / 构建函数 | **202 / 128** |
-| 波次 runner | **125** 处 `installMidWave` / `installWave` |
-| 发射调用 | **378**（aimed 167 / ring 98 / aimedLaser 52 / gravityRain 32 / HLaser 18 / crossFall 11） |
-| 直接构造子弹 | **115** 处 `acquireBullet` |
-| 敌弹视觉类型 | **6**（dot / rice / talisman / medium / large / laser；shot / option / bomb 属自机侧） |
-| 发射工具 | **6** 个 spawn 函数 |
-| 行为修饰 | `gravity` 33 处；`spin` / `accel` / `tGravity` / `tHoming` 舞台内 **0** |
-| 逐发调制 | **0**（TH20 为 62.6% 非零角速度、42.6% 非零速度变化） |
+| 具名敌机 `kind` | 集中在少数命名原型与通用 `mid` 槽位 |
+| 章节与波次 | 全部章节由 `installMidWave` / `installWave` 与构建函数编排 |
+| 发射调用 | 以 `aimed` / `ring` / `aimedLaser` / `gravityRain` / `HLaser` / `crossFall` 为主，部分直接调用 `acquireBullet` |
+| 敌弹视觉类型 | `dot` / `rice` / `talisman` / `medium` / `large` / `laser`（`shot` / `option` / `bomb` 属自机侧） |
+| 行为修饰 | 舞台内主要使用 `gravity`，`spin` / `accel` / `tGravity` / `tHoming` 基本未启用 |
+| 逐发调制 | 尚未提供逐发角速度/变速调制 |
 
 ## 2. 差距（证据）
 
-- **怪种量**：TH20 有 67 个敌机名，本作 14 个（4.8×）；本作还把 14 种摊在 202 章上，单 kind 在 1–9 处重复出现。
-- **弹种量**：本作敌弹 6 种视觉形状、TH20 的 278 次射击用到 7 个 type 值（另有 6 条未解析）——数量同量级；差距在**行为维度**：TH20 的射击可带角速度、速度变化、rank 变体与 async 支线，本作基本是直线/扇形/环。
-- **组合空间**：本作 6 形状 × 6 工具 × 0 行为；TH20 是 233 个开火子程序 × 8 类型 × 每发调制 × 4 难度变体。
+- **怪种量**：TH20 的敌机命名远多于本作（对照快照见[静态快照](./archive/evidence/plans-baseline-2026-12-13.md)）；本作把少数 `kind` 复用在大量章节上。
+- **弹种量**：本作敌弹与 TH20 的视觉类型同量级；差距在**行为维度**：TH20 的射击可带角速度、速度变化、rank 变体与 async 支线，本作基本是直线/扇形/环。
+- **组合空间**：本作主要是形状 × 固定发射工具，缺乏运动/交互修饰维度；TH20 通过开火子程序、每发调制与难度变体展开组合。
 - **复用形态**：本作的差异主要靠参数（n / speed / 颜色 / 间隔）在同一模板上变；TH20 的差异靠不同的子程序结构。
 
 ## 3. 方向（只给方向）
